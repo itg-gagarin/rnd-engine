@@ -5,7 +5,7 @@
 - Never in chat (including Claude Code chat), a commit, `HANDOFF.md`, a product file, a screenshot or a log. If a key is ever exposed, revoke it in the Anthropic Console and make a new one.
 - Put it there with `python -m ladder.setkey` (from `engine/`): you paste the key at a hidden prompt, it is written to `.env` with owner-only permissions, and a ping runs. `--remove` takes it out again. The command refuses to write if `.env` is not ignored by git.
 - Check it: `python -m ladder.llm ping` prints `"ok": true` and the model name. The engine never prints the key.
-- **Claude Code cloud session:** there is no terminal to type into. The key is saved as a network secret on the cloud environment (a secure form; Claude never sees the value) for host `api.anthropic.com`, and the proxy adds it to each request. The engine then needs only a placeholder `ANTHROPIC_API_KEY` in the session's `.env` so the SDK starts; the proxy replaces it.
+- **Claude Code cloud session** (environment `rnd-engine`): there is no terminal to type into, and a Claude API key cannot be saved as a network secret (Anthropic's own hosts are excluded). The owner adds `ANTHROPIC_API_KEY` as an **environment variable** in the environment's settings (session title bar > environment menu > Edit), then starts a new session. The engine reads it from the environment. Anyone who uses that environment, and commands in its sessions, can read the variable: keep the environment personal.
 - Decision D-02 (new paid vendor) needs the DX lead's approval before regular use.
 
 ## What is sent

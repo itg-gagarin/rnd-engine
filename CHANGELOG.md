@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.0.1, 8 Dec 2026 (not released yet)
+- New: `python -m ladder.setkey` puts your Claude API key into `.env` at a hidden prompt (nothing shows while you type), keeps it readable by you only, and checks it with one short call. `--remove` takes it out.
+- New: `python -m unittest discover -s tests` checks the key command and the Claude reviser's safety rules without calling Claude.
+- Claude Code cloud workspace `rnd-engine`: new sessions come with the DWG reader and the Python packages installed.
+
 ## 1.0, 8 Dec 2026
 - You can tune the engine without touching code: every threshold (when it blocks, flags, matches a line or applies a buyer habit) is in `engine/standards/engine_settings.json`, with its meaning and safe range. `python -m ladder.tune check-all` catches a wrong value before a run.
 - `python -m ladder.regress` shows what a change does to every product already run (parts, prices, blocks), before you accept it.

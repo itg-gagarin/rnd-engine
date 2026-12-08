@@ -14,3 +14,7 @@ engine/products/*/rnd/
 *.dwg
 *.DWG
 !engine/products/_example_synthetic/*.dwg
+# platform (screens + API)
+node_modules/
+dist/
+.vercel/

@@ -97,7 +97,7 @@ Every screen and every API request checks the role. A person with no role sees n
 ### 7.2 Screens
 | Screen | Who | What it shows / does |
 |---|---|---|
-| Login | everyone | company login (Q1) |
+| Login | everyone | test login now (D-11); Google login from P1b |
 | Products | everyone | list with status of the latest run; engineers create products |
 | Product | everyone; engineers edit | files, buyer table, price book, runs, prediction |
 | Run | everyone; engineers act | stage table, block reason, notes to acknowledge, stage-4 pictures with a resolution form, outputs, "unvalidated" banner |
@@ -132,11 +132,11 @@ Tables in `docs/ARCHITECTURE.md` section 3. Personal data: users' work email and
 - P-11 A setting outside its safe range is refused with the same message as `ladder.tune check`.
 - P-12 Claude's proposals appear on the run screen and are never applied without a person (unless `llm.auto_apply`).
 
-### 7.6 Platform questions for the owner
-- Q1 Company login: Google Workspace, Microsoft 365, or another? (Decides how people sign in.)
-- Q2 Who gets which role at the start?
-- Q3 Tunable files: git as the master copy with a pull request per approval (proposed), or the database?
-- Q4 How long are drawings and R&D workbooks kept after a product is finished?
+### 7.6 Platform questions (answered by the owner, 8 Dec 2026)
+- Q1 Company login: **Google**. For now a **test login** (email + one shared password), refused in production (D-11); Google login is slice P1b.
+- Q2 Roles at the start: **admin only**. The other roles exist and are checked, but are not given out yet.
+- Q3 Tunable files: **git is the master copy**, one pull request per approval (D-13).
+- Q4 Drawings and R&D workbooks are **kept until someone deletes them** (D-12).
 
 ## Open questions
 - Who are the owner and the named reviewer?

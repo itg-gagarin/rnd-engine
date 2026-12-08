@@ -1,0 +1,40 @@
+// Every setting comes from environment variables (CLAUDE.md section 6). Names are listed in .env.example.
+// Values: Vercel environment variables (preview / production), or a local .env for development.
+
+export type AuthMode = 'dummy' | 'google';
+
+export class ConfigError extends Error {}
+
+function need(name: string): string {
+  const v = (process.env[name] || '').trim();
+  if (!v) throw new ConfigError(`The setting ${name} is missing. Add it to the environment (see .env.example).`);
+  return v;
+}
+
+export function databaseUrl(): string {
+  return need('DATABASE_URL');
+}
+
+export function sessionSecret(): string {
+  const s = need('SESSION_SECRET');
+  if (s.length < 32) throw new ConfigError('SESSION_SECRET must be at least 32 characters (make one with: openssl rand -hex 32).');
+  return s;
+}
+
+/** Vercel sets VERCEL_ENV to production / preview / development. Locally it is not set. */
+export function isProduction(): boolean {
+  return process.env.VERCEL_ENV === 'production';
+}
+
+export function authMode(): AuthMode {
+  const m = (process.env.AUTH_MODE || 'dummy').trim();
+  if (m !== 'dummy' && m !== 'google') throw new ConfigError(`AUTH_MODE must be "dummy" or "google" (got "${m}").`);
+  return m;
+}
+
+/** The shared password for the temporary dummy login. Never used in production (D-11). */
+export function devLoginPassword(): string {
+  const p = need('DEV_LOGIN_PASSWORD');
+  if (p.length < 12) throw new ConfigError('DEV_LOGIN_PASSWORD must be at least 12 characters.');
+  return p;
+}

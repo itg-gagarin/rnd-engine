@@ -1,0 +1,9 @@
+# Vercel only needs the screens (web/), the API (api/, server/) and the build files. The engine runs in GitHub Actions.
+engine/
+docs/
+tests/
+scripts/
+.github/
+.claude/
+*.md
+!README.md

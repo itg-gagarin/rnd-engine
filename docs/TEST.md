@@ -13,6 +13,13 @@ Synthetic or company data only, never personal data. Accuracy tests follow the p
 | T-08 | API key entry: `python -m ladder.setkey` saves the key hidden, owner-only, gitignored, never printed; refuses bad input and an un-ignored `.env` | pass (unit tests) | Claude Code | 8 Dec 2026 | `python -m unittest discover -s tests`: 10 tests OK (6 key command, 4 reviser safety). Real key still untested (no key in this workspace). |
 | T-06 | Colleague runs NI1 and DR1 with their DWGs from HOW_TO_RUN.md | not run | [name] | | slice 2 |
 
+## Platform checks (SPEC section 7.5)
+| ID | Check | Result | Tested by | Date | Notes |
+|---|---|---|---|---|---|
+| P-01 | A person without a login or without the role sees nothing (screen and API) | pass (automatic) | Claude Code | 8 Dec 2026 | `npm test`: every API answers 401 without login; a viewer gets 403 on people and activity; a role change applies on the next request. Test login refused in production. 18 tests. |
+| P-02 | Every create, change, delete and login is in the activity log with who and when | pass (automatic + browser) | Claude Code | 8 Dec 2026 | Local dev server, browser run: login, wrong password message, add person, last-admin refusal, activity list, log out. |
+| P1-preview | The same on the Vercel preview link (`/api/health` ok, login, add a person) | not run | [owner] | | needs the Vercel project and Neon branch (docs/platform/SETUP.md) |
+
 ## Blind tests against R&D (accuracy)
 | Product | Rulebook / engine | Predicted part score / price | Actual | In range |
 |---|---|---|---|---|

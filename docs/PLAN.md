@@ -13,12 +13,13 @@ Written by Claude Code · Approved by: [owner] on [date]
 | 7 | Platform (Level 2): see the P slices below and `docs/ARCHITECTURE.md` | 8 screens | Neon tables in ARCHITECTURE section 3 | SPEC section 7 | hold lifted (D-08); **plan waiting for owner approval** |
 
 ## Platform slices (D-08; architecture in `docs/ARCHITECTURE.md`)
-Nothing below is built until the owner approves this plan. Each slice is its own branch and pull request with a Vercel preview link.
+Plan approved by the owner on 8 Dec 2026 (answers to Q1-Q4 and the request to build). Each slice is its own branch and pull request with a Vercel preview link.
 
 | # | Slice | Screens | Tables | Done-when (SPEC 7.5) | Status |
 |---|---|---|---|---|---|
-| P0 | Prerequisites: repository private; company login chosen (Q1); DX lead told about D-08 to D-10 | none | none | repository shows "Private"; Q1 answered | waiting for owner |
-| P1 | Skeleton: Vite + React app, `api/health`, first migration, login, role check, user list for the engine owner | Login, Users | `app_user`, `audit_log` | P-01, P-02 | planned |
+| P0 | Prerequisites: repository private; company login chosen (Q1); DX lead told about D-08 to D-13 | none | none | repository shows "Private"; Q1 answered | Q1 answered (Google, test login first); **repository still public** |
+| P1 | Skeleton: Vite + React app, `api/health`, first migration, test login (D-11), role check, people and activity screens | Login, People, Activity | `app_user`, `audit_log` | P-01, P-02 | **built**, tests pass locally; waiting for the first Vercel preview |
+| P1b | Google login (replaces the test login; needed before real drawings and before production) | Login | - | P-01 with Google | planned |
 | P2 | Products and uploads: create a product, upload DWG / parts / views / resolutions in 4 MB pieces, list and detail | Products, Product | `product`, `product_file` | P-03, P-04 | planned |
 | P3 | Run the engine: "Run" queues a run, GitHub Actions runs it and writes back status, summary and files; run screen shows each stage and the block reason | Run | `run` | P-05, P-06 | planned (needs P0) |
 | P4 | Clear a block: acknowledge notes (rung 0); see the stage-4 pictures and write resolutions on screen; rerun | Run (review panel) | `resolution` | P-07 | planned |

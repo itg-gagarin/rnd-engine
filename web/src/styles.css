@@ -33,3 +33,17 @@ main { padding: 1.5rem; max-width: 1100px; }
 table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 th, td { text-align: left; padding: .55rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #fafbfc; }
+h3 { font-size: 1rem; margin: 1.5rem 0 .6rem; }
+a { color: var(--accent); }
+textarea { font: inherit; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 6px; }
+.headline { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.headline h2 { margin: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem 1.2rem; }
+.grid2 .wide { grid-column: 1 / -1; }
+.check { display: flex; align-items: center; gap: .5rem; }
+.row-right { display: flex; justify-content: flex-end; gap: 1rem; align-items: center; }
+.tag { margin-left: .4rem; font-size: .7rem; padding: .05rem .4rem; border-radius: 99px; background: #eef1f6; color: var(--muted); }
+tr.old td { color: var(--muted); }
+.progress { display: inline-flex; align-items: center; gap: .5rem; font-size: .85rem; }
+.progress .track { display: inline-block; width: 140px; height: 6px; background: #eef1f6; border-radius: 3px; overflow: hidden; }
+.progress .track span { display: block; height: 100%; background: var(--accent); }

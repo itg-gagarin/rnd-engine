@@ -47,3 +47,12 @@ export function idFromPath(request: Request): number {
   if (!Number.isInteger(id) || id <= 0) throw new HttpError(404, 'Not found.');
   return id;
 }
+
+/** The whole number that follows `name` in the path, e.g. param(req, 'files') on /api/files/7/parts/2 -> 7. */
+export function param(request: Request, name: string): number {
+  const seg = new URL(request.url).pathname.split('/');
+  const i = seg.indexOf(name);
+  const n = i >= 0 ? Number(seg[i + 1]) : NaN;
+  if (!Number.isInteger(n) || n < 0) throw new HttpError(404, 'Not found.');
+  return n;
+}

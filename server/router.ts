@@ -15,11 +15,9 @@ function scan(dir: string): string[] {
   });
 }
 
-let routes: Route[] | null = null;
-
 function table(): Route[] {
-  if (routes) return routes;
-  routes = scan(API_DIR).map((file) => {
+  // Rescanned on every call: a handful of files, and new API files show up without a restart.
+  const routes = scan(API_DIR).map((file) => {
     const parts = relative(API_DIR, file).replace(/\.ts$/, '').split(/[\\/]/);
     if (parts[parts.length - 1] === 'index') parts.pop();
     const re = parts.map((p) => (/^\[.+\]$/.test(p) ? '([^/]+)' : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/');

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { api, ApiError, type Me } from './api';
 import { Login } from './pages/Login';
-import { Home } from './pages/Home';
+import { Products } from './pages/Products';
+import { Product } from './pages/Product';
 import { Users } from './pages/Users';
 import { Activity } from './pages/Activity';
 
@@ -49,7 +50,8 @@ export function App() {
       )}
       <main>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Products me={me} />} />
+          <Route path="/products/:id" element={<Product me={me} />} />
           <Route path="/people" element={can('users.view') ? <Users me={me} /> : <Navigate to="/" />} />
           <Route path="/activity" element={can('audit.view') ? <Activity /> : <Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />

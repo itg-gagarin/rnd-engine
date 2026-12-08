@@ -35,3 +35,28 @@ export async function call(method: string, path: string, opts: { body?: unknown;
 export async function auditActions(): Promise<string[]> {
   return (await db().query('SELECT action FROM audit_log ORDER BY id')).rows.map((r) => r.action);
 }
+
+import { createHash } from 'node:crypto';
+
+/** Upload bytes the way the screen does: announce, send every piece, complete. Returns the completed answer. */
+export async function upload(cookie: string, productId: number, kind: string, fileName: string, bytes: Buffer) {
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const start = await call('POST', `/api/products/${productId}/files`, { cookie, body: { kind, file_name: fileName, size_bytes: bytes.length, sha256 } });
+  if (start.status !== 201) return start;
+  const f = start.data.file;
+  for (let i = 0; i < f.part_count; i++) {
+    const r = await call('PUT', `/api/files/${f.id}/parts/${i}`, { cookie, raw: new Uint8Array(bytes.subarray(i * f.part_size, (i + 1) * f.part_size)) });
+    if (r.status !== 200) return r;
+  }
+  return call('POST', `/api/files/${f.id}/complete`, { cookie });
+}
+
+export async function download(cookie: string, fileId: number): Promise<Buffer> {
+  const f = (await call('GET', `/api/files/${fileId}`, { cookie })).data.file;
+  const chunks: Buffer[] = [];
+  for (let i = 0; i < f.part_count; i++) {
+    const res = await dispatch(new Request(`https://test.local/api/files/${fileId}/parts/${i}`, { headers: { cookie } }));
+    chunks.push(Buffer.from(await res.arrayBuffer()));
+  }
+  return Buffer.concat(chunks);
+}

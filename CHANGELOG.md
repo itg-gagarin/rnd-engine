@@ -5,6 +5,7 @@ Each entry says what users will notice.
 - New: `python -m ladder.setkey` puts your Claude API key into `.env` at a hidden prompt (nothing shows while you type), keeps it readable by you only, and checks it with one short call. `--remove` takes it out.
 - New: `python -m unittest discover -s tests` checks the key command and the Claude reviser's safety rules without calling Claude.
 - Platform, first slice (P1): log in with the test login, see and manage people and roles, and see every change in the Activity list. Runs on your computer with `npm run dev`; Vercel preview once the project is connected.
+- Platform slice P2: create products (code, buyer, buyer table, price book), upload the drawing, parts file, views and resolutions (up to 50 MB, checked on arrival), download them again, delete them.
 - Claude Code cloud workspace `rnd-engine`: new sessions come with the DWG reader and the Python packages installed.
 
 ## 1.0, 8 Dec 2026

@@ -18,6 +18,8 @@ Synthetic or company data only, never personal data. Accuracy tests follow the p
 |---|---|---|---|---|---|
 | P-01 | A person without a login or without the role sees nothing (screen and API) | pass (automatic) | Claude Code | 8 Dec 2026 | `npm test`: every API answers 401 without login; a viewer gets 403 on people and activity; a role change applies on the next request. Test login refused in production. 18 tests. |
 | P-02 | Every create, change, delete and login is in the activity log with who and when | pass (automatic + browser) | Claude Code | 8 Dec 2026 | Local dev server, browser run: login, wrong password message, add person, last-admin refusal, activity list, log out. |
+| P-03 | A 20 MB DWG uploads and its sha256 matches the original | pass (automatic + browser) | Claude Code | 8 Dec 2026 | `npm test`: 20 MB file in 7 pieces, downloaded byte for byte. Browser: 7 MB DWG, parts and views files uploaded; download identical; a parts file the engine cannot read is refused with a plain message. |
+| P-04 | A viewer cannot upload, create, change or delete (API refuses) | pass (automatic) | Claude Code | 8 Dec 2026 | Also: only R&D lead / admin upload R&D workbooks, an engineer cannot open them. 32 tests in total. |
 | P1-preview | The same on the Vercel preview link (`/api/health` ok, login, add a person) | not run | [owner] | | needs the Vercel project and Neon branch (docs/platform/SETUP.md) |
 
 ## Blind tests against R&D (accuracy)

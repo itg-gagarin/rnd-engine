@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api, type Me } from '../api';
+import { downloadFile, size, uploadFile } from '../files';
+import type { Product as P } from './Products';
+
+interface FileRow { id: number; kind: string; file_name: string; size_bytes: number; part_count: number; content_type: string; created_at: string; current: boolean; sha256: string }
+interface Kind { value: string; label: string; ext: string[] }
+interface Detail { product: P; files: FileRow[]; kinds: Kind[]; buyer_tables: string[]; price_books: string[]; max_file_bytes: number }
+
+export function Product({ me }: { me: Me }) {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const [d, setD] = useState<Detail | null>(null);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState<P | null>(null);
+  const [busy, setBusy] = useState<{ name: string; share: number } | null>(null);
+  const [kind, setKind] = useState('dwg');
+  const edit = me.permissions.includes('products.edit');
+  const rnd = me.permissions.includes('rnd.upload');
+
+  const load = useCallback(async () => {
+    try {
+      const x = await api<Detail>(`/products/${id}`);
+      setD(x); setForm(x.product);
+    } catch (e) { setError((e as Error).message); }
+  }, [id]);
+  useEffect(() => { load(); }, [load]);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setError('');
+    try { await fn(); await load(); } catch (e) { setError((e as Error).message); }
+  };
+
+  if (!d || !form) return <section>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
+
+  const save = () => run(() => api(`/products/${id}`, { method: 'PATCH', body: {
+    code: form.code, name: form.name, buyer: form.buyer, buyer_table: form.buyer_table || null,
+    price_book: form.price_book || null, in_sample: form.in_sample, notes: form.notes } }));
+
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > d.max_file_bytes) { setError(`${f.name} is ${size(f.size)}; the most is ${size(d.max_file_bytes)}.`); return; }
+    run(async () => {
+      setBusy({ name: f.name, share: 0 });
+      try { await uploadFile(d.product.id, kind, f, (share) => setBusy({ name: f.name, share })); } finally { setBusy(null); }
+    });
+  };
+
+  const kinds = d.kinds.filter((k) => k.value !== 'rnd_workbook' || rnd);
+  const accept = d.kinds.find((k) => k.value === kind)?.ext.join(',') || undefined;
+  const label = (v: string) => d.kinds.find((k) => k.value === v)?.label || v;
+
+  return (
+    <section>
+      <p><Link to="/">← Products</Link></p>
+      <div className="headline"><h2>{d.product.code} · {d.product.name}</h2></div>
+      {error && <p className="error">{error}</p>}
+
+      <div className="card grid2">
+        <label>Code<input value={form.code} disabled={!edit} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label>
+        <label>Name<input value={form.name} disabled={!edit} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+        <label>Buyer<input value={form.buyer} disabled={!edit} onChange={(e) => setForm({ ...form, buyer: e.target.value })} /></label>
+        <label>Buyer table
+          <select value={form.buyer_table || ''} disabled={!edit} onChange={(e) => setForm({ ...form, buyer_table: e.target.value || null })}>
+            <option value="">none (Tier 2 rules only flag)</option>{d.buyer_tables.map((t) => <option key={t}>{t}</option>)}
+          </select>
+        </label>
+        <label>Price book
+          <select value={form.price_book || ''} disabled={!edit} onChange={(e) => setForm({ ...form, price_book: e.target.value || null })}>
+            <option value="">the form's own month</option>{d.price_books.map((t) => <option key={t}>{t}</option>)}
+          </select>
+        </label>
+        <label className="check"><input type="checkbox" checked={form.in_sample} disabled={!edit} onChange={(e) => setForm({ ...form, in_sample: e.target.checked })} />
+          In-sample (R&amp;D's sheet for this product has been seen: not a blind test)</label>
+        <label className="wide">Notes<textarea rows={3} value={form.notes} disabled={!edit} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
+        {edit && <div className="wide row-right">
+          <button className="link danger" onClick={() => confirm(`Delete ${d.product.code}? Its files are cleared too.`) &&
+            run(async () => { await api(`/products/${id}`, { method: 'DELETE' }); nav('/'); })}>Delete product</button>
+          <button onClick={save}>Save</button>
+        </div>}
+      </div>
+
+      <h3>Files</h3>
+      <table>
+        <thead><tr><th>Kind</th><th>File</th><th>Size</th><th>Uploaded</th><th /></tr></thead>
+        <tbody>
+          {d.files.map((f) => (
+            <tr key={f.id} className={f.current ? '' : 'old'}>
+              <td>{label(f.kind)}{!f.current && <span className="tag">older</span>}</td>
+              <td title={`sha256 ${f.sha256}`}>{f.file_name}</td>
+              <td>{size(f.size_bytes)}</td>
+              <td className="nowrap">{new Date(f.created_at).toLocaleString()}</td>
+              <td className="nowrap">
+                {(f.kind !== 'rnd_workbook' || rnd) && <button className="link" onClick={() => run(() => downloadFile(f))}>Download</button>}
+                {edit && (f.kind !== 'rnd_workbook' || rnd) && <button className="link danger" onClick={() => confirm(`Delete ${f.file_name}?`) &&
+                  run(() => api(`/files/${f.id}`, { method: 'DELETE' }))}>Delete</button>}
+              </td>
+            </tr>
+          ))}
+          {!d.files.length && <tr><td colSpan={5} className="muted">No files yet. A run needs at least the drawing (DWG) and the parts file.</td></tr>}
+        </tbody>
+      </table>
+      {edit && (
+        <div className="card row">
+          <strong>Upload</strong>
+          <select value={kind} onChange={(e) => setKind(e.target.value)} disabled={!!busy}>
+            {kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+          </select>
+          <input type="file" accept={accept} disabled={!!busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+          {busy && <span className="progress"><span className="track"><span style={{ width: `${Math.round(busy.share * 100)}%` }} /></span> {busy.name} {Math.round(busy.share * 100)}%</span>}
+        </div>
+      )}
+    </section>
+  );
+}

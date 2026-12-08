@@ -76,3 +76,6 @@ h4 { font-size: .95rem; margin: 1.2rem 0 .4rem; }
 .note textarea, .note input { width: 100%; }
 .row.tight { margin: 0; flex-wrap: nowrap; }
 .row.tight input { flex: 1; }
+.meter { height: 10px; background: #eef1f6; border-radius: 5px; overflow: hidden; margin: .5rem 0; }
+.meter span { display: block; height: 100%; background: var(--accent); }
+.meter span.warn { background: var(--danger); }

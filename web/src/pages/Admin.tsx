@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../api';
+import { size } from '../files';
+
+interface Overview {
+  storage: { used_bytes: number; limit_bytes: number; share: number; warn: boolean; warn_share: number; files: { kind: string; files: number; bytes: number }[] };
+  runs: Record<string, number>; counts: { products: number; users: number }; stuck_minutes: number;
+  stuck: { id: number; status: string; created_at: string; dispatch_note: string | null; code: string }[];
+  failed: { id: number; error: string | null; finished_at: string; code: string }[];
+}
+
+export function Admin() {
+  const [d, setD] = useState<Overview | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => { api<Overview>('/admin/overview').then(setD).catch((e) => setError(e.message)); }, []);
+  if (!d) return <section>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
+  const s = d.storage, pct = Math.round(100 * s.share);
+  return (
+    <section>
+      <h2>Admin</h2>
+      <div className="card">
+        <h3>Database space</h3>
+        <div className="meter"><span className={s.warn ? 'warn' : ''} style={{ width: `${Math.min(100, pct)}%` }} /></div>
+        <p>{size(s.used_bytes)} of {size(s.limit_bytes)} used ({pct}%).{' '}
+          {s.warn ? <b className="error">Over {Math.round(100 * s.warn_share)}%: delete old products or files, or move to a larger plan (D-12).</b>
+                  : <span className="muted">Warning at {Math.round(100 * s.warn_share)}%. The limit is the DB_STORAGE_LIMIT_MB setting: check it against the Neon dashboard.</span>}</p>
+        <table>
+          <thead><tr><th>Kind of file</th><th>Files</th><th>Space</th></tr></thead>
+          <tbody>{s.files.map((f) => <tr key={f.kind}><td>{f.kind}</td><td>{f.files}</td><td>{size(f.bytes)}</td></tr>)}
+            {!s.files.length && <tr><td colSpan={3} className="muted">No files yet.</td></tr>}</tbody>
+        </table>
+        <p className="muted">{d.counts.products} products · {d.counts.users} people · runs: {Object.entries(d.runs).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}</p>
+      </div>
+      <h3>Runs waiting or running for more than {d.stuck_minutes} minutes</h3>
+      <table>
+        <tbody>{d.stuck.map((r) => <tr key={r.id}><td><Link to={`/runs/${r.id}`}>Run {r.id}</Link></td><td>{r.code}</td><td>{r.status}</td><td className="muted">{r.dispatch_note}</td></tr>)}
+          {!d.stuck.length && <tr><td className="muted">None. (If runs wait here, no worker is taking them: check the GitHub Actions secrets or start a poll worker.)</td></tr>}</tbody>
+      </table>
+      <h3>Failed runs, last 7 days</h3>
+      <table>
+        <tbody>{d.failed.map((r) => <tr key={r.id}><td><Link to={`/runs/${r.id}`}>Run {r.id}</Link></td><td>{r.code}</td><td>{r.error}</td></tr>)}
+          {!d.failed.length && <tr><td className="muted">None.</td></tr>}</tbody>
+      </table>
+    </section>
+  );
+}

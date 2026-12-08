@@ -24,6 +24,7 @@ export const PERMISSIONS = {
   'users.view': ['admin', 'engine_owner'],
   'users.manage': ['admin', 'engine_owner'],
   'audit.view': ['admin', 'engine_owner'],
+  'admin.view': ['admin', 'engine_owner'],
 } satisfies Record<string, Role[]>;
 
 export type Action = keyof typeof PERMISSIONS;

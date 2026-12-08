@@ -7,6 +7,7 @@ Each entry says what users will notice.
 - Platform, first slice (P1): log in with the test login, see and manage people and roles, and see every change in the Activity list. Runs on your computer with `npm run dev`; Vercel preview once the project is connected.
 - Platform slice P2: create products (code, buyer, buyer table, price book), upload the drawing, parts file, views and resolutions (up to 50 MB, checked on arrival), download them again, delete them.
 - Platform slice P3: "Start run" on a product runs the engine on its current files. The run page shows each stage, the block reason, the selling price, the pictures of the parts over the drawing, and the MBF to download. Every result is marked "unvalidated".
+- Platform slice P4: a blocked run shows what to do. Acknowledge the drawing's notes and pictures, explain unexplained lines or hatched sections, and run again, all on the run page. Each save keeps the previous file version.
 - Claude Code cloud workspace `rnd-engine`: new sessions come with the DWG reader and the Python packages installed.
 
 ## 1.0, 8 Dec 2026

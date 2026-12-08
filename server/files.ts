@@ -157,3 +157,33 @@ export async function deleteFile(actor: User, fileId: number) {
     return { deleted: fileId };
   });
 }
+
+/** The newest ready file of a kind for a product, read whole and parsed as JSON (null when there is none). */
+export async function readCurrentJson(c: pg.PoolClient, productId: number, kind: Kind): Promise<{ id: number; file_name: string; json: any } | null> {
+  const f = (await c.query(
+    `SELECT id::int, file_name FROM product_file WHERE product_id = $1 AND kind = $2 AND deleted_at IS NULL AND status = 'ready'
+      ORDER BY id DESC LIMIT 1`, [productId, kind])).rows[0];
+  if (!f) return null;
+  const parts = (await c.query('SELECT content FROM file_part WHERE file_id = $1 ORDER BY idx', [f.id])).rows;
+  try {
+    return { ...f, json: JSON.parse(Buffer.concat(parts.map((p) => p.content)).toString('utf8')) };
+  } catch {
+    throw new HttpError(409, `The current ${KINDS[kind].label} (${f.file_name}) is not valid JSON.`);
+  }
+}
+
+/** Save a new version of a file from bytes made on the server (e.g. a parts file with new acknowledgements). */
+export async function storeBytes(c: pg.PoolClient, actor: User, productId: number, kind: Kind, fileName: string, bytes: Buffer, why: string) {
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  const n = Math.max(1, Math.ceil(bytes.length / PART_SIZE));
+  const f = (await c.query(
+    `INSERT INTO product_file (product_id, kind, file_name, content_type, size_bytes, sha256, part_size, part_count, status, created_by, updated_by)
+     VALUES ($1, $2, $3, 'application/json', $4, $5, $6, $7, 'ready', $8, $8) RETURNING ${COLS}`,
+    [productId, kind, fileName, bytes.length, sha, PART_SIZE, n, actor.id])).rows[0];
+  for (let i = 0; i < n; i++) {
+    await c.query('INSERT INTO file_part (file_id, idx, content, created_by, updated_by) VALUES ($1, $2, $3, $4, $4)',
+      [f.id, i, bytes.subarray(i * PART_SIZE, (i + 1) * PART_SIZE), actor.id]);
+  }
+  await audit(c, { actor: actor.id, action: 'file.version', entity: 'product_file', entityId: f.id, after: { product_id: productId, kind, file_name: fileName, why } });
+  return f;
+}

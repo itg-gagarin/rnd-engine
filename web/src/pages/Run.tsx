@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, fetchBlob, size, type StoredFile } from '../files';
+import { Review } from './Review';
 
 interface RunRow {
   id: number; product_id: number; status: string; until_stage: number; dispatch_note: string | null; worker: string | null;
@@ -78,6 +79,9 @@ export function Run({ me }: { me: Me }) {
       {run.status === 'running' && <p className="muted">The engine is working; this page refreshes by itself (usually 1-3 minutes).</p>}
       {run.blocked_reason && <div className="card alert"><b>Blocked.</b> {run.blocked_reason}</div>}
       {run.error && <div className="card alert"><b>Failed.</b> {run.error}</div>}
+      {(run.status === 'blocked' || (run.status === 'done' && run.until_stage === 0)) && (
+        <Review productId={product.id} runId={run.id} until={run.until_stage} outputs={outputs} canEdit={me.permissions.includes('products.edit')} />
+      )}
 
       {cost?.totals && (
         <div className="card totals">

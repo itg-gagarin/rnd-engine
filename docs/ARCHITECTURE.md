@@ -42,9 +42,9 @@ Every table has `id`, `created_at`, `updated_at` (UTC), `created_by`, `updated_b
 | `product_file` | one uploaded or generated file | product_id, run_id (for outputs), kind (`dwg`, `parts`, `views`, `resolutions`, `rnd_workbook`, `mbf`, `picture`, ...), file name, size, sha256, content (bytea) |
 | `prediction` | scores written before R&D's sheet | product_id, identified / mat / size / part / price_pct, locked_at; cannot change once an R&D workbook exists |
 | `run` | one engine run | product_id, status (`queued` / `running` / `blocked` / `done` / `failed`), stage reached, block reason, rulebook version + sha, settings version, summary (JSONB), started / finished, GitHub run link |
-| `resolution` | a written reason for an unexplained cluster or section | product_id, view, x, y, kind, note, written_by |
 | `score` | the comparison with R&D for one run | run_id, scores (JSONB), price diff, in_sample |
 | `cause` | why one line differs from R&D | score_id, line, cause code, rule R&D seems to follow |
+| (resolutions) | kept in the engine's own `resolutions.json` / `conv_resolutions.json` files, a new version per save (slice P4), so the engine and the platform read the same thing | - |
 | `standards_version` | a frozen copy of the tunable files | kind (`settings`, `rulebook`, `buyer_table`, `price_book`, `house_rules`), name, version, content (JSONB), sha, approved_by, approved_at |
 | `audit_log` | every change and approval | who, what, before, after, when |
 

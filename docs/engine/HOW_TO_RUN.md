@@ -9,9 +9,10 @@ On Windows:
 3. Run `bash setup_ubuntu.sh`. It installs LibreOffice Calc, builds LibreDWG 0.13.3 into `~/libredwg`, and installs the Python packages into `engine/.venv`.
 4. Go back to the repository root, `cp .env.example .env`, and open `.env` in an editor (`nano .env`). Fill in:
    - `LIBREDWG_HOME=/home/<your user>/libredwg`
-   - `ANTHROPIC_API_KEY=` your key (only here, never in chat or a commit; see `CLAUDE_API.md`)
+   - the Claude API key: from `engine/`, run `python -m ladder.setkey` and paste the key when asked. Nothing shows while you type; it is written into `.env` (readable by you only, ignored by git) and checked with one short call. Never put the key in chat or a commit; see `CLAUDE_API.md`.
 5. Every new terminal: `cd integra-costing-engine/engine && source .venv/bin/activate`.
 6. Check: `python -m ladder.tune check-all` (all OK) and `python -m ladder.llm ping` (`"ok": true`).
+7. Optional: `python -m unittest discover -s tests` (all OK) checks the key command and the reviser's safety rules without calling Claude.
 
 Windows files are under `/mnt/c/Users/<you>/...` inside Ubuntu.
 

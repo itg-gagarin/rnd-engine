@@ -1,0 +1,96 @@
+// Tuning (slice P7, D-13): change the engine's thresholds within their safe ranges. Nothing changes the engine directly:
+// a pull request is opened for review (or the new file is offered for download when GitHub is not connected).
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+
+interface Spec { type: 'number' | 'boolean' | 'text'; default: unknown; min: number | null; max: number | null; meaning: string }
+interface Proposal { id: number; changes: Record<string, { old: unknown; new: unknown }>; reason: string; status: string; pr_url: string | null; note: string | null; created_at: string; by: string }
+interface Data { schema: Record<string, Record<string, Spec>>; values: Record<string, Record<string, unknown>>; source: string; proposals: Proposal[] }
+
+export function Tuning() {
+  const [d, setD] = useState<Data | null>(null);
+  const [edit, setEdit] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [msg, setMsg] = useState<{ text: string; url?: string; id?: number } | null>(null);
+  const load = () => api<Data>('/tuning').then(setD).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, []);
+  if (!d) return <section>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
+
+  const parse = (spec: Spec, raw: string) => (spec.type === 'number' ? Number(raw) : spec.type === 'boolean' ? raw === 'true' : raw);
+  const changed = Object.entries(edit).filter(([n, raw]) => { const [s, k] = n.split('.'); return parse(d.schema[s][k], raw) !== d.values[s][k]; });
+  const submit = async () => {
+    setError(''); setMsg(null);
+    try {
+      const body = { reason, changes: Object.fromEntries(changed.map(([n, raw]) => { const [s, k] = n.split('.'); return [n, parse(d.schema[s][k], raw)]; })) };
+      const r = await api<{ id: number; status: string; pr_url: string | null }>('/tuning/proposals', { method: 'POST', body });
+      setMsg(r.pr_url ? { text: 'Pull request opened. The reviewer runs the regression check before merging.', url: r.pr_url }
+                      : { text: 'Saved. GitHub is not connected: download the new file, commit it on a branch and open a pull request.', id: r.id });
+      setEdit({}); setReason(''); load();
+    } catch (e) { setError((e as Error).message); }
+  };
+  const download = async (id: number) => {
+    const res = await fetch(`/api/tuning/proposals/${id}`);
+    const url = URL.createObjectURL(await res.blob());
+    Object.assign(document.createElement('a'), { href: url, download: 'engine_settings.json' }).click();
+  };
+
+  return (
+    <section>
+      <h2>Tuning</h2>
+      <p className="muted">Current values from {d.source}. A change becomes a pull request with the new <code>engine/standards/engine_settings.json</code>;
+        it takes effect only after review, the regression check (<code>python -m ladder.regress</code>) and merge.</p>
+      {error && <p className="error">{error}</p>}
+      {msg && <p className="ok">{msg.text} {msg.url && <a href={msg.url} target="_blank" rel="noreferrer">Open the pull request</a>}
+        {msg.id && <button className="link" onClick={() => download(msg.id!)}>Download engine_settings.json</button>}</p>}
+      {Object.entries(d.schema).map(([sec, keys]) => (
+        <div key={sec}>
+          <h3>{sec}</h3>
+          <table>
+            <thead><tr><th>Setting</th><th>Meaning</th><th>Safe range</th><th>Value</th></tr></thead>
+            <tbody>
+              {Object.entries(keys).map(([k, spec]) => {
+                const n = `${sec}.${k}`, cur = d.values[sec][k], raw = edit[n] ?? String(cur);
+                const isChanged = changed.some(([c]) => c === n);
+                return (
+                  <tr key={n} className={isChanged ? 'changed' : ''}>
+                    <td className="mono">{k}</td><td>{spec.meaning}</td>
+                    <td className="nowrap">{spec.type === 'number' ? `${spec.min} to ${spec.max}` : spec.type === 'boolean' ? 'true / false' : 'text'}</td>
+                    <td>{spec.type === 'boolean'
+                      ? <select value={raw} onChange={(e) => setEdit({ ...edit, [n]: e.target.value })}><option>true</option><option>false</option></select>
+                      : <input className="val" type={spec.type === 'number' ? 'number' : 'text'} step="any" value={raw} min={spec.min ?? undefined} max={spec.max ?? undefined}
+                          onChange={(e) => setEdit({ ...edit, [n]: e.target.value })} />}
+                      {isChanged && <span className="muted"> was {String(cur)}</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      <div className="card row sticky">
+        <strong>{changed.length} change{changed.length === 1 ? '' : 's'}</strong>
+        <input className="grow" placeholder="Why? (goes into the pull request and docs/DECISIONS.md)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <button disabled={!changed.length} onClick={submit}>Propose change</button>
+      </div>
+
+      <h3>Earlier proposals</h3>
+      <table>
+        <thead><tr><th>#</th><th>When</th><th>By</th><th>Changes</th><th>Why</th><th>Status</th></tr></thead>
+        <tbody>
+          {d.proposals.map((p) => (
+            <tr key={p.id}>
+              <td>{p.id}</td><td className="nowrap">{new Date(p.created_at).toLocaleString()}</td><td>{p.by}</td>
+              <td className="mono">{Object.entries(p.changes).map(([n, c]) => `${n}: ${c.old} → ${c.new}`).join('; ')}</td>
+              <td>{p.reason}</td>
+              <td>{p.pr_url ? <a href={p.pr_url} target="_blank" rel="noreferrer">pull request</a> : p.status}
+                {p.status !== 'pr_opened' && <button className="link" onClick={() => download(p.id)}>file</button>}
+                {p.note && <div className="muted">{p.note}</div>}</td>
+            </tr>
+          ))}
+          {!d.proposals.length && <tr><td colSpan={6} className="muted">None yet.</td></tr>}
+        </tbody>
+      </table>
+    </section>
+  );
+}

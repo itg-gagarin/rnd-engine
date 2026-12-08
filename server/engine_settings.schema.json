@@ -1,0 +1,305 @@
+{
+  "ladder": {
+    "max_passes_per_rung": {
+      "type": "number",
+      "default": 4,
+      "min": 1,
+      "max": 10,
+      "meaning": "How many times a rung is re-run while rules still find fixes."
+    }
+  },
+  "checks": {
+    "drawer_box_confirm_tol_mm": {
+      "type": "number",
+      "default": 5,
+      "min": 0,
+      "max": 50,
+      "meaning": "A drawn drawer-box size that differs from \"face minus offset\" by more than this is flagged."
+    },
+    "top_core_tol_mm": {
+      "type": "number",
+      "default": 3,
+      "min": 0,
+      "max": 20,
+      "meaning": "Top core rule (2 x 15) only runs when top minus skin is within this of the core thickness."
+    },
+    "carton_tol_mm": {
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 20,
+      "meaning": "Carton size differences below this are ignored."
+    }
+  },
+  "reconcile": {
+    "line_tol_mm": {
+      "type": "number",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 10,
+      "meaning": "A part edge \"sits on\" a DWG line when it is within this distance."
+    },
+    "min_line_mm": {
+      "type": "number",
+      "default": 4.0,
+      "min": 0,
+      "max": 50,
+      "meaning": "DWG lines shorter than this are ignored (hatch ticks, arrow heads)."
+    },
+    "sample_step_mm": {
+      "type": "number",
+      "default": 2.0,
+      "min": 0.5,
+      "max": 20,
+      "meaning": "Edges are tested every this many mm."
+    },
+    "cluster_cell_mm": {
+      "type": "number",
+      "default": 25.0,
+      "min": 5,
+      "max": 200,
+      "meaning": "Unexplained lines are grouped into squares of this size."
+    },
+    "cluster_report_min_mm": {
+      "type": "number",
+      "default": 40,
+      "min": 0,
+      "max": 1000,
+      "meaning": "A square with less unexplained line length than this is not reported."
+    },
+    "clusters_per_view": {
+      "type": "number",
+      "default": 15,
+      "min": 1,
+      "max": 200,
+      "meaning": "At most this many clusters are reported per view (longest first)."
+    },
+    "part_support_flag_below": {
+      "type": "number",
+      "default": 0.3,
+      "min": 0,
+      "max": 1,
+      "meaning": "A part whose outline is less than this share on DWG lines is flagged (R1)."
+    },
+    "r2_flag_min_mm": {
+      "type": "number",
+      "default": 80,
+      "min": 0,
+      "max": 1000,
+      "meaning": "Unexplained clusters at least this long become an R2 flag."
+    },
+    "r2_flags_per_view": {
+      "type": "number",
+      "default": 6,
+      "min": 1,
+      "max": 100,
+      "meaning": "At most this many R2 flags per view."
+    },
+    "cost_vs_net_tol_mm": {
+      "type": "number",
+      "default": 25,
+      "min": 0,
+      "max": 500,
+      "meaning": "Costing size more than this above or below the drawn size is flagged (R3)."
+    },
+    "closure_block_min_mm": {
+      "type": "number",
+      "default": 80,
+      "min": 0,
+      "max": 1000,
+      "meaning": "Stage-4 gate: an unexplained cluster at least this long BLOCKS costing until resolved."
+    },
+    "closure_hardware_near_mm": {
+      "type": "number",
+      "default": 20,
+      "min": 0,
+      "max": 200,
+      "meaning": "A cluster this close to a detected fastener counts as explained by hardware."
+    },
+    "resolution_match_mm": {
+      "type": "number",
+      "default": 30,
+      "min": 0,
+      "max": 200,
+      "meaning": "A written resolution covers a cluster within this distance."
+    },
+    "crop_half_size_mm": {
+      "type": "number",
+      "default": 70,
+      "min": 10,
+      "max": 500,
+      "meaning": "Half the width of each cluster picture."
+    }
+  },
+  "hardware": {
+    "slanted_max_mm": {
+      "type": "number",
+      "default": 14.0,
+      "min": 1,
+      "max": 100,
+      "meaning": "Short slanted lines up to this length are read as thread marks."
+    },
+    "cluster_eps_mm": {
+      "type": "number",
+      "default": 5.0,
+      "min": 0.5,
+      "max": 50,
+      "meaning": "Thread marks closer than this belong to one fastener."
+    },
+    "min_marks": {
+      "type": "number",
+      "default": 10,
+      "min": 1,
+      "max": 100,
+      "meaning": "A fastener needs at least this many thread marks."
+    },
+    "bolt_min_mm": {
+      "type": "number",
+      "default": 25,
+      "min": 1,
+      "max": 200,
+      "meaning": "A threaded item at least this long is a bolt; shorter = small item (screw, dowel)."
+    },
+    "band_mm": {
+      "type": "number",
+      "default": 15,
+      "min": 1,
+      "max": 100,
+      "meaning": "Fasteners at the same height within this band are one row when counting in 3-D."
+    },
+    "gap_mm": {
+      "type": "number",
+      "default": 20,
+      "min": 1,
+      "max": 200,
+      "meaning": "Gap used when counting fastener rows in 3-D."
+    },
+    "suggest_band_mm": {
+      "type": "number",
+      "default": 12,
+      "min": 1,
+      "max": 100,
+      "meaning": "Band used for the bolt-count suggestion."
+    }
+  },
+  "conventions": {
+    "xbox_tol_mm": {
+      "type": "number",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 10,
+      "meaning": "Tolerance when finding X-boxes (rectangle + both diagonals)."
+    },
+    "xbox_min_mm": {
+      "type": "number",
+      "default": 6,
+      "min": 1,
+      "max": 100,
+      "meaning": "Smallest X-box side."
+    },
+    "section_min_cover": {
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "meaning": "Stage-4 R6: a hatched section or X-box must be covered this much by one part, else it BLOCKS."
+    },
+    "resolution_match_mm": {
+      "type": "number",
+      "default": 6,
+      "min": 0,
+      "max": 100,
+      "meaning": "A written section resolution covers a section within this distance."
+    }
+  },
+  "habits": {
+    "min_products": {
+      "type": "number",
+      "default": 2,
+      "min": 1,
+      "max": 20,
+      "meaning": "A buyer layout habit is applied only when seen on at least this many of the buyer's products."
+    },
+    "min_agreement": {
+      "type": "number",
+      "default": 0.75,
+      "min": 0,
+      "max": 1,
+      "meaning": "and when seen / (seen + contradicted) is at least this."
+    },
+    "ignore_below_mm": {
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 20,
+      "meaning": "Habit sizes this close to the current size are not a change."
+    }
+  },
+  "score": {
+    "T_tol_mm": {
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 10,
+      "meaning": "Thickness counts as right within this."
+    },
+    "size_full_mm": {
+      "type": "number",
+      "default": 5,
+      "min": 0,
+      "max": 50,
+      "meaning": "W / L count as right (1 point) within this."
+    },
+    "size_half_pct": {
+      "type": "number",
+      "default": 0.1,
+      "min": 0,
+      "max": 1,
+      "meaning": "W / L get half a point within this share of R&D's size."
+    },
+    "qty_half_pct": {
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "meaning": "Quantity gets half a point within this share."
+    },
+    "match_min": {
+      "type": "number",
+      "default": 0.45,
+      "min": 0,
+      "max": 1,
+      "meaning": "An engine line and an R&D line are paired only above this similarity."
+    }
+  },
+  "llm": {
+    "model": {
+      "type": "text",
+      "default": "claude-opus-5-5",
+      "min": null,
+      "max": null,
+      "meaning": "Claude model used by the reviser (API model string)."
+    },
+    "max_tokens": {
+      "type": "number",
+      "default": 4000,
+      "min": 256,
+      "max": 32000,
+      "meaning": "Longest answer the reviser may return."
+    },
+    "timeout_s": {
+      "type": "number",
+      "default": 120,
+      "min": 10,
+      "max": 900,
+      "meaning": "Seconds to wait for Claude before giving up."
+    },
+    "auto_apply": {
+      "type": "boolean",
+      "default": false,
+      "min": null,
+      "max": null,
+      "meaning": "false = Claude's answers are saved as proposals for a person to accept. true = applied (still logged)."
+    }
+  }
+}

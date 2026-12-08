@@ -45,7 +45,8 @@ Every table has `id`, `created_at`, `updated_at` (UTC), `created_by`, `updated_b
 | (scores) | kept in the run's summary (JSONB) and its `score.json` output; `run.blind` says whether it was the blind test | - |
 | `cause` (later) | why one line differs from R&D: today `python -m ladder.learn causes` on the downloaded files | - |
 | (resolutions) | kept in the engine's own `resolutions.json` / `conv_resolutions.json` files, a new version per save (slice P4), so the engine and the platform read the same thing | - |
-| `standards_version` | a frozen copy of the tunable files | kind (`settings`, `rulebook`, `buyer_table`, `price_book`, `house_rules`), name, version, content (JSONB), sha, approved_by, approved_at |
+| `tuning_proposal` | a proposed settings change, its reason, and the pull request it opened (slice P7) | changes (JSONB), reason, status, pr_url, file_text |
+| `standards_version` (later) | a frozen copy of the tunable files | kind (`settings`, `rulebook`, `buyer_table`, `price_book`, `house_rules`), name, version, content (JSONB), sha, approved_by, approved_at |
 | `audit_log` | every change and approval | who, what, before, after, when |
 
 No personal data beyond the users' work email and name.

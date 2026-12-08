@@ -7,6 +7,7 @@ import { Product } from './pages/Product';
 import { Run } from './pages/Run';
 import { Admin } from './pages/Admin';
 import { Tests } from './pages/Tests';
+import { Tuning } from './pages/Tuning';
 import { Users } from './pages/Users';
 import { Activity } from './pages/Activity';
 
@@ -43,6 +44,7 @@ export function App() {
           <NavLink to="/tests">Blind tests</NavLink>
           {can('users.view') && <NavLink to="/people">People</NavLink>}
           {can('audit.view') && <NavLink to="/activity">Activity</NavLink>}
+          {can('tuning.edit') && <NavLink to="/tuning">Tuning</NavLink>}
           {can('admin.view') && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <span className="who">
@@ -61,6 +63,7 @@ export function App() {
           <Route path="/people" element={can('users.view') ? <Users me={me} /> : <Navigate to="/" />} />
           <Route path="/activity" element={can('audit.view') ? <Activity /> : <Navigate to="/" />} />
           <Route path="/tests" element={<Tests />} />
+          <Route path="/tuning" element={can('tuning.edit') ? <Tuning /> : <Navigate to="/" />} />
           <Route path="/admin" element={can('admin.view') ? <Admin /> : <Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

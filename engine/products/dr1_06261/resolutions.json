@@ -1,0 +1,425 @@
+[
+ {
+  "view": "front",
+  "at": {
+   "X": 813,
+   "Z": 445
+  },
+  "kind": "hardware",
+  "note": "centre crossing: front rail 25 + centre mullion 25 + centre runner holders + full-ext slide profiles (S-shapes) of both wide drawers - parts present, slide lines = hardware"
+ },
+ {
+  "view": "front",
+  "at": {
+   "X": 313,
+   "Z": 370
+  },
+  "kind": "detail",
+  "note": "counter-weight tile cells 200 x 200 with 3 mm gaps (X 118-318 / 321-521 / 524-724) - concrete tiles, listed 6 pcs, costed as hardware line"
+ },
+ {
+  "view": "front",
+  "at": {
+   "X": 513,
+   "Z": 370
+  },
+  "kind": "detail",
+  "note": "counter-weight tile cells 200 x 200 with 3 mm gaps (X 118-318 / 321-521 / 524-724) - concrete tiles, listed 6 pcs, costed as hardware line"
+ },
+ {
+  "view": "front",
+  "at": {
+   "X": 1113,
+   "Z": 370
+  },
+  "kind": "detail",
+  "note": "counter-weight tile cells 200 x 200 with 3 mm gaps (X 118-318 / 321-521 / 524-724) - concrete tiles, listed 6 pcs, costed as hardware line"
+ },
+ {
+  "view": "front",
+  "at": {
+   "X": 1313,
+   "Z": 370
+  },
+  "kind": "detail",
+  "note": "counter-weight tile cells 200 x 200 with 3 mm gaps (X 118-318 / 321-521 / 524-724) - concrete tiles, listed 6 pcs, costed as hardware line"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 770
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles along the depth (single ext 35 x 350 top drawers / full ext 45 x 350 wide drawers) beside the runner holders"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 745
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles along the depth (single ext 35 x 350 top drawers / full ext 45 x 350 wide drawers) beside the runner holders"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 520
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles along the depth (single ext 35 x 350 top drawers / full ext 45 x 350 wide drawers) beside the runner holders"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 495
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles along the depth (single ext 35 x 350 top drawers / full ext 45 x 350 wide drawers) beside the runner holders"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 295
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles along the depth (single ext 35 x 350 top drawers / full ext 45 x 350 wide drawers) beside the runner holders"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 270
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles along the depth (single ext 35 x 350 top drawers / full ext 45 x 350 wide drawers) beside the runner holders"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 245
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles along the depth (single ext 35 x 350 top drawers / full ext 45 x 350 wide drawers) beside the runner holders"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 870
+  },
+  "kind": "detail",
+  "note": "drawer box top edges: box front 174 is 6 mm lower than the sides 180 (front section y 399.5 / 405.5) + face profile line - box parts cover it"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 645
+  },
+  "kind": "detail",
+  "note": "drawer box top edges: box front 174 is 6 mm lower than the sides 180 (front section y 399.5 / 405.5) + face profile line - box parts cover it"
+ },
+ {
+  "view": "side",
+  "at": {
+   "Y": 203,
+   "Z": 395
+  },
+  "kind": "detail",
+  "note": "drawer box top edges: box front 174 is 6 mm lower than the sides 180 (front section y 399.5 / 405.5) + face profile line - box parts cover it"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 813,
+   "Y": 457
+  },
+  "kind": "outline",
+  "note": "line Y 458 across the width (also side section Z 217-873): front face of the back zone - the back assembly may be 32 deep (Y 458-490) above the bottom rail; not dimensioned, costed 18 deep -> FLAG"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 813,
+   "Y": 507
+  },
+  "kind": "outline",
+  "note": "back panel outer line drawn 3-4 mm behind the side-section position (Y 494) - same view registration offset as the side skin in plan_top"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 838,
+   "Y": 207
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles + spacer + drawer side lines in plan (parallel lines along Y)"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 63,
+   "Y": 207
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles + spacer + drawer side lines in plan (parallel lines along Y)"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 1563,
+   "Y": 207
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles + spacer + drawer side lines in plan (parallel lines along Y)"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 788,
+   "Y": 207
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles + spacer + drawer side lines in plan (parallel lines along Y)"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 38,
+   "Y": 207
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles + spacer + drawer side lines in plan (parallel lines along Y)"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 1588,
+   "Y": 207
+  },
+  "kind": "hardware",
+  "note": "drawer slide profiles + spacer + drawer side lines in plan (parallel lines along Y)"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 38,
+   "Y": 232
+  },
+  "kind": "hardware",
+  "note": "side slide profile lines in plan"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 1588,
+   "Y": 232
+  },
+  "kind": "hardware",
+  "note": "side slide profile lines in plan"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 313,
+   "Y": 207
+  },
+  "kind": "part",
+  "note": "drawer supports 40 wide under the wide drawer base (X 279.5-319.5 / 527-567) - now drawn as parts"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 288,
+   "Y": 207
+  },
+  "kind": "part",
+  "note": "drawer supports 40 wide under the wide drawer base (X 279.5-319.5 / 527-567) - now drawn as parts"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 538,
+   "Y": 207
+  },
+  "kind": "part",
+  "note": "drawer supports 40 wide under the wide drawer base (X 279.5-319.5 / 527-567) - now drawn as parts"
+ },
+ {
+  "view": "plan_low",
+  "at": {
+   "X": 563,
+   "Y": 207
+  },
+  "kind": "part",
+  "note": "drawer supports 40 wide under the wide drawer base (X 279.5-319.5 / 527-567) - now drawn as parts"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 538,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "top-drawer slide profiles + centre runner holder + drawer side lines at the mullions"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 1088,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "top-drawer slide profiles + centre runner holder + drawer side lines at the mullions"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 588,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "top-drawer slide profiles + centre runner holder + drawer side lines at the mullions"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 1038,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "top-drawer slide profiles + centre runner holder + drawer side lines at the mullions"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 563,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "top-drawer slide profiles + centre runner holder + drawer side lines at the mullions"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 1063,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "top-drawer slide profiles + centre runner holder + drawer side lines at the mullions"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 63,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "side slide profile lines in plan"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 1563,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "side slide profile lines in plan"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 38,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "side slide profile lines in plan"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 1588,
+   "Y": 204
+  },
+  "kind": "hardware",
+  "note": "side slide profile lines in plan"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 38,
+   "Y": 229
+  },
+  "kind": "hardware",
+  "note": "side slide profile lines in plan"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 1588,
+   "Y": 229
+  },
+  "kind": "hardware",
+  "note": "side slide profile lines in plan"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 538,
+   "Y": 254
+  },
+  "kind": "hardware",
+  "note": "slide lines at the mullion"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 563,
+   "Y": 254
+  },
+  "kind": "hardware",
+  "note": "slide lines at the mullion"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 813,
+   "Y": 504
+  },
+  "kind": "outline",
+  "note": "back panel outer line (3-4 mm view registration offset, see plan_low)"
+ },
+ {
+  "view": "plan_top",
+  "at": {
+   "X": 813,
+   "Y": 454
+  },
+  "kind": "outline",
+  "note": "line Y 450-458 across 1534: top back frame front face (Y 450) seen + back zone line Y 458 (FLAG as in plan_low)"
+ },
+ {
+  "view": "plan_base",
+  "at": {
+   "X": 813,
+   "Y": 496
+  },
+  "kind": "hardware",
+  "note": "back centre: block X 793-833 Y 454-484 with a bolt = joint of the frame leg support to the back rail (JCBC + cross dowel)"
+ },
+ {
+  "view": "plan_base",
+  "at": {
+   "X": 813,
+   "Y": 96
+  },
+  "kind": "hardware",
+  "note": "front centre: hanger-bolt seat block for the front centre bunfoot on the frame leg support"
+ }
+]

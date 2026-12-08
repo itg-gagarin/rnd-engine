@@ -1,0 +1,10 @@
+# Python packages for the engine (python 3.10+). System programs: LibreOffice (recalculation) and LibreDWG 0.13.3 (DWG reading) - see setup_ubuntu.sh
+numpy
+scipy
+matplotlib
+openpyxl
+ezdxf
+olefile
+pillow
+defusedxml
+anthropic

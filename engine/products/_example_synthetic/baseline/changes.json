@@ -1,0 +1,1121 @@
+{
+ "log": [
+  {
+   "pass_no": 2,
+   "code": "N19",
+   "rule": "box front/back = face - 5, height = face - 5",
+   "conf": "High",
+   "part": "papan muka - blk laci",
+   "field": "L",
+   "old": 486,
+   "new": 506,
+   "msg": "papan muka - blk laci: {'L': 486} -> {'L': 506}"
+  },
+  {
+   "pass_no": 2,
+   "code": "N19",
+   "rule": "bottom = (side - 12) x (front - 12)",
+   "conf": "High",
+   "part": "papan dasar laci",
+   "field": "L",
+   "old": 474,
+   "new": 494,
+   "msg": "papan dasar laci: {'L': 474} -> {'L': 494}"
+  },
+  {
+   "pass_no": 3,
+   "code": "B9",
+   "rule": "solid section written T <= W (R&D convention)",
+   "conf": "High",
+   "part": "frame belakang tegak",
+   "field": "T",
+   "old": 18,
+   "new": 15,
+   "msg": "frame belakang tegak: {'T': 18, 'W': 15} -> {'T': 15, 'W': 18}"
+  },
+  {
+   "pass_no": 3,
+   "code": "B9",
+   "rule": "solid section written T <= W (R&D convention)",
+   "conf": "High",
+   "part": "frame belakang tegak",
+   "field": "W",
+   "old": 15,
+   "new": 18,
+   "msg": "frame belakang tegak: {'T': 18, 'W': 15} -> {'T': 15, 'W': 18}"
+  },
+  {
+   "pass_no": 3,
+   "code": "B7",
+   "rule": "V01 + R&D veneer sides",
+   "conf": "Medium",
+   "part": "(sheet)",
+   "field": "veneer",
+   "old": "[]",
+   "new": "[['panel top', 462, 598, 1, 1], ['penebal top bawah (depan - blk)', 65, 536, 0, ",
+   "msg": "veneer rows regenerated from 19 veneered parts (board + 20; face / backer sides per R&D practice)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L3",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "penebal samp tegak (pendek)",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "RAKITAN PANEL SAMP: side frame as BJS costs it - stiles 60 x 209 x 4, rails 60 x 322 x 4 (drawn: [('penebal samp datar (panjang)', 55, 442, 4), ('penebal samp tegak (pendek)', 65, 99, 4)]); seen on NI1-06261-2 (tegak 4 x 260, datar 4 x 330), DR1-06261-1 (tegak 4 x 741, datar 8 x 352)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "panel top",
+   "field": "W",
+   "old": 442,
+   "new": 449,
+   "msg": "panel top: W 442 -> 449 (top depth from the overall depth minus the front frame, +10; seen on NI2-01041 (457+10), NI1-06261-2 (458-18+10), DR1-06261-1 (495-18+10)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "panel top",
+   "field": "L",
+   "old": 578,
+   "new": 620,
+   "msg": "panel top: L 578 -> 620 (top width = overall width +10; seen on NI2-01041, NI1-06261-2, DR1-06261-1 (1626+10; v0.7 \"top width\" change reverted - R&D uses the OVERALL width)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "panel samp",
+   "field": "L",
+   "old": 209,
+   "new": 258,
+   "msg": "panel samp: L 209 -> 258 (case side height = the case / body height label +10 (not the side-panel label); seen on NI2-01041 (186+10), NI1-06261-2 (250+10), DR1-06261-1 (731+10)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "penebal top samping (MDF 15 x 2)",
+   "field": "W",
+   "old": 40,
+   "new": 45,
+   "msg": "penebal top samping (MDF 15 x 2): W 40 -> 45 (top side frame (MDF 15 x 2) 45 wide; seen on NI1-06261-2 (15 x 45), DR1-06261-1 (15 x 45, drawn 40)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "penebal top bawah (depan - blk)",
+   "field": "L",
+   "old": 516,
+   "new": 530,
+   "msg": "penebal top bawah (depan - blk): L 516 -> 530 (top long strips = top skin L minus the two top side frames (none -> full skin L); seen on NI2-01041 (620, no side strips), NI1-06261-2 (620 - 2 x 45), DR1-06261-1 (1636 - 2 x 45)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "penebal top bawah (samp)",
+   "field": "L",
+   "old": 352,
+   "new": 359,
+   "msg": "penebal top bawah (samp): L 352 -> 359 (top cross strips = top skin W - 2 x strip width (S04); seen on NI2-01041, NI1-06261-2, DR1-06261-1 (487 - 2 x 40)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "penebal top bawah (tgh)",
+   "field": "L",
+   "old": 352,
+   "new": 349,
+   "msg": "penebal top bawah (tgh): L 352 -> 349 (top cross strips = top skin W - 2 x strip width (S04); seen on NI2-01041, NI1-06261-2, DR1-06261-1 (487 - 2 x 40)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "frame depan datar atas",
+   "field": "L",
+   "old": 516,
+   "new": 610,
+   "msg": "frame depan datar atas: L 516 -> 610 (top front rail (frame depan datar 18 x 40) = overall width; seen on NI1-06261-2 (610), DR1-06261-1 (1626)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "lis muka laci datar",
+   "field": "T",
+   "old": 7,
+   "new": 10,
+   "msg": "lis muka laci datar: T 7 -> 10 (drawer face profile 10 x 20 solid; seen on NI1-06261-2 (10 x 20), DR1-06261-1 (10 x 20)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "lis muka laci tegak",
+   "field": "T",
+   "old": 7,
+   "new": 10,
+   "msg": "lis muka laci tegak: T 7 -> 10 (drawer face profile 10 x 20 solid; seen on NI1-06261-2 (10 x 20), DR1-06261-1 (10 x 20)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "lis muka laci datar",
+   "field": "W",
+   "old": 8,
+   "new": 20,
+   "msg": "lis muka laci datar: W 8 -> 20 (drawer face profile 10 x 20 solid; seen on NI1-06261-2, DR1-06261-1) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "lis muka laci tegak",
+   "field": "W",
+   "old": 8,
+   "new": 20,
+   "msg": "lis muka laci tegak: W 8 -> 20 (drawer face profile 10 x 20 solid; seen on NI1-06261-2, DR1-06261-1) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "klos 150 laci",
+   "field": "T",
+   "old": 15,
+   "new": 12,
+   "msg": "klos 150 laci: T 15 -> 12 (drawer klos 150 = 12 x 12; seen on NI1-06261-2, DR1-06261-1) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "klos 150 laci",
+   "field": "W",
+   "old": 15,
+   "new": 12,
+   "msg": "klos 150 laci: W 15 -> 12 (drawer klos 150 = 12 x 12; seen on NI1-06261-2, DR1-06261-1) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "frame peluncur laci",
+   "field": "T",
+   "old": 23,
+   "new": 18,
+   "msg": "frame peluncur laci: T 23 -> 18 (side runner frame (frame peluncur) 18 x 50; seen on NI1-06261-2 (18 x 50, drawn 23 x 45), DR1-06261-1 (18 x 50, drawn 8 x 45)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "frame peluncur laci",
+   "field": "W",
+   "old": 45,
+   "new": 50,
+   "msg": "frame peluncur laci: W 45 -> 50 (side runner frame (frame peluncur) 18 x 50; seen on NI1-06261-2, DR1-06261-1) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "frame peluncur laci",
+   "field": "L",
+   "old": 392,
+   "new": 442,
+   "msg": "frame peluncur laci: L 392 -> 442 (side runner frame length = case side skin depth; seen on NI1-06261-2 (450), DR1-06261-1 (472)) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "frame belakang tegak",
+   "field": "W",
+   "old": 18,
+   "new": 40,
+   "msg": "frame belakang tegak: W 18 -> 40 (back frame members 18 x 40; seen on NI1-06261-2, DR1-06261-1) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L1",
+   "rule": "buyer layout habit (Tier 2)",
+   "conf": "High",
+   "part": "frame belakang datar",
+   "field": "W",
+   "old": 32,
+   "new": 40,
+   "msg": "frame belakang datar: W 32 -> 40 (back frame members 18 x 40; seen on NI1-06261-2, DR1-06261-1) - drawn size kept in the dual table"
+  },
+  {
+   "pass_no": "5",
+   "code": "L5",
+   "rule": "buyer finishing habit (Tier 2)",
+   "conf": "High",
+   "part": "RAKITAN FRAME DEPAN",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "RAKITAN FRAME DEPAN: finished per member (bc) instead of one box 'bc' - open frame"
+  },
+  {
+   "pass_no": "5",
+   "code": "L5",
+   "rule": "buyer finishing habit (Tier 2)",
+   "conf": "High",
+   "part": "RAKITAN BELAKANG",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "RAKITAN BELAKANG: finished per member (c, d) instead of one box 'c' - open frame"
+  },
+  {
+   "pass_no": "5",
+   "code": "L5",
+   "rule": "buyer finishing habit (Tier 2)",
+   "conf": "High",
+   "part": "RAKITAN FRAME TENGAH (LEDGE)",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "RAKITAN FRAME TENGAH (LEDGE): finished per member (bc, d) instead of one box 'bc' - open frame"
+  },
+  {
+   "pass_no": "5",
+   "code": "L5",
+   "rule": "buyer finishing habit (Tier 2)",
+   "conf": "High",
+   "part": "RAKITAN PANEL BELAKANG BAWAH",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "RAKITAN PANEL BELAKANG BAWAH: finished per member (bc) instead of one box 'bc' - open frame"
+  },
+  {
+   "pass_no": "5",
+   "code": "L5",
+   "rule": "buyer finishing habit (Tier 2)",
+   "conf": "High",
+   "part": "RAKITAN KAKI (BUNFEET)",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "RAKITAN KAKI (BUNFEET): finished per member (bc) instead of one box 'bc' - open frame"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "penebal top bawah (depan - blk)",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "penebal top bawah (depan - blk): offcut False -> True (fits the offcut of ('p', 9): 0.05 m2 <= 0.5 x 2.94 m2 left)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "panel samp",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "panel samp: offcut False -> True (fits the offcut of ('m', 6): 0.23 m2 <= 0.5 x 2.46 m2 left)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "penebal samp tegak (pendek)",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "penebal samp tegak (pendek): offcut False -> True (fits the offcut of ('p', 9): 0.05 m2 <= 0.5 x 2.72 m2 left)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "dinding belakang",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "dinding belakang: offcut False -> True (fits the offcut of ('m', 6): 0.11 m2 <= 0.5 x 2.24 m2 left)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "papan dasar laci",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "papan dasar laci: offcut False -> True (fits the offcut of ('m', 3): 0.17 m2 <= 0.5 x 2.79 m2 left)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "panel samp bawah dalam",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "panel samp bawah dalam: offcut False -> True (fits the offcut of ('m', 4.75): 0.19 m2 <= 0.5 x 2.80 m2 left)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "penebal samp bawah datar",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "penebal samp bawah datar: offcut False -> True (fits the offcut of ('m', 6): 0.10 m2 <= 0.5 x 2.01 m2 left)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "panel base",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "panel base: offcut False -> True (fits the offcut of ('m', 6): 0.25 m2 <= 0.5 x 2.72 m2 left)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "panel belakang bawah",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "panel belakang bawah: offcut False -> True (fits the offcut of ('m', 6): 0.11 m2 <= 0.5 x 2.12 m2 left)"
+  },
+  {
+   "pass_no": "5",
+   "code": "L4",
+   "rule": "buyer offcut model (Tier 2)",
+   "conf": "High",
+   "part": "pallet skid pendek",
+   "field": "",
+   "old": null,
+   "new": null,
+   "msg": "pallet skid pendek: offcut True -> False (never offcut: LVL / skid / >= 12 mm)"
+  },
+  {
+   "pass_no": 2,
+   "code": "C9",
+   "rule": "buyer table",
+   "conf": "High",
+   "part": "(sheet)",
+   "field": "price_factors",
+   "old": "None",
+   "new": "{'DLC': 0.16, 'FOH': 0.09, 'MARGIN': 0.125, 'DEFECT': 0.0}",
+   "msg": "price factors -> {'DLC': 0.16, 'FOH': 0.09, 'MARGIN': 0.125, 'DEFECT': 0.0} (BJS / Twigs Road)"
+  },
+  {
+   "pass_no": 2,
+   "code": "C9",
+   "rule": "buyer table",
+   "conf": "High",
+   "part": "(sheet)",
+   "field": "hardware",
+   "old": "[['drawer handle knob (antique brass, buyer picture)', 1, None, 'Hardware list 6",
+   "new": "[['drawer handle knob (antique brass, buyer picture)', 1, 27225, 'BJS / Twigs Ro",
+   "msg": "hardware prices from the BJS / Twigs Road R&D sheet"
+  }
+ ],
+ "flags": [
+  {
+   "code": "A11",
+   "sev": "FLAG",
+   "msg": "Sizes come from the DWG construction sheets. R&D may cost its own layout (back-test #2: drawer 427 vs 468). Ask R&D for 5 numbers: carcass height, inner width, inner depth, drawer face W x H, drawer depth.",
+   "part": "",
+   "change": {},
+   "rule": "N27",
+   "conf": "High"
+  },
+  {
+   "code": "A11",
+   "sev": "FLAG",
+   "msg": "Drawer box confirmation 489 != face 511 - 15. R&D builds the box from the face; confirm which is current.",
+   "part": "",
+   "change": {},
+   "rule": "N19/N27",
+   "conf": "High"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] frame depan tegak: {'L': 230} -> {'L': 202}",
+   "part": "P07",
+   "change": {},
+   "rule": "N16 one carcass height for verticals (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] panel samp: {'L': 209} -> {'L': 202}",
+   "part": "P10",
+   "change": {},
+   "rule": "side = one full skin per side (N16) (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] frame belakang tegak: {'L': 128} -> {'L': 202}",
+   "part": "P17",
+   "change": {},
+   "rule": "N16 one carcass height for verticals (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] dinding belakang: {'W': 200, 'L': 570} -> {'W': 202, 'L': 562}",
+   "part": "P18",
+   "change": {},
+   "rule": "N16/N17 (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] dust panel: {'W': 397, 'L': 520} -> {'W': 442, 'L': 562}",
+   "part": "P22",
+   "change": {},
+   "rule": "N17 inner depth x inner width (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "N18",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] panel top: {'W': 442, 'L': 578} -> {'W': 467, 'L': 620}",
+   "part": "P01",
+   "change": {},
+   "rule": "top skin MDF 6 + 10 (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "N18",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] penebal top bawah (depan - blk): {'T': 9, 'L': 516, 'qty': 2, 'mat': 'p'} -> {'T': 15, 'L': 620, 'qty': 4, 'mat': 'm'}",
+   "part": "P02",
+   "change": {},
+   "rule": "core strips 2 layers x 15, sheet board family (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "N18",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] penebal top bawah (samp): {'T': 9, 'L': 352, 'qty': 2, 'mat': 'p'} -> {'T': 15, 'L': 377, 'qty': 4, 'mat': 'm'}",
+   "part": "P03",
+   "change": {},
+   "rule": "cross strips = skin depth - 2 x long strip (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "N18",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] penebal top bawah (tgh): {'T': 9, 'L': 352, 'qty': 1, 'mat': 'p'} -> {'T': 15, 'L': 377, 'qty': 4, 'mat': 'm'}",
+   "part": "P04",
+   "change": {},
+   "rule": "cross strips = skin depth - 2 x long strip (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "N22",
+   "sev": "FLAG",
+   "msg": "house rule 'klos 350 x 4' NOT added: the drawing shows its own fixing klos (15 x 15 x 350 q4) measured on geometry - adding both would double count",
+   "part": "",
+   "change": {},
+   "rule": "A16 drawing beats house rule when measured",
+   "conf": "High"
+  },
+  {
+   "code": "B8",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] penebal top bawah (depan - blk): {'T': 9, 'mat': 'p'} -> {'T': 15, 'mat': 'm'}",
+   "part": "P02",
+   "change": {},
+   "rule": "hidden core = R&D standard board, not the material-list solid frame (N26) (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "B8",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] penebal top bawah (samp): {'T': 9, 'mat': 'p'} -> {'T': 15, 'mat': 'm'}",
+   "part": "P03",
+   "change": {},
+   "rule": "hidden core = R&D standard board, not the material-list solid frame (N26) (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "B8",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] penebal top bawah (tgh): {'T': 9, 'mat': 'p'} -> {'T': 15, 'mat': 'm'}",
+   "part": "P04",
+   "change": {},
+   "rule": "hidden core = R&D standard board, not the material-list solid frame (N26) (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "B1",
+   "sev": "FLAG",
+   "msg": "spec boards not used: ['PB 6']",
+   "part": "",
+   "change": {},
+   "rule": "B1",
+   "conf": "Medium"
+  },
+  {
+   "code": "R2",
+   "sev": "FLAG",
+   "msg": "front: 100 mm of DWG lines near X=259, Z=99 are not explained by any part - missing part or detail?",
+   "part": "",
+   "change": {},
+   "rule": "reconcile drawing coverage",
+   "conf": "High"
+  },
+  {
+   "code": "R2",
+   "sev": "FLAG",
+   "msg": "front: 100 mm of DWG lines near X=259, Z=149 are not explained by any part - missing part or detail?",
+   "part": "",
+   "change": {},
+   "rule": "reconcile drawing coverage",
+   "conf": "High"
+  },
+  {
+   "code": "R3",
+   "sev": "FLAG",
+   "msg": "frame support tengah laci: costing [12, 50, 360] vs drawn [12, 50, 326] (diff [0, 0, 34]) - spare larger than any rule",
+   "part": "P32",
+   "change": {},
+   "rule": "cost vs net",
+   "conf": "High"
+  },
+  {
+   "code": "L1",
+   "sev": "FLAG",
+   "msg": "panel samp: R&D habit would cost W 449 (now 442) - case side depth = overall depth minus the front member, +10; seen 2, contradicted 1 (DR1-06261-1 (R&D 472, rule gives 487))",
+   "part": "P10",
+   "change": {},
+   "rule": "buyer layout habit (Tier 3)",
+   "conf": "High"
+  },
+  {
+   "code": "L1",
+   "sev": "FLAG",
+   "msg": "frame depan tegak: R&D habit would cost L 248 (now 230) - front stile = case height; seen 2, contradicted 1 (DR1-06261-1 (R&D 761 = full height above the feet, case label 731))",
+   "part": "P07",
+   "change": {},
+   "rule": "buyer layout habit (Tier 3)",
+   "conf": "High"
+  },
+  {
+   "code": "L1",
+   "sev": "FLAG",
+   "msg": "panel base: R&D habit would cost L 590 (now 573) - base width = overall width - 30, +10; seen once (NI1-06261-2 (580+10))",
+   "part": "P37",
+   "change": {},
+   "rule": "buyer layout habit (Tier 3)",
+   "conf": "High"
+  },
+  {
+   "code": "L1",
+   "sev": "FLAG",
+   "msg": "panel samp bawah luar: R&D habit would cost W 467 (now 442) - bottom K/D side panel depth = overall depth +10; seen once (NI1-06261-2 (458+10))",
+   "part": "P33",
+   "change": {},
+   "rule": "buyer layout habit (Tier 3)",
+   "conf": "High"
+  },
+  {
+   "code": "L1",
+   "sev": "FLAG",
+   "msg": "panel samp bawah dalam: R&D habit would cost W 467 (now 442) - bottom K/D side panel depth = overall depth +10; seen once (NI1-06261-2 (458+10))",
+   "part": "P34",
+   "change": {},
+   "rule": "buyer layout habit (Tier 3)",
+   "conf": "High"
+  },
+  {
+   "code": "L1",
+   "sev": "FLAG",
+   "msg": "kaki bunfeet: R&D habit would cost T 70 (now 75) - turned foot blank = drawn diameter (no +5); seen 2, contradicted 1 (NI2-01041 (75 for \u00d866, older sheet))",
+   "part": "P45",
+   "change": {},
+   "rule": "buyer layout habit (Tier 3)",
+   "conf": "High"
+  },
+  {
+   "code": "L1",
+   "sev": "FLAG",
+   "msg": "kaki bunfeet: R&D habit would cost W 70 (now 75) - turned foot blank = drawn diameter (no +5); seen 2, contradicted 1 (NI2-01041)",
+   "part": "P45",
+   "change": {},
+   "rule": "buyer layout habit (Tier 3)",
+   "conf": "High"
+  },
+  {
+   "code": "L2",
+   "sev": "FLAG",
+   "msg": "R&D usually adds 'klos 350 under the base' 15 x 15 x 350 x 2 (base; seen on NI1-06261-2) - not drawn, not costed: confirm",
+   "part": "",
+   "change": {},
+   "rule": "habit part",
+   "conf": "High"
+  },
+  {
+   "code": "A11",
+   "sev": "FLAG",
+   "msg": "Sizes come from the DWG construction sheets. R&D may cost its own layout (back-test #2: drawer 427 vs 468). Ask R&D for 5 numbers: carcass height, inner width, inner depth, drawer face W x H, drawer depth.",
+   "part": "",
+   "change": {},
+   "rule": "N27",
+   "conf": "High"
+  },
+  {
+   "code": "A11",
+   "sev": "FLAG",
+   "msg": "Drawer box confirmation 489 != face 511 - 15. R&D builds the box from the face; confirm which is current.",
+   "part": "",
+   "change": {},
+   "rule": "N19/N27",
+   "conf": "High"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] frame depan tegak: {'L': 230} -> {'L': 202}",
+   "part": "P07",
+   "change": {},
+   "rule": "N16 one carcass height for verticals (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] panel samp: {'L': 258} -> {'L': 202}",
+   "part": "P10",
+   "change": {},
+   "rule": "side = one full skin per side (N16) (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] frame belakang tegak: {'L': 128} -> {'L': 202}",
+   "part": "P17",
+   "change": {},
+   "rule": "N16 one carcass height for verticals (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] dinding belakang: {'W': 200, 'L': 570} -> {'W': 202, 'L': 562}",
+   "part": "P18",
+   "change": {},
+   "rule": "N16/N17 (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "A12",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] dust panel: {'W': 397, 'L': 520} -> {'W': 442, 'L': 562}",
+   "part": "P22",
+   "change": {},
+   "rule": "N17 inner depth x inner width (overrides a labelled / listed size - R&D did this on AW) (tier 2)",
+   "conf": "Medium"
+  },
+  {
+   "code": "N18",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] panel top: {'W': 449} -> {'W': 467}",
+   "part": "P01",
+   "change": {},
+   "rule": "top skin MDF 6 + 10 (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "N18",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] penebal top bawah (depan - blk): {'T': 9, 'L': 530, 'qty': 2, 'mat': 'p'} -> {'T': 15, 'L': 620, 'qty': 4, 'mat': 'm'}",
+   "part": "P02",
+   "change": {},
+   "rule": "core strips 2 layers x 15, sheet board family (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "N18",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] penebal top bawah (samp): {'T': 9, 'L': 359, 'qty': 2, 'mat': 'p'} -> {'T': 15, 'L': 377, 'qty': 4, 'mat': 'm'}",
+   "part": "P03",
+   "change": {},
+   "rule": "cross strips = skin depth - 2 x long strip (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "N18",
+   "sev": "FLAG",
+   "msg": "[rulebook tier 2, not applied: buyer / collection specific and the buyer table does not cover this rule] penebal top bawah (tgh): {'T': 9, 'L': 349, 'qty': 1, 'mat': 'p'} -> {'T': 15, 'L': 377, 'qty': 4, 'mat': 'm'}",
+   "part": "P04",
+   "change": {},
+   "rule": "cross strips = skin depth - 2 x long strip (tier 2)",
+   "conf": "High"
+  },
+  {
+   "code": "N22",
+   "sev": "FLAG",
+   "msg": "house rule 'klos 350 x 4' NOT added: the drawing shows its own fixing klos (15 x 15 x 350 q4) measured on geometry - adding both would double count",
+   "part": "",
+   "change": {},
+   "rule": "A16 drawing beats house rule when measured",
+   "conf": "High"
+  }
+ ],
+ "dual": [
+  {
+   "part": "panel top",
+   "field": "W",
+   "drawn_cost": 442,
+   "rnd_style": 449,
+   "habit": "top depth from the overall depth minus the front frame, +10",
+   "seen_on": [
+    "NI2-01041 (457+10)",
+    "NI1-06261-2 (458-18+10)",
+    "DR1-06261-1 (495-18+10)"
+   ]
+  },
+  {
+   "part": "panel top",
+   "field": "L",
+   "drawn_cost": 578,
+   "rnd_style": 620,
+   "habit": "top width = overall width +10",
+   "seen_on": [
+    "NI2-01041",
+    "NI1-06261-2",
+    "DR1-06261-1 (1626+10; v0.7 \"top width\" change reverted - R&D uses the OVERALL width)"
+   ]
+  },
+  {
+   "part": "panel samp",
+   "field": "W",
+   "drawn_cost": 442,
+   "rnd_style": 449,
+   "habit": "case side depth = overall depth minus the front member, +10",
+   "seen_on": [
+    "NI2-01041 (457-60+10)",
+    "NI1-06261-2 (458-18+10)"
+   ]
+  },
+  {
+   "part": "panel samp",
+   "field": "L",
+   "drawn_cost": 209,
+   "rnd_style": 258,
+   "habit": "case side height = the case / body height label +10 (not the side-panel label)",
+   "seen_on": [
+    "NI2-01041 (186+10)",
+    "NI1-06261-2 (250+10)",
+    "DR1-06261-1 (731+10)"
+   ]
+  },
+  {
+   "part": "frame depan tegak",
+   "field": "L",
+   "drawn_cost": 230,
+   "rnd_style": 248,
+   "habit": "front stile = case height",
+   "seen_on": [
+    "NI2-01041 (186)",
+    "NI1-06261-2 (250)"
+   ]
+  },
+  {
+   "part": "panel base",
+   "field": "L",
+   "drawn_cost": 573,
+   "rnd_style": 590,
+   "habit": "base width = overall width - 30, +10",
+   "seen_on": [
+    "NI1-06261-2 (580+10)"
+   ]
+  },
+  {
+   "part": "penebal top samping (MDF 15 x 2)",
+   "field": "W",
+   "drawn_cost": 40,
+   "rnd_style": 45,
+   "habit": "top side frame (MDF 15 x 2) 45 wide",
+   "seen_on": [
+    "NI1-06261-2 (15 x 45)",
+    "DR1-06261-1 (15 x 45, drawn 40)"
+   ]
+  },
+  {
+   "part": "penebal top bawah (depan - blk)",
+   "field": "L",
+   "drawn_cost": 516,
+   "rnd_style": 530,
+   "habit": "top long strips = top skin L minus the two top side frames (none -> full skin L)",
+   "seen_on": [
+    "NI2-01041 (620, no side strips)",
+    "NI1-06261-2 (620 - 2 x 45)",
+    "DR1-06261-1 (1636 - 2 x 45)"
+   ]
+  },
+  {
+   "part": "penebal top bawah (samp)",
+   "field": "L",
+   "drawn_cost": 352,
+   "rnd_style": 359,
+   "habit": "top cross strips = top skin W - 2 x strip width (S04)",
+   "seen_on": [
+    "NI2-01041",
+    "NI1-06261-2",
+    "DR1-06261-1 (487 - 2 x 40)"
+   ]
+  },
+  {
+   "part": "penebal top bawah (tgh)",
+   "field": "L",
+   "drawn_cost": 352,
+   "rnd_style": 349,
+   "habit": "top cross strips = top skin W - 2 x strip width (S04)",
+   "seen_on": [
+    "NI2-01041",
+    "NI1-06261-2",
+    "DR1-06261-1 (487 - 2 x 40)"
+   ]
+  },
+  {
+   "part": "panel samp bawah luar",
+   "field": "W",
+   "drawn_cost": 442,
+   "rnd_style": 467,
+   "habit": "bottom K/D side panel depth = overall depth +10",
+   "seen_on": [
+    "NI1-06261-2 (458+10)"
+   ]
+  },
+  {
+   "part": "panel samp bawah dalam",
+   "field": "W",
+   "drawn_cost": 442,
+   "rnd_style": 467,
+   "habit": "bottom K/D side panel depth = overall depth +10",
+   "seen_on": [
+    "NI1-06261-2 (458+10)"
+   ]
+  },
+  {
+   "part": "frame depan datar atas",
+   "field": "L",
+   "drawn_cost": 516,
+   "rnd_style": 610,
+   "habit": "top front rail (frame depan datar 18 x 40) = overall width",
+   "seen_on": [
+    "NI1-06261-2 (610)",
+    "DR1-06261-1 (1626)"
+   ]
+  },
+  {
+   "part": "lis muka laci datar",
+   "field": "T",
+   "drawn_cost": 7,
+   "rnd_style": 10,
+   "habit": "drawer face profile 10 x 20 solid",
+   "seen_on": [
+    "NI1-06261-2 (10 x 20)",
+    "DR1-06261-1 (10 x 20)"
+   ]
+  },
+  {
+   "part": "lis muka laci tegak",
+   "field": "T",
+   "drawn_cost": 7,
+   "rnd_style": 10,
+   "habit": "drawer face profile 10 x 20 solid",
+   "seen_on": [
+    "NI1-06261-2 (10 x 20)",
+    "DR1-06261-1 (10 x 20)"
+   ]
+  },
+  {
+   "part": "lis muka laci datar",
+   "field": "W",
+   "drawn_cost": 8,
+   "rnd_style": 20,
+   "habit": "drawer face profile 10 x 20 solid",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ]
+  },
+  {
+   "part": "lis muka laci tegak",
+   "field": "W",
+   "drawn_cost": 8,
+   "rnd_style": 20,
+   "habit": "drawer face profile 10 x 20 solid",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ]
+  },
+  {
+   "part": "klos 150 laci",
+   "field": "T",
+   "drawn_cost": 15,
+   "rnd_style": 12,
+   "habit": "drawer klos 150 = 12 x 12",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ]
+  },
+  {
+   "part": "klos 150 laci",
+   "field": "W",
+   "drawn_cost": 15,
+   "rnd_style": 12,
+   "habit": "drawer klos 150 = 12 x 12",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ]
+  },
+  {
+   "part": "frame support tengah laci",
+   "field": "W",
+   "drawn_cost": 50,
+   "rnd_style": 50,
+   "habit": "drawer centre support 12 x 50 (the DR1 drawing detail shows 40 - R&D costs 50)",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ]
+  },
+  {
+   "part": "frame peluncur laci",
+   "field": "T",
+   "drawn_cost": 23,
+   "rnd_style": 18,
+   "habit": "side runner frame (frame peluncur) 18 x 50",
+   "seen_on": [
+    "NI1-06261-2 (18 x 50, drawn 23 x 45)",
+    "DR1-06261-1 (18 x 50, drawn 8 x 45)"
+   ]
+  },
+  {
+   "part": "frame peluncur laci",
+   "field": "W",
+   "drawn_cost": 45,
+   "rnd_style": 50,
+   "habit": "side runner frame (frame peluncur) 18 x 50",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ]
+  },
+  {
+   "part": "frame peluncur laci",
+   "field": "L",
+   "drawn_cost": 392,
+   "rnd_style": 442,
+   "habit": "side runner frame length = case side skin depth",
+   "seen_on": [
+    "NI1-06261-2 (450)",
+    "DR1-06261-1 (472)"
+   ]
+  },
+  {
+   "part": "frame belakang tegak",
+   "field": "W",
+   "drawn_cost": 18,
+   "rnd_style": 40,
+   "habit": "back frame members 18 x 40",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ]
+  },
+  {
+   "part": "frame belakang datar",
+   "field": "W",
+   "drawn_cost": 32,
+   "rnd_style": 40,
+   "habit": "back frame members 18 x 40",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ]
+  },
+  {
+   "part": "kaki bunfeet",
+   "field": "T",
+   "drawn_cost": 75,
+   "rnd_style": 70,
+   "habit": "turned foot blank = drawn diameter (no +5)",
+   "seen_on": [
+    "NI1-06261-2 (70 for \u00d870)",
+    "DR1-06261-1 (70 for \u00d870)"
+   ]
+  },
+  {
+   "part": "kaki bunfeet",
+   "field": "W",
+   "drawn_cost": 75,
+   "rnd_style": 70,
+   "habit": "turned foot blank = drawn diameter (no +5)",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ]
+  }
+ ]
+}

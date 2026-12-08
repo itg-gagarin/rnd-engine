@@ -1,0 +1,101 @@
+{
+  "_about": "Engine thresholds. Edit a value, then run: python -m ladder.tune check  and  python -m ladder.regress. Every change goes in docs/DECISIONS.md and CHANGELOG.md. Meanings and safe ranges: docs/engine/TUNING.md or python -m ladder.tune show.",
+  "ladder": {
+    "_max_passes_per_rung": "How many times a rung is re-run while rules still find fixes. Safe range 1 to 10.",
+    "max_passes_per_rung": 4
+  },
+  "checks": {
+    "_drawer_box_confirm_tol_mm": "A drawn drawer-box size that differs from \"face minus offset\" by more than this is flagged. Safe range 0 to 50.",
+    "drawer_box_confirm_tol_mm": 5,
+    "_top_core_tol_mm": "Top core rule (2 x 15) only runs when top minus skin is within this of the core thickness. Safe range 0 to 20.",
+    "top_core_tol_mm": 3,
+    "_carton_tol_mm": "Carton size differences below this are ignored. Safe range 0 to 20.",
+    "carton_tol_mm": 0.5
+  },
+  "reconcile": {
+    "_line_tol_mm": "A part edge \"sits on\" a DWG line when it is within this distance. Safe range 0.1 to 10.",
+    "line_tol_mm": 1.0,
+    "_min_line_mm": "DWG lines shorter than this are ignored (hatch ticks, arrow heads). Safe range 0 to 50.",
+    "min_line_mm": 4.0,
+    "_sample_step_mm": "Edges are tested every this many mm. Safe range 0.5 to 20.",
+    "sample_step_mm": 2.0,
+    "_cluster_cell_mm": "Unexplained lines are grouped into squares of this size. Safe range 5 to 200.",
+    "cluster_cell_mm": 25.0,
+    "_cluster_report_min_mm": "A square with less unexplained line length than this is not reported. Safe range 0 to 1000.",
+    "cluster_report_min_mm": 40,
+    "_clusters_per_view": "At most this many clusters are reported per view (longest first). Safe range 1 to 200.",
+    "clusters_per_view": 15,
+    "_part_support_flag_below": "A part whose outline is less than this share on DWG lines is flagged (R1). Safe range 0 to 1.",
+    "part_support_flag_below": 0.3,
+    "_r2_flag_min_mm": "Unexplained clusters at least this long become an R2 flag. Safe range 0 to 1000.",
+    "r2_flag_min_mm": 80,
+    "_r2_flags_per_view": "At most this many R2 flags per view. Safe range 1 to 100.",
+    "r2_flags_per_view": 6,
+    "_cost_vs_net_tol_mm": "Costing size more than this above or below the drawn size is flagged (R3). Safe range 0 to 500.",
+    "cost_vs_net_tol_mm": 25,
+    "_closure_block_min_mm": "Stage-4 gate: an unexplained cluster at least this long BLOCKS costing until resolved. Safe range 0 to 1000.",
+    "closure_block_min_mm": 80,
+    "_closure_hardware_near_mm": "A cluster this close to a detected fastener counts as explained by hardware. Safe range 0 to 200.",
+    "closure_hardware_near_mm": 20,
+    "_resolution_match_mm": "A written resolution covers a cluster within this distance. Safe range 0 to 200.",
+    "resolution_match_mm": 30,
+    "_crop_half_size_mm": "Half the width of each cluster picture. Safe range 10 to 500.",
+    "crop_half_size_mm": 70
+  },
+  "hardware": {
+    "_slanted_max_mm": "Short slanted lines up to this length are read as thread marks. Safe range 1 to 100.",
+    "slanted_max_mm": 14.0,
+    "_cluster_eps_mm": "Thread marks closer than this belong to one fastener. Safe range 0.5 to 50.",
+    "cluster_eps_mm": 5.0,
+    "_min_marks": "A fastener needs at least this many thread marks. Safe range 1 to 100.",
+    "min_marks": 10,
+    "_bolt_min_mm": "A threaded item at least this long is a bolt; shorter = small item (screw, dowel). Safe range 1 to 200.",
+    "bolt_min_mm": 25,
+    "_band_mm": "Fasteners at the same height within this band are one row when counting in 3-D. Safe range 1 to 100.",
+    "band_mm": 15,
+    "_gap_mm": "Gap used when counting fastener rows in 3-D. Safe range 1 to 200.",
+    "gap_mm": 20,
+    "_suggest_band_mm": "Band used for the bolt-count suggestion. Safe range 1 to 100.",
+    "suggest_band_mm": 12
+  },
+  "conventions": {
+    "_xbox_tol_mm": "Tolerance when finding X-boxes (rectangle + both diagonals). Safe range 0.1 to 10.",
+    "xbox_tol_mm": 1.0,
+    "_xbox_min_mm": "Smallest X-box side. Safe range 1 to 100.",
+    "xbox_min_mm": 6,
+    "_section_min_cover": "Stage-4 R6: a hatched section or X-box must be covered this much by one part, else it BLOCKS. Safe range 0 to 1.",
+    "section_min_cover": 0.6,
+    "_resolution_match_mm": "A written section resolution covers a section within this distance. Safe range 0 to 100.",
+    "resolution_match_mm": 6
+  },
+  "habits": {
+    "_min_products": "A buyer layout habit is applied only when seen on at least this many of the buyer's products. Safe range 1 to 20.",
+    "min_products": 2,
+    "_min_agreement": "and when seen / (seen + contradicted) is at least this. Safe range 0 to 1.",
+    "min_agreement": 0.75,
+    "_ignore_below_mm": "Habit sizes this close to the current size are not a change. Safe range 0 to 20.",
+    "ignore_below_mm": 0.5
+  },
+  "score": {
+    "_T_tol_mm": "Thickness counts as right within this. Safe range 0 to 10.",
+    "T_tol_mm": 0.5,
+    "_size_full_mm": "W / L count as right (1 point) within this. Safe range 0 to 50.",
+    "size_full_mm": 5,
+    "_size_half_pct": "W / L get half a point within this share of R&D's size. Safe range 0 to 1.",
+    "size_half_pct": 0.1,
+    "_qty_half_pct": "Quantity gets half a point within this share. Safe range 0 to 1.",
+    "qty_half_pct": 0.5,
+    "_match_min": "An engine line and an R&D line are paired only above this similarity. Safe range 0 to 1.",
+    "match_min": 0.45
+  },
+  "llm": {
+    "_model": "Claude model used by the reviser (API model string).",
+    "model": "claude-opus-5-5",
+    "_max_tokens": "Longest answer the reviser may return. Safe range 256 to 32000.",
+    "max_tokens": 4000,
+    "_timeout_s": "Seconds to wait for Claude before giving up. Safe range 10 to 900.",
+    "timeout_s": 120,
+    "_auto_apply": "false = Claude's answers are saved as proposals for a person to accept. true = applied (still logged).",
+    "auto_apply": false
+  }
+}

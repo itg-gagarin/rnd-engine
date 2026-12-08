@@ -1,0 +1,23 @@
+{
+ "name": "SYNTHETIC TEST - NI1 parts drawn back as a DWG (pipeline check only, not an accuracy test)",
+ "dwg": "synthetic_NI1.dwg",
+ "bom": "bom_reader_p3.json",
+ "views": "views.json",
+ "resolutions": "resolutions.json",
+ "buyer_table": "buyer_BJS.json",
+ "price_book": "price_books/april_2025_bjs.json",
+ "bolt_line_keyword": "jcbc",
+ "prediction": {
+  "identified": 95,
+  "mat": 95,
+  "size": 90,
+  "part": 90,
+  "price_pct": 5
+ },
+ "rnd": {
+  "file": "fake_RnD_NI1.xlsx",
+  "sheet": "Tgl - Ket"
+ },
+ "in_sample": true,
+ "out": "out"
+}

@@ -1,0 +1,9 @@
+{"product": "DR1-06261-1 WIDE DRESSER (BJS)", "written": "2026-11-27, before any R&D sheet for DR1 was seen (protocol step 2)", "engine": "v0.7 (rulebook v1 frozen, BJS buyer table)",
+ "engine_result": {"DM_priced_lines_usd": 176.62, "selling_price_priced_lines_usd": 282.59, "unpriced": ["drawer handle VNA10891S x 11", "full-ext slide 45 x 350 x 4 pairs", "t-nut x 6", "concrete tile x 6"],
+   "sensitivity": "+10,000 IDR per handle = +6.9 USD DM = +11.0 USD price; +10,000 IDR per slide pair = +2.5 USD DM = +4.0 USD price"},
+ "predicted_vs_RnD": [
+  {"measure": "parts identified", "range": "80-90%", "why": "every hatched section and X-box is covered by a part; risk = R&D habit parts not drawn (klos 350, klos peluncur blk) and R&D splitting/merging back-frame and base members"},
+  {"measure": "material", "range": "75-85%", "why": "13-line material list applied; base members not visible but listed as solid mahogany kept mahogany (lock)"},
+  {"measure": "size (T, W, L)", "range": "55-70%", "why": "two drawer types and many members R&D may size from its own layout; back frame depth and stile layout assumed"},
+  {"measure": "part score", "range": "62-75%", "why": "NI1 v0.6 in-sample 73%; a dresser has more members that are only partly dimensioned"},
+  {"measure": "price", "range": "R&D selling price 300-345 USD (only if R&D prices the 4 open hardware lines at typical levels)", "why": "priced lines give 282.6; the open lines add an unknown amount - this range is Low confidence"}]}

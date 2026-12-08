@@ -1,0 +1,21 @@
+[
+ {"view": "front", "at": {"X": 584, "Z": 424}, "kind": "hardware", "note": "drawer slide (S-profile) and slide screws beside the drawer side - crop checked"},
+ {"view": "side", "at": {"Y": 201, "Z": 449}, "kind": "hardware", "note": "drawer slide profile (35 x 350), parallel lines Z 414-449"},
+ {"view": "side", "at": {"Y": 201, "Z": 424}, "kind": "hardware", "note": "drawer slide profile"},
+ {"view": "side", "at": {"Y": 201, "Z": 549}, "kind": "detail", "note": "drawer box top edge drawn at Z 545.5 (box modelled to 548.5, 3 mm) + slide lines"},
+ {"view": "side", "at": {"Y": 26, "Z": 499}, "kind": "detail", "note": "drawer face profile / moulding edge and the face-to-box joint (dovetail teeth) - drawer face + profile parts cover it"},
+ {"view": "side", "at": {"Y": 26, "Z": 249}, "kind": "outline", "note": "double line at Y 24 / 25: lower stile back face vs bottom side panel front (1 mm)"},
+ {"view": "side", "at": {"Y": 451, "Z": 274}, "kind": "detail", "note": "cord management hole + back-panel groove in the bottom back panel (drilling, no part)"},
+ {"view": "side", "at": {"Y": 426, "Z": 474}, "kind": "part+hardware", "note": "slide rear bracket screwed to the rear block = 'klos peluncur blk' (added in pass 3)"},
+ {"view": "plan_case", "at": {"X": 559, "Y": 238}, "kind": "hardware", "note": "slide + drawer side + side panel layers in plan (lines X 547-561)"},
+ {"view": "plan_case", "at": {"X": 59, "Y": 188}, "kind": "hardware", "note": "slide + drawer side in plan"},
+ {"view": "plan_case", "at": {"X": 559, "Y": 188}, "kind": "hardware", "note": "slide + drawer side in plan"},
+ {"view": "plan_case", "at": {"X": 59, "Y": 238}, "kind": "hardware", "note": "slide + drawer side in plan"},
+ {"view": "plan_case", "at": {"X": 309, "Y": 438}, "kind": "outline", "note": "back rail / back panel / top back frame edges at Y 431-457 with 1-2 mm offsets"},
+ {"view": "plan_case", "at": {"X": 34, "Y": 213}, "kind": "outline", "note": "case side layers (MDF 6 / PB 9 / klos) seen from above"},
+ {"view": "plan_case", "at": {"X": 584, "Y": 213}, "kind": "outline", "note": "case side layers seen from above"},
+ {"view": "plan_case", "at": {"X": 334, "Y": 188}, "kind": "part", "note": "drawer centre support drawn at X 284-334 (modelled 280-330)"},
+ {"view": "plan_case", "at": {"X": 284, "Y": 188}, "kind": "part", "note": "drawer centre support (as above)"},
+ {"view": "plan_base", "at": {"X": 309, "Y": 5}, "kind": "outline", "note": "rounded ledge / lower stile front edges seen in plan (Y 3-7)"},
+ {"view": "plan_base", "at": {"X": 309, "Y": 455}, "kind": "outline", "note": "base back edge / bottom back panel groove at Y 455"}
+]

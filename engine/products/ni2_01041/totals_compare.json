@@ -1,0 +1,47 @@
+{
+ "v1": {
+  "Mahoni": 4.73,
+  "Mixwood": 0.63,
+  "MDF": 2.41,
+  "PB": 0.75,
+  "LVL": 1.36,
+  "Veneer": 1.64,
+  "Finishing": 6.91,
+  "Hardware DM": 0,
+  "Packing": 13.79,
+  "DM": 32.21,
+  "PRICE": 48.81,
+  "Added hw": 2.12,
+  "TOTAL PRICE": 50.92
+ },
+ "v2oct": {
+  "Mahoni": 4.73,
+  "Mixwood": 0.54,
+  "MDF": 2.32,
+  "PB": 0.67,
+  "LVL": 1.36,
+  "Veneer": 1.57,
+  "Finishing": 6.91,
+  "Hardware DM": 0,
+  "Packing": 13.79,
+  "DM": 31.89,
+  "PRICE": 48.32,
+  "Added hw": 2.12,
+  "TOTAL PRICE": 50.43
+ },
+ "v2apr": {
+  "Mahoni": 5.85,
+  "Mixwood": 0.68,
+  "MDF": 2.84,
+  "PB": 0.7,
+  "LVL": 1.58,
+  "Veneer": 4.27,
+  "Finishing": 8.69,
+  "Hardware DM": 0,
+  "Packing": 16.08,
+  "DM": 40.69,
+  "PRICE": 61.66,
+  "Added hw": 2.47,
+  "TOTAL PRICE": 64.12
+ }
+}

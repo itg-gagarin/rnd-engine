@@ -1,0 +1,392 @@
+{
+ "name": "April 2025 price sheet as used by BJS R&D (Cost sheet), FX 16,000, mahoni 425 / mixwood 350",
+ "month": "2025-04-01",
+ "costing_date": "2025-04-19",
+ "fx": 16000,
+ "items": {
+  "MDF Karet / Local CARB P2 NON FSC T= 2.5": {
+   "value": 39383,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B5 = 2.4614 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 2.5": {
+   "value": 35632,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C5 = 2.2270 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 2.5": {
+   "value": 128800,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F5 = 8.0500 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "Y"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 3": {
+   "value": 45759,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B6 = 2.8600 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 3": {
+   "value": 42009,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C6 = 2.6255 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 3": {
+   "value": 133333,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F6 = 8.3333 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "Y"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 4.75": {
+   "value": 71265,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B7 = 4.4540 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 4.75": {
+   "value": 65326,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C7 = 4.0829 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 6": {
+   "value": 91519,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B8 = 5.7199 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 6": {
+   "value": 84017,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C8 = 5.2511 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 6": {
+   "value": 192000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F8 = 12.0000 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "Y"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 9": {
+   "value": 132778,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B9 = 8.2986 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 9": {
+   "value": 121525,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C9 = 7.5953 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "PB LOCAL CARB P2 NON FSC T= 9": {
+   "value": 112529,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!D9 = 7.0331 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P1"
+  },
+  "PB LOCAL E2 NON FSC T= 9": {
+   "value": 94211,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E9 = 5.8882 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P"
+  },
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 9": {
+   "value": 304000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F9 = 19.0000 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "Y"
+  },
+  "LVL SENGON CARB P2 NON FSC T= 9": {
+   "value": 257196,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!G9 = 16.0747 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "L"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 12": {
+   "value": 174035,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B10 = 10.8772 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 12": {
+   "value": 159033,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C10 = 9.9395 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "PB LOCAL CARB P2 NON FSC T= 12": {
+   "value": 135765,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!D10 = 8.4853 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P1"
+  },
+  "PB LOCAL E2 NON FSC T= 12": {
+   "value": 111023,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E10 = 6.9389 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P"
+  },
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 12": {
+   "value": 368000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F10 = 23.0000 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "Y"
+  },
+  "LVL SENGON CARB P2 NON FSC T= 12": {
+   "value": 342927,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!G10 = 21.4330 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "L"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 15": {
+   "value": 213794,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B11 = 13.3621 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 15": {
+   "value": 195040,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C11 = 12.1900 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "PB LOCAL CARB P2 NON FSC T= 15": {
+   "value": 160983,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!D11 = 10.0614 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P1"
+  },
+  "PB LOCAL E2 NON FSC T= 15": {
+   "value": 134020,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E11 = 8.3763 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P"
+  },
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 15": {
+   "value": 426667,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F11 = 26.6667 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "Y"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 18": {
+   "value": 253852,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B12 = 15.8657 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 18": {
+   "value": 234048,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C12 = 14.6280 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "PB LOCAL CARB P2 NON FSC T= 18": {
+   "value": 193180,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!D12 = 12.0737 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P1"
+  },
+  "PB LOCAL E2 NON FSC T= 18": {
+   "value": 160825,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E12 = 10.0515 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P"
+  },
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 18": {
+   "value": 522667,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F12 = 32.6667 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "Y"
+  },
+  "LVL SENGON CARB P2 NON FSC T= 18": {
+   "value": 514391,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!G12 = 32.1494 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "L"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 21": {
+   "value": 309813,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B13 = 19.3633 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 21": {
+   "value": 283558,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C13 = 17.7224 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 21": {
+   "value": 686933,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F13 = 42.9333 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "Y"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 24": {
+   "value": 360074,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B14 = 22.5046 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 24": {
+   "value": 324066,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C14 = 20.2541 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "PB LOCAL CARB P2 NON FSC T= 24": {
+   "value": 282442,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!D14 = 17.6526 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P1"
+  },
+  "PB LOCAL E2 NON FSC T= 24": {
+   "value": 233465,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E14 = 14.5916 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "P"
+  },
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 24": {
+   "value": 846400,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F14 = 52.9000 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "Y"
+  },
+  "MDF Karet / Local CARB P2 NON FSC T= 25": {
+   "value": 375076,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B15 = 23.4423 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M1"
+  },
+  "MDF Karet / Local E2 NON FSC T= 25": {
+   "value": 337569,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C15 = 21.0981 USD/sheet x 15000 -> x 16000 (BJS FX)",
+   "code": "M"
+  },
+  "MAHONI NON FSC": {
+   "value": 425,
+   "unit": "USD/m3",
+   "src": "BJS R&D sheet NI2-01041 (typed wood price)"
+  },
+  "MIXWOOD NON FSC": {
+   "value": 350,
+   "unit": "USD/m3",
+   "src": "BJS R&D sheet NI2-01041 (typed wood price)"
+  },
+  "MAHONY 0.6 Grade B": {
+   "value": 15000.0,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C40 \"Mahony 0,6 mm\" (one April price, no grade split) x 0.8: BJS R&D costs veneer area x price (no yield); the template divides by 80%"
+  },
+  "MAHONY 1 Grade B": {
+   "value": 19000.0,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C59 \"Mahony 1 mm\" (one April price, no grade split) x 0.8: BJS R&D costs veneer area x price (no yield); the template divides by 80%"
+  },
+  "MAHONY 2 Grade FA": {
+   "value": 30000.0,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C62 \"Mahony 2 mm\" (one April price, no grade split) x 0.8: BJS R&D costs veneer area x price (no yield); the template divides by 80%"
+  },
+  "SENGON 0.6 Grade B": {
+   "value": 8000.0,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C46 \"Sengon 0,6 mm\" (one April price, no grade split) x 0.8: BJS R&D costs veneer area x price (no yield); the template divides by 80%"
+  },
+  "SENGON 0.6 Grade C": {
+   "value": 8000.0,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C46 \"Sengon 0,6 mm\" (one April price, no grade split) x 0.8: BJS R&D costs veneer area x price (no yield); the template divides by 80%"
+  },
+  "SENGON 1 Grade B": {
+   "value": 10000.0,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C53 \"Sengon 1 mm\" (one April price, no grade split) x 0.8: BJS R&D costs veneer area x price (no yield); the template divides by 80%"
+  }
+ },
+ "finishing": {
+  "ME": [
+   2.13125,
+   1.4712500000000002,
+   0.7150000000000001,
+   "NO DATA",
+   0
+  ],
+  "NC Solid High": [
+   3.3825000000000003,
+   2.2687500000000003,
+   1.375,
+   0.89375,
+   0
+  ],
+  "NC Solid Low": [
+   3.0525000000000007,
+   2.035,
+   1.1412499999999999,
+   0.89375,
+   0
+  ],
+  "NC Stn 3-Stp High": [
+   2.475,
+   1.7325000000000002,
+   0.9350000000000002,
+   0.8525000000000001,
+   0
+  ],
+  "NC Stn 3-Stp Low": [
+   2.32375,
+   1.4575000000000002,
+   0.8800000000000001,
+   0.8525000000000001,
+   0
+  ],
+  "NC Stn 4-Stp High": [
+   4.5,
+   4,
+   3,
+   2,
+   0
+  ],
+  "NC Stn 4-Stp Low": [
+   3.5,
+   3,
+   2,
+   1,
+   0
+  ],
+  "Solid lead content": [
+   5.5,
+   4.125,
+   2.75,
+   1.375,
+   0
+  ]
+ },
+ "not_in_book": [
+  "hardware (knob, slides, bolts, glides, sekrup)",
+  "packing (carton, styrofoam, plastic)",
+  "veneers other than mahogany / sengon",
+  "PB 25 (April lists 24)",
+  "MDF 1 / 4 / 4.75 CARB (April row 4.75 used if listed)"
+ ],
+ "warnings": [
+  "Board USD per sheet = April sheet values (R&D BJS reads them directly); stored as IDR x 16,000.",
+  "Veneer x 0.8 to cancel the template 80% yield (BJS sheet has none)."
+ ],
+ "dropped": {
+  "items": [
+   "MDF Karet / Local CARB P2 NON FSC T= 1",
+   "MDF Karet / Local E2 NON FSC T= 1",
+   "PB LOCAL E2 NON FSC T= 1",
+   "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 1",
+   "PB LOCAL E2 NON FSC T= 2.5",
+   "PB LOCAL E2 NON FSC T= 3"
+  ],
+  "why": "April row 4 (T=1) and PB < 9 mm cells hold non-board numbers (e.g. PB E2 3 mm = 79.8 USD) - not used"
+ }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "NI1-06261-2 NIGHTSTAND - BJS COLLECTION",
+  "dwg": "dwg/NI1-06261-2 - NIGHTSTAND.dwg",
+  "bom": "bom_reader_p3.json",
+  "views": "views.json",
+  "resolutions": "resolutions.json",
+  "buyer_table": "buyer_BJS.json",
+  "price_book": "price_books/april_2025_bjs.json",
+  "bolt_line_keyword": "jcbc",
+  "in_sample": true,
+  "out": "out"
+}

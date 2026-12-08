@@ -1,0 +1,32 @@
+# Claude API in the engine
+
+## Where the key goes
+- Only in the environment variable `ANTHROPIC_API_KEY`. On your computer: the `.env` file in the repository root (copied from `.env.example`). `.env` is in `.gitignore`.
+- Never in chat (including Claude Code chat), a commit, `HANDOFF.md`, a product file, a screenshot or a log. If a key is ever exposed, revoke it in the Anthropic Console and make a new one.
+- Check it: `python -m ladder.llm ping` prints `"ok": true` and the model name. The engine never prints the key.
+- Decision D-02 (new paid vendor) needs the DX lead's approval before regular use.
+
+## What is sent
+The product name, overall size, layout numbers, the parts list (id, name, role, T / W / L, qty, material, evidence, which fields are locked) and the open flags. **No drawing files or pictures are sent**, and no price lists (a flag message may mention a price, e.g. "no price for a hardware item").
+
+## What comes back, and what happens to it
+Claude returns proposed changes (`{"id", "field", "value", "why"}`) and questions for R&D. Each proposal is checked:
+- the part must exist and not be an assembly row;
+- the field must be T, W, L, qty or mat;
+- the value must be a number (text for mat) and above 0;
+- a field locked by the drawing (A16, A19) is never changed.
+
+Everything goes to `out/llm_proposals.json`: accepted proposals, rejected ones with the reason, questions, and token usage. With `llm.auto_apply = false` (default) nothing is applied: a person reads the proposals and edits the parts file. With `true`, the accepted proposals are applied and logged as code `LLM`, confidence Medium, in `changes.json` and the ladder report.
+
+## Commands
+```
+python -m ladder.llm ping
+python -m ladder.run_product products/<name>/product.json --llm
+python -m ladder.llm review products/<name>/out/bom_final.json products/<name>/out/changes.json [--apply]
+```
+
+## Settings (`engine_settings.json`, section `llm`)
+`model` (default `claude-opus-5-5`; or set `MBF_MODEL` in `.env`), `max_tokens` (4000), `timeout_s` (120), `auto_apply` (false).
+
+## Cost
+Not measured yet (plan slice 3). Each run with `--llm` makes one call; `llm_proposals.json` records the input and output tokens so the cost per product can be worked out from the current Anthropic price list.

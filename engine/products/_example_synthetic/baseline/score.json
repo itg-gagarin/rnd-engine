@@ -1,0 +1,1205 @@
+{
+ "agg": {
+  "mat": 1.0,
+  "T": 0.894,
+  "W": 0.904,
+  "L": 0.883,
+  "q": 0.989,
+  "identified": 1.0,
+  "size": 0.894,
+  "part": 0.934,
+  "precision": 1.0,
+  "n_rd": 47,
+  "n_mine": 47
+ },
+ "rows": [
+  {
+   "rd": "panel top",
+   "rd_v": [
+    "MDF",
+    6,
+    449,
+    630,
+    1
+   ],
+   "mine": "panel top",
+   "my_v": [
+    "MDF",
+    6,
+    449,
+    620,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 0.5,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal top bawah (depan - blk)",
+   "rd_v": [
+    "PB",
+    9,
+    45,
+    540,
+    2
+   ],
+   "mine": "penebal top bawah (depan - blk)",
+   "my_v": [
+    "PB",
+    9,
+    45,
+    530,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 0.5,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal top bawah (samp)",
+   "rd_v": [
+    "PB",
+    9,
+    45,
+    359,
+    2
+   ],
+   "mine": "penebal top bawah (samp)",
+   "my_v": [
+    "PB",
+    9,
+    45,
+    359,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal top bawah (tgh)",
+   "rd_v": [
+    "PB",
+    9,
+    50,
+    349,
+    1
+   ],
+   "mine": "penebal top bawah (tgh)",
+   "my_v": [
+    "PB",
+    9,
+    50,
+    349,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal top samping (MDF 15 x 2)",
+   "rd_v": [
+    "MDF",
+    15,
+    40,
+    442,
+    4
+   ],
+   "mine": "penebal top samping (MDF 15 x 2)",
+   "my_v": [
+    "MDF",
+    15,
+    45,
+    442,
+    4
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame top belakang",
+   "rd_v": [
+    "Mixwood",
+    22,
+    45,
+    516,
+    1
+   ],
+   "mine": "frame top belakang",
+   "my_v": [
+    "Mixwood",
+    22,
+    45,
+    516,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame depan tegak",
+   "rd_v": [
+    "Mahoni",
+    18,
+    45,
+    248,
+    2
+   ],
+   "mine": "frame depan tegak",
+   "my_v": [
+    "Mahoni",
+    18,
+    40,
+    230,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 0.5,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame depan datar atas",
+   "rd_v": [
+    "Mahoni",
+    18,
+    40,
+    516,
+    1
+   ],
+   "mine": "frame depan datar atas",
+   "my_v": [
+    "Mahoni",
+    18,
+    40,
+    610,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 0,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame depan tegak bawah",
+   "rd_v": [
+    "Mahoni",
+    18,
+    40,
+    210,
+    2
+   ],
+   "mine": "frame depan tegak bawah",
+   "my_v": [
+    "Mahoni",
+    18,
+    40,
+    210,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "panel samp",
+   "rd_v": [
+    "MDF",
+    6,
+    449,
+    258,
+    2
+   ],
+   "mine": "panel samp",
+   "my_v": [
+    "MDF",
+    6,
+    442,
+    258,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 0.5,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal samp datar (panjang)",
+   "rd_v": [
+    "PB",
+    9,
+    55,
+    442,
+    4
+   ],
+   "mine": "penebal samp datar (panjang)",
+   "my_v": [
+    "PB",
+    9,
+    60,
+    322,
+    4
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 0,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal samp tegak (pendek)",
+   "rd_v": [
+    "PB",
+    9,
+    65,
+    99,
+    4
+   ],
+   "mine": "penebal samp tegak (pendek)",
+   "my_v": [
+    "PB",
+    9,
+    60,
+    209,
+    4
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 0,
+    "q": 1
+   }
+  },
+  {
+   "rd": "klos peluncur blk",
+   "rd_v": [
+    "Mixwood",
+    23,
+    25,
+    45,
+    2
+   ],
+   "mine": "klos peluncur blk",
+   "my_v": [
+    "Mixwood",
+    23,
+    25,
+    45,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "klos 350",
+   "rd_v": [
+    "Mixwood",
+    15,
+    15,
+    350,
+    8
+   ],
+   "mine": "klos 350",
+   "my_v": [
+    "Mixwood",
+    15,
+    15,
+    350,
+    4
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 0.5
+   }
+  },
+  {
+   "rd": "frame peluncur laci",
+   "rd_v": [
+    "Mixwood",
+    23,
+    45,
+    392,
+    2
+   ],
+   "mine": "frame peluncur laci",
+   "my_v": [
+    "Mixwood",
+    18,
+    50,
+    442,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 0,
+    "W": 1,
+    "L": 0,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame belakang datar",
+   "rd_v": [
+    "Mixwood",
+    18,
+    32,
+    562,
+    2
+   ],
+   "mine": "frame belakang datar",
+   "my_v": [
+    "Mixwood",
+    18,
+    40,
+    562,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 0,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame belakang tegak",
+   "rd_v": [
+    "Mixwood",
+    18,
+    15,
+    128,
+    2
+   ],
+   "mine": "frame belakang tegak",
+   "my_v": [
+    "Mixwood",
+    15,
+    40,
+    128,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 0,
+    "W": 0,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "dinding belakang",
+   "rd_v": [
+    "MDF",
+    6,
+    200,
+    570,
+    1
+   ],
+   "mine": "dinding belakang",
+   "my_v": [
+    "MDF",
+    6,
+    200,
+    570,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame tengah depan",
+   "rd_v": [
+    "Mahoni",
+    18,
+    40,
+    610,
+    1
+   ],
+   "mine": "frame tengah depan",
+   "my_v": [
+    "Mahoni",
+    18,
+    40,
+    610,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame tengah belakang",
+   "rd_v": [
+    "Mixwood",
+    18,
+    40,
+    610,
+    1
+   ],
+   "mine": "frame tengah belakang",
+   "my_v": [
+    "Mixwood",
+    18,
+    40,
+    610,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame tengah samp",
+   "rd_v": [
+    "Mahoni",
+    18,
+    55,
+    377,
+    2
+   ],
+   "mine": "frame tengah samp",
+   "my_v": [
+    "Mahoni",
+    18,
+    55,
+    377,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "dust panel",
+   "rd_v": [
+    "MDF",
+    3,
+    397,
+    520,
+    1
+   ],
+   "mine": "dust panel",
+   "my_v": [
+    "MDF",
+    3,
+    397,
+    520,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "klos K/D (bolt cleat)",
+   "rd_v": [
+    "Mixwood",
+    18,
+    23,
+    417,
+    2
+   ],
+   "mine": "klos K/D (bolt cleat)",
+   "my_v": [
+    "Mixwood",
+    18,
+    23,
+    417,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "panel muka laci",
+   "rd_v": [
+    "PB",
+    12,
+    195,
+    521,
+    1
+   ],
+   "mine": "panel muka laci",
+   "my_v": [
+    "PB",
+    12,
+    195,
+    521,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "lis muka laci datar",
+   "rd_v": [
+    "Mahoni",
+    7,
+    8,
+    511,
+    2
+   ],
+   "mine": "lis muka laci datar",
+   "my_v": [
+    "Mahoni",
+    10,
+    20,
+    511,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 0,
+    "W": 0,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "lis muka laci tegak",
+   "rd_v": [
+    "Mahoni",
+    7,
+    8,
+    169,
+    2
+   ],
+   "mine": "lis muka laci tegak",
+   "my_v": [
+    "Mahoni",
+    10,
+    20,
+    169,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 0,
+    "W": 0,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "papan muka - blk laci",
+   "rd_v": [
+    "LVL",
+    12,
+    180,
+    506,
+    2
+   ],
+   "mine": "papan muka - blk laci",
+   "my_v": [
+    "LVL",
+    12,
+    180,
+    506,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "papan samp laci",
+   "rd_v": [
+    "LVL",
+    12,
+    180,
+    360,
+    2
+   ],
+   "mine": "papan samp laci",
+   "my_v": [
+    "LVL",
+    12,
+    180,
+    360,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "papan dasar laci",
+   "rd_v": [
+    "MDF",
+    3,
+    348,
+    494,
+    1
+   ],
+   "mine": "papan dasar laci",
+   "my_v": [
+    "MDF",
+    3,
+    348,
+    494,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "klos segitiga laci",
+   "rd_v": [
+    "Mixwood",
+    12,
+    40,
+    60,
+    8
+   ],
+   "mine": "klos segitiga laci",
+   "my_v": [
+    "Mixwood",
+    12,
+    40,
+    60,
+    8
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "klos 150 laci",
+   "rd_v": [
+    "Mixwood",
+    15,
+    15,
+    150,
+    4
+   ],
+   "mine": "klos 150 laci",
+   "my_v": [
+    "Mixwood",
+    12,
+    12,
+    150,
+    4
+   ],
+   "s": {
+    "mat": 1,
+    "T": 0,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame support tengah laci",
+   "rd_v": [
+    "Mixwood",
+    12,
+    50,
+    360,
+    1
+   ],
+   "mine": "frame support tengah laci",
+   "my_v": [
+    "Mixwood",
+    12,
+    50,
+    360,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "panel samp bawah luar",
+   "rd_v": [
+    "MDF",
+    4.75,
+    442,
+    220,
+    2
+   ],
+   "mine": "panel samp bawah luar",
+   "my_v": [
+    "MDF",
+    4.75,
+    442,
+    220,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "panel samp bawah dalam",
+   "rd_v": [
+    "MDF",
+    4.75,
+    442,
+    220,
+    2
+   ],
+   "mine": "panel samp bawah dalam",
+   "my_v": [
+    "MDF",
+    4.75,
+    442,
+    220,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal samp bawah datar",
+   "rd_v": [
+    "MDF",
+    6,
+    55,
+    442,
+    4
+   ],
+   "mine": "penebal samp bawah datar",
+   "my_v": [
+    "MDF",
+    6,
+    55,
+    442,
+    4
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal samp bawah tegak",
+   "rd_v": [
+    "MDF",
+    6,
+    55,
+    110,
+    4
+   ],
+   "mine": "penebal samp bawah tegak",
+   "my_v": [
+    "MDF",
+    6,
+    55,
+    110,
+    4
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "panel base",
+   "rd_v": [
+    "MDF",
+    6,
+    442,
+    573,
+    1
+   ],
+   "mine": "panel base",
+   "my_v": [
+    "MDF",
+    6,
+    442,
+    573,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal base (depan - blk)",
+   "rd_v": [
+    "PB",
+    9,
+    45,
+    573,
+    2
+   ],
+   "mine": "penebal base (depan - blk)",
+   "my_v": [
+    "PB",
+    9,
+    45,
+    573,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal base (samp)",
+   "rd_v": [
+    "PB",
+    9,
+    45,
+    352,
+    2
+   ],
+   "mine": "penebal base (samp)",
+   "my_v": [
+    "PB",
+    9,
+    45,
+    352,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "penebal base (tgh)",
+   "rd_v": [
+    "PB",
+    9,
+    50,
+    352,
+    1
+   ],
+   "mine": "penebal base (tgh)",
+   "my_v": [
+    "PB",
+    9,
+    50,
+    352,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame base depan",
+   "rd_v": [
+    "Mahoni",
+    23,
+    45,
+    516,
+    1
+   ],
+   "mine": "frame base depan",
+   "my_v": [
+    "Mahoni",
+    23,
+    45,
+    516,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame base samp",
+   "rd_v": [
+    "Mixwood",
+    23,
+    40,
+    432,
+    2
+   ],
+   "mine": "frame base samp",
+   "my_v": [
+    "Mixwood",
+    23,
+    40,
+    432,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "frame base belakang",
+   "rd_v": [
+    "Mixwood",
+    23,
+    40,
+    516,
+    1
+   ],
+   "mine": "frame base belakang",
+   "my_v": [
+    "Mixwood",
+    23,
+    40,
+    516,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "panel belakang bawah",
+   "rd_v": [
+    "MDF",
+    6,
+    190,
+    583,
+    1
+   ],
+   "mine": "panel belakang bawah",
+   "my_v": [
+    "MDF",
+    6,
+    190,
+    583,
+    1
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "kaki bunfeet",
+   "rd_v": [
+    "Mahoni",
+    75,
+    75,
+    152,
+    4
+   ],
+   "mine": "kaki bunfeet",
+   "my_v": [
+    "Mahoni",
+    75,
+    75,
+    152,
+    4
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "pallet skid panjang",
+   "rd_v": [
+    "MDF",
+    15,
+    100,
+    705,
+    2
+   ],
+   "mine": "pallet skid panjang",
+   "my_v": [
+    "MDF",
+    15,
+    100,
+    705,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  },
+  {
+   "rd": "pallet skid pendek",
+   "rd_v": [
+    "MDF",
+    15,
+    100,
+    552,
+    2
+   ],
+   "mine": "pallet skid pendek",
+   "my_v": [
+    "MDF",
+    15,
+    100,
+    552,
+    2
+   ],
+   "s": {
+    "mat": 1,
+    "T": 1,
+    "W": 1,
+    "L": 1,
+    "q": 1
+   }
+  }
+ ],
+ "extra": [],
+ "price": {
+  "dm": {
+   "engine": 55.0476,
+   "rnd": 58.8991,
+   "diff_pct": -6.5
+  },
+  "selling": {
+   "engine": 88.0761,
+   "rnd": 94.2385,
+   "diff_pct": -6.5
+  }
+ }
+}

@@ -1,0 +1,284 @@
+"""One run command for any product (replaces the per-product run_vXX.py scripts).
+
+  python -m ladder.run_product products/<name>/product.json [--until 4] [--settings file] [--llm]
+
+product.json (paths are relative to the product file; standards files relative to standards/):
+  name              product name for reports
+  dwg               the buyer DWG (converted once; the conversion is cached in <out>/work)
+  bom               reader output: parts with net boxes (geo) + layout + hardware        (required)
+  views             where each view sits on the DWG                                       (needed for stages 3-4)
+  resolutions       written reasons for unexplained line clusters        (optional, [] if missing)
+  conv_resolutions  written reasons for uncovered hatched sections / X-boxes (optional)
+  plan_views        view names drawn in the conventions picture        (optional)
+  buyer_table       e.g. "buyer_BJS.json" - Tier 2 values and buyer habits (optional: without it Tier 2 only flags)
+  house_rules       default "house_rules.json"
+  rulebook          default: the newest standards/rulebook_v*.json; pin one for a test (its sha goes into the run summary)
+  settings          default standards/engine_settings.json (or ENGINE_SETTINGS / --settings)
+  price_book        e.g. "price_books/april_2025_bjs.json" (optional: template month)
+  packing_rows      optional override of the buyer packing set: [[item, qty, price IDR], ...]; carton_rate optional
+  bolt_line_keyword hardware line raised to the drawn bolt count, e.g. "jcbc" (optional; off when missing)
+  rnd               optional {"file": "...xlsx", "sheet": "..."} - scored AFTER the costing, never read before
+  prediction        optional {"identified": .., "mat": .., "size": .., "part": .., "price_pct": ..} - written BEFORE the R&D sheet
+  in_sample         true when this product's R&D sheet was already seen (learning ignores it)
+  out               output folder (default "out")
+
+Stages: 0 read (inventory + conventions) | 1-2 parts, material (rulebook gate) | 3 redraw | 4 reconcile (gate: every cluster
+and section explained) | 5 buyer habits, cost, MBF, as-drawn sheet | score (only with rnd). Output: run_summary.json + .md."""
+import argparse, hashlib, json, math, os, pickle, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..'))
+STD = os.path.join(ROOT, 'standards')
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'dwg'))
+
+from . import settings as ST, rulebook as RB  # noqa: E402
+
+
+def _sha(path):
+    return hashlib.sha256(open(path, 'rb').read()).hexdigest()[:12]
+
+
+def _rel(base, p):
+    return None if not p else (p if os.path.isabs(p) else os.path.join(base, p))
+
+
+def _std(p):
+    return None if not p else (p if os.path.isabs(p) else os.path.join(STD, p))
+
+
+def _load(p, default=None):
+    if not p or not os.path.exists(p): return default
+    with open(p, encoding='utf-8') as f: return json.load(f)
+
+
+def convert(dwg, work, log):
+    """DWG -> LibreDWG JSON (+ text from the DXF) -> inventory, segments. Cached: reruns skip it while the DWG is unchanged."""
+    from . import inventory as INV
+    os.makedirs(work, exist_ok=True)
+    base = os.path.join(work, 'drawing'); stamp = os.path.join(work, 'dwg.sha')
+    sha = _sha(dwg)
+    if not (os.path.exists(stamp) and open(stamp).read() == sha and os.path.exists(base + '.json.pkl')):
+        import shutil
+        shutil.copy(dwg, base + '.dwg')
+        r = subprocess.run(['bash', os.path.join(ROOT, 'tools', 'dwg', 'dwgprep.sh'), base + '.dwg'], capture_output=True, text=True,
+                           env=dict(os.environ, PYTHON=sys.executable), timeout=1800)
+        if not os.path.exists(base + '.json.pkl'):
+            raise RuntimeError('DWG conversion failed. Is LibreDWG installed (LIBREDWG_HOME or dwgread on PATH)? ' + (r.stderr or r.stdout)[-400:])
+        open(stamp, 'w').write(sha)
+        log('converted the DWG')
+    inv = INV.inventory(base + '.json', os.path.join(work, 'img'), base + '.dxf' if os.path.exists(base + '.dxf') else None)
+    from dtxt import get
+    segs, _, _ = get(base)
+    segs = [(tuple(a[:2]), tuple(b[:2])) for a, b in segs]
+    return inv, segs, base + '.json'
+
+
+def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False):
+    t0 = time.time()
+    from .llm import load_env
+    load_env()          # LIBREDWG_HOME, ENGINE_SETTINGS, ANTHROPIC_API_KEY from a local .env (never committed)
+    job_path = os.path.abspath(job_path); base = os.path.dirname(job_path)
+    J = _load(job_path)
+    out = _rel(base, J.get('out', 'out')); work = os.path.join(out, 'work'); os.makedirs(work, exist_ok=True)
+    lines = []
+
+    def log(msg):
+        lines.append(msg); print(msg)
+
+    # ---------------- frozen inputs
+    ST.use(settings or _rel(base, J.get('settings')) or os.environ.get('ENGINE_SETTINGS') or ST.DEFAULT_PATH)
+    from .learn import current_rulebook
+    rb_path = _std(J['rulebook']) if J.get('rulebook') else current_rulebook(); RB.use(rb_path)
+    from . import ladder as LAD, mbf as MBF, redraw as RD, reconcile as RC, hardware_detect as HD, rnd_layout as RL, conventions as CV, report as REP, asdrawn as AD
+    from .checks import Finding
+    rules = _load(_std(J.get('house_rules', 'house_rules.json')))
+    std = _load(_std(J.get('buyer_table')))
+    bom = _load(_rel(base, J['bom'])) if J.get('bom') and until > 0 else None
+    views = _load(_rel(base, J.get('views')))
+    views = views.get('views', views) if views else None
+    res = _load(_rel(base, J.get('resolutions')), [])
+    cres = _load(_rel(base, J.get('conv_resolutions')), [])
+    S = dict(product=J.get('name') or (bom or {}).get('product'), out=out, started=time.strftime('%Y-%m-%d %H:%M'), engine='1.0',
+             rulebook=dict(file=os.path.basename(rb_path), version=RB.BOOK.get('version'), sha=_sha(rb_path)),
+             settings=dict(file=ST.S['_path'], changed=[f'{s}.{k}' for s in ST.SPEC for k in ST.SPEC[s] if ST.S[s][k] != ST.defaults()[s][k]]),
+             buyer_table=J.get('buyer_table'), price_book=J.get('price_book'), in_sample=bool(J.get('in_sample')), stages={}, blocked=None, outputs=[])
+    if J.get('prediction'): S['prediction'] = J['prediction']
+
+    def done(stage, **kw):
+        S['stages'][stage] = kw
+
+    def finish():
+        S['seconds'] = round(time.time() - t0)
+        json.dump(S, open(os.path.join(out, 'run_summary.json'), 'w'), indent=1, default=str)
+        open(os.path.join(out, 'run_summary.md'), 'w', encoding='utf-8').write(summary_md(S))
+        return S
+
+    # ---------------- stage 0: read everything
+    inv, segs, dwg_json = None, None, None
+    if J.get('dwg'):
+        inv, segs, dwg_json = convert(_rel(base, J['dwg']), work, log)
+        done('0 read', notes=inv['summary']['n_notes'], must_read=inv['summary']['n_must_read'], pictures=inv['summary']['n_pictures'], segments=len(segs))
+    else:
+        inv = _load(os.path.join(work, 'inventory.json'))
+        if inv: done('0 read', note='inventory from an earlier run (no dwg in product.json)')
+    if inv: json.dump(inv, open(os.path.join(work, 'inventory.json'), 'w'), indent=1, default=str)
+    if until == 0:          # reader step: notes, lists and pictures only (no parts file needed yet)
+        if inv:
+            open(os.path.join(out, 'notes_to_read.md'), 'w', encoding='utf-8').write(notes_md(inv))
+            S['outputs'] = ['notes_to_read.md', 'work/inventory.json', 'work/img/']
+        return finish()
+    if bom is None: raise SystemExit('product.json has no "bom" (parts file): write it first (docs/engine/READER_GUIDE.md), or run with --until 0 to list the notes.')
+    rungs = [0, 1, 2]
+    if not inv and allow_no_dwg:
+        rungs = [1, 2]
+        done('0 read', skipped='NO DWG: notes, lists and pictures were NOT read (allowed only for regression checks)')
+
+    # ---------------- stages 1-2
+    r = LAD.run(bom, rules, std, inv, rungs=rungs)
+    done('1-2 parts and material', passes=len(r['passes']), fixes=len(r['log']), flags=len(r['open']))
+    if r['stopped']:
+        S['blocked'] = f"{r['stopped']}: " + '; '.join(o['msg'][:120] for o in r['open'] if o['sev'] == 'BLOCK')[:900]
+        S['open'] = r['open']; return finish()
+    b = r['bom']; log_all = list(r['log']); flags = list(r['open'])
+    if until < 3: return finish()
+
+    # ---------------- stages 3-4: redraw + reconcile
+    stage4_block = []
+    if views and segs:
+        RD.write_dxf(b, views, os.path.join(out, 'redraw.dxf')); RD.draw_png(b, views, segs, os.path.join(out, 'redraw_vs_dwg.png'), S['product'])
+        rec = RC.run(b, views, segs)
+        hw = HD.classify(HD.detect(segs, views), b, views); sug = HD.suggest(hw)
+        clo = RC.closure(rec, views, b, hw, res)
+        if clo: RC.crops(clo, views, segs, os.path.join(out, 'stage4_clusters.png'))
+        unres = [c for c in clo if c['resolved'] == 'UNRESOLVED']
+        f6, rows6 = [], []
+        if dwg_json:
+            conv = CV.read(dwg_json, segs, views)
+            f6, rows6 = CV.check(conv, b, views, Finding, res=cres)
+            pv = [v for v in (J.get('plan_views') or list(views)) if v in views]
+            CV.draw(segs, conv, views, os.path.join(out, 'hatch_sections.png'), pv, rows=rows6, dpi=80)
+        cvn, cvn_rows = RC.cost_vs_net(b, Finding)
+        flags += [vars(x) for x in RC.findings(rec, Finding) + cvn if x.sev != 'PASS']
+        done('3 redraw', parts=len([p for p in b['parts'] if p.get('geo')]), missing_geo=[p['name'] for p in RD.missing_geo(b)])
+        done('4 reconcile', explained={k: v['explained'] for k, v in rec['views'].items()}, clusters=len(clo), unresolved=len(unres),
+             sections=len(rows6), sections_uncovered=len(f6), bolts_drawn=sug['bolts_total'])
+        json.dump(dict(clusters=clo, sections=rows6, support=rec['parts'], cost_vs_net=cvn_rows), open(os.path.join(work, 'stage4.json'), 'w'), indent=1, default=str)
+        stage4_block = [f"cluster {c['view']} {c['at']} {c['length']} mm" for c in unres] + [f['msg'][:140] for f in map(vars, f6)]
+    else:
+        sug = None
+        done('3-4 redraw and reconcile', skipped='no views file or no DWG: the parts were NOT checked against the drawing')
+    if stage4_block:
+        S['blocked'] = f"stage 4: {len(stage4_block)} unexplained items - add the missing part or write a resolution: " + '; '.join(stage4_block[:12])
+        return finish()
+    if until < 5: return finish()
+
+    # ---------------- stage 5: hardware layer, buyer habits, cost, MBF
+    if sug:
+        f5 = HD.findings(sug, b, Finding); flags += [vars(x) for x in f5 if x.sev != 'PASS']
+        kw = (J.get('bolt_line_keyword') or '').lower()
+        for h in b['hardware'] if kw else []:
+            if kw in h[0].lower() and h[1] < sug['bolts_total']:
+                log_all.append(dict(pass_no='5', code='R5', rule='hardware layer: drawn bolt count', conf='Medium', part=h[0], field='qty', old=h[1], new=sug['bolts_total'], msg='drawn threaded fasteners'))
+                h[3] = f"{h[3]}; stage 4 hardware layer: {sug['bolts_total']} threaded fasteners drawn (was {h[1]})"; h[1] = sug['bolts_total']
+    dual = []
+    if std:
+        fl, dual = RL.apply(b, std, Finding)
+        for f in fl:
+            if f.sev == 'FIX':
+                field = next(iter(f.change), '') if f.change else ''
+                old = next((d['drawn_cost'] for d in dual if d['part'] == _pname(b, f.part) and d['field'] == field), None)
+                log_all.append(dict(pass_no='5', code=f.code, rule=f.rule, conf=f.conf, part=_pname(b, f.part), field=field, old=old, new=f.change.get(field) if field else None, msg=f.msg))
+            else: flags.append(vars(f))
+    r5 = LAD.run(b, rules, std, inv, rungs=[1, 3]); final = r5['bom']; log_all += r5['log']; flags += r5['open']
+    pk = J.get('packing_rows')
+    if pk: final['packing'] = dict(final.get('packing', {}), set_rows=dict(carton_rate=J.get('carton_rate', 25000), rows=pk))
+    elif std and std.get('packing_set') and not (final.get('packing') or {}).get('set_rows'):
+        p = std['packing_set']
+        rows = ([['AKSESORIS', 1, p['aksesoris']]] if p.get('aksesoris') else []) + [[lab] + list(p[k]) for k, lab in (
+            ('polyfoam_stiker', 'POLYFOAM / STIKER'), ('corner_honeycomb', 'CORNER HONEYCOMB'), ('middle_styrofoam', 'MIDDLE STYROFOAM'), ('pengikat', 'PENGIKAT STRAPING BAND')) if p.get(k)]
+        final['packing'] = dict(final.get('packing', {}), set_rows=dict(carton_rate=p.get('carton_rate', 25000), rows=rows))
+    llm = None
+    if use_llm:
+        from . import llm as LLM
+        llm = LLM.revise(final, [f for f in flags if f.get('sev') == 'FLAG'])
+        json.dump(llm, open(os.path.join(out, 'llm_proposals.json'), 'w'), indent=1, default=str)
+        if llm.get('applied'): log_all += llm['applied']
+        S['llm'] = {k: llm.get(k) for k in ('status', 'model', 'n_changes', 'n_questions', 'applied_n', 'note')}
+    json.dump(final, open(os.path.join(out, 'bom_final.json'), 'w'), indent=1, default=str)
+    xl = os.path.join(out, 'MBF_costing.xlsx')
+    rc = MBF.build(final, xl, price_book=_std(J.get('price_book')))
+    totals = read_totals(xl) if os.path.exists(xl) else {}
+    if os.path.exists(xl):      # the as-drawn sheet is added with openpyxl, which drops cached values: recalculate again
+        AD.write_sheet(xl, final)
+        subprocess.run([sys.executable, MBF.RECALC, xl, '200'], capture_output=True, text=True)
+    REP.write(os.path.join(out, 'ladder_report.xlsx'), {'run': dict(res=dict(r5, log=log_all, open=flags), score=None, inv=inv, recalc=rc)})
+    json.dump(dict(log=log_all, flags=flags, dual=dual), open(os.path.join(out, 'changes.json'), 'w'), indent=1, default=str)
+    done('5 cost', recalc=rc.get('status'), formula_errors=rc.get('total_errors'), totals=totals, flags=len(flags), rule_changes=len(log_all))
+    S['outputs'] = [f for f in sorted(os.listdir(out)) if os.path.isfile(os.path.join(out, f))]
+
+    # ---------------- score (only after the costing exists)
+    if J.get('rnd'):
+        from . import score as SC
+        rp = _rel(base, J['rnd']['file'])
+        sc = SC.score(final, SC.rnd_lines(rp, J['rnd']['sheet']))
+        try: rt = read_totals(rp, J['rnd']['sheet'])
+        except Exception: rt = {}
+        price = {k: dict(engine=totals.get(k), rnd=rt.get(k), diff_pct=round(100 * (totals[k] - rt[k]) / rt[k], 1))
+                 for k in ('dm', 'selling') if isinstance(totals.get(k), (int, float)) and isinstance(rt.get(k), (int, float)) and rt[k]}
+        json.dump(dict(agg=sc['agg'], rows=sc['rows'], extra=sc['extra'], price=price), open(os.path.join(out, 'score.json'), 'w'), indent=1, default=str)
+        S['score'] = dict(agg=sc['agg'], price=price)
+    return finish()
+
+
+def notes_md(inv):
+    L = ['# Notes to read before writing the parts file', '', f"{inv['summary']['n_notes']} texts in the DWG; {inv['summary']['n_must_read']} must be acknowledged in notes_ack, plus {inv['summary']['n_pictures']} pictures.", '',
+         '| ID | Kind | Where | Text |', '|---|---|---|---|']
+    for n in inv['must_read']:
+        where = ('block ' + str(n.get('block'))) if n.get('block') else str(n.get('at', ''))
+        L.append(f"| {n['id']} | {n['kind']} | {where} | {n['text'].replace(chr(10), ' / ').replace('|', '/')[:400]} |")
+    for p in inv['pictures']:
+        L.append(f"| {p['id']} | picture | {p.get('at')} | {'work/img/' + os.path.basename(p['png']) if p.get('png') else 'not decoded - open the DWG in CAD'} |")
+    if inv['underlays']: L += ['', 'Underlays (open in CAD): ' + ', '.join(str(u.get('file')) for u in inv['underlays'])]
+    if inv['labelled_dims']: L += ['', 'Labelled sizes: ' + '; '.join(inv['labelled_dims'][:80])]
+    return '\n'.join(L) + '\n'
+
+
+def _pname(b, pid):
+    return next((p['name'] for p in b['parts'] if p['id'] == pid), pid)
+
+
+TOT = dict(dm='W278', price='W283', added='W284', selling='W288', fx='W276')
+
+
+def read_totals(xlsx, sheet='Tgl - Ket'):
+    import openpyxl
+    wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=True)
+    ws = wb[sheet if sheet in wb.sheetnames else wb.sheetnames[0]]
+    return {k: (round(ws[c].value, 4) if isinstance(ws[c].value, (int, float)) else ws[c].value) for k, c in TOT.items()}
+
+
+def summary_md(S):
+    L = [f"# Run summary: {S['product']}", f"Started {S['started']} · engine {S['engine']} · rulebook {S['rulebook']['version']} ({S['rulebook']['sha']}) · "
+         f"buyer table {S['buyer_table'] or 'none'} · price book {S['price_book'] or 'template month'}{' · IN-SAMPLE' if S['in_sample'] else ''}",
+         f"Settings: {S['settings']['file'] or 'defaults'}; changed from v0.9: {', '.join(S['settings']['changed']) or 'none'}", '']
+    if S.get('blocked'): L += [f"**BLOCKED** - {S['blocked']}", '']
+    L += ['| Stage | Result |', '|---|---|'] + [f"| {k} | {json.dumps(v, default=str)[:300]} |" for k, v in S['stages'].items()]
+    if S.get('prediction'): L += ['', f"Prediction (written before the R&D sheet): {S['prediction']}"]
+    if S.get('score'):
+        a = S['score']['agg']
+        L += ['', f"Score vs R&D: identified {a['identified']:.0%}, material {a['mat']:.0%}, size {a['size']:.0%}, qty {a['q']:.0%}, part {a['part']:.0%}, precision {a['precision']:.0%}",
+              f"Price: {S['score']['price']}"]
+    if S.get('llm'): L += ['', f"Claude reviser: {S['llm']}"]
+    if S['outputs']: L += ['', 'Files: ' + ', '.join(S['outputs'])]
+    return '\n'.join(L) + '\n'
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('product'); ap.add_argument('--until', type=int, default=5, help='stop after this stage: 0 = list the notes only, 2, 4 or 5')
+    ap.add_argument('--settings'); ap.add_argument('--llm', action='store_true', help='send open flags to Claude (needs ANTHROPIC_API_KEY)')
+    ap.add_argument('--no-dwg', action='store_true', help='run without a DWG (rung 0 skipped) - for checks only, never for a real costing')
+    a = ap.parse_args()
+    s = run(a.product, a.until, a.settings, a.llm, a.no_dwg)
+    print(('BLOCKED: ' + s['blocked']) if s.get('blocked') else 'done', '-', os.path.join(s['out'], 'run_summary.md'))
+    sys.exit(2 if s.get('blocked') else 0)

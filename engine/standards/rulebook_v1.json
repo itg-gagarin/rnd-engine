@@ -1,0 +1,1572 @@
+{
+ "version": "1.0",
+ "date": "2026-11-27",
+ "basis": "15 R&D product sheets, 6 buyer families (C&B incl. CB2, Uttermost, Hollan House, AW, BJS / Twigs Road, Moonsonblue), 7 collections; 6 nightstand drawings",
+ "tiers": {
+  "1": "apply: holds on >= 3 buyers, >= 80% hit, no buyer below 50% (named structural exceptions allowed)",
+  "2": "look up per buyer / collection: value is stable inside a buyer but differs between buyers; use only when that buyer table exists, otherwise FLAG",
+  "3": "flag only: seen on 1 buyer or < 50% - never changes a number, raises a question"
+ },
+ "rules": [
+  {
+   "code": "S01",
+   "cat": "size",
+   "text": "Board skin = assembly size +10 on both sides (panel top / samp / bawah / belakang skin)",
+   "tier": 1,
+   "why": "6 buyers, 91% hit, worst buyer 67%",
+   "src": "B01 (rule book v1)",
+   "kind": "check",
+   "overall": 0.91,
+   "worst_buyer": 0.67,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 0.78,
+    "AW": 0.67,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S02",
+   "cat": "size",
+   "text": "Veneer = board size +20 on both sides",
+   "tier": 1,
+   "why": "6 buyers, 93% hit, worst buyer 66%",
+   "src": "V01",
+   "kind": "check",
+   "overall": 0.93,
+   "worst_buyer": 0.66,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 0.66,
+    "AW": 0.93,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S03",
+   "cat": "size",
+   "text": "Carton = product +95 / +95 / +120",
+   "tier": 1,
+   "why": "5 of 6 buyers at >= 80%; BJS / Twigs Road is a named structural exception - engine flags it when that construction is present",
+   "src": "P01",
+   "kind": "check",
+   "overall": 0.83,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 0.0,
+    "Moonsonblue": 1.0
+   },
+   "exception": "BJS: K/D legs -> carton 430 high"
+  },
+  {
+   "code": "S04",
+   "cat": "size",
+   "text": "Cross strips are net: L = skin W - 2 x long strip (no +10)",
+   "tier": 1,
+   "why": "5 buyers, 98% hit, worst buyer 88%",
+   "src": "B03",
+   "kind": "check",
+   "overall": 0.98,
+   "worst_buyer": 0.88,
+   "n_buyers": 5,
+   "buyers": {
+    "C&B": 0.88,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S05",
+   "cat": "size",
+   "text": "Long strips run the full skin length (L = skin L)",
+   "tier": 1,
+   "why": "5 buyers, 97% hit, worst buyer 85%",
+   "src": "B03",
+   "kind": "check",
+   "overall": 0.97,
+   "worst_buyer": 0.85,
+   "n_buyers": 5,
+   "buyers": {
+    "C&B": 0.85,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S06",
+   "cat": "size",
+   "text": "Drawer face = drawer assembly H and W +10",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "D (rule book)",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S07",
+   "cat": "size",
+   "text": "Drawer box front / back L = face L (or drawer L) - 25 + 10",
+   "tier": 1,
+   "why": "5 of 6 buyers at >= 80%; BJS / Twigs Road is a named structural exception - engine flags it when that construction is present",
+   "src": "D01",
+   "kind": "check",
+   "overall": 0.83,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 0.0,
+    "Moonsonblue": 1.0
+   },
+   "exception": "BJS: bent HF face is the drawer front; back board = drawer L - 25"
+  },
+  {
+   "code": "S08",
+   "cat": "size",
+   "text": "Drawer box height = face height - 20 (+/- 5)",
+   "tier": 1,
+   "why": "6 buyers, 94% hit, worst buyer 67%",
+   "src": "N8 / N19 / R5",
+   "kind": "check",
+   "overall": 0.94,
+   "worst_buyer": 0.67,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.67,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S08v",
+   "cat": "size",
+   "text": "Drawer box height offset: face H - box H (exact value)",
+   "tier": 2,
+   "why": "varies inside a buyer too - look it up per collection or product",
+   "src": "collection value",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "22",
+     "25",
+     "57"
+    ],
+    "Uttermost": [
+     "16"
+    ],
+    "Hollan House": [
+     "20"
+    ],
+    "AW": [
+     "20"
+    ],
+    "BJS / Twigs Road": [
+     "15"
+    ],
+    "Moonsonblue": [
+     "15"
+    ]
+   }
+  },
+  {
+   "code": "S09",
+   "cat": "size",
+   "text": "Drawer sides L = drawer depth - (12..26) + 10",
+   "tier": 1,
+   "why": "5 of 6 buyers at >= 80%; BJS / Twigs Road is a named structural exception - engine flags it when that construction is present",
+   "src": "D02",
+   "kind": "check",
+   "overall": 0.83,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 0.0,
+    "Moonsonblue": 1.0
+   },
+   "exception": "BJS: sides = slide 350 + 10, not from drawer depth"
+  },
+  {
+   "code": "S10",
+   "cat": "size",
+   "text": "Drawer bottom = (side L - 12) x (front L - 12)",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "N8",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S11",
+   "cat": "size",
+   "text": "Drawer corner klos 12x40x60: 8 per drawer, 12 when drawer is wider than ~650",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "D04 (dresser 12)",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S12",
+   "cat": "size",
+   "text": "Drawer klos 150 = half the corner klos",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "D04",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S13",
+   "cat": "size",
+   "text": "Drawer centre support 12x50 x side length; 1 per drawer, 2 when wider than ~650",
+   "tier": 1,
+   "why": "5 of 6 buyers at >= 80%; BJS / Twigs Road is a named structural exception - engine flags it when that construction is present",
+   "src": "Nantes / Lucian",
+   "kind": "check",
+   "overall": 0.83,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 0.0,
+    "Moonsonblue": 1.0
+   },
+   "exception": "BJS: support runs across (12 x 50 x box width)"
+  },
+  {
+   "code": "S14",
+   "cat": "size",
+   "text": "Two box boards (front + back) per drawer",
+   "tier": 1,
+   "why": "5 of 6 buyers at >= 80%; BJS / Twigs Road is a named structural exception - engine flags it when that construction is present",
+   "src": "D03",
+   "kind": "check",
+   "overall": 0.83,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 0.0,
+    "Moonsonblue": 1.0
+   },
+   "exception": "BJS: one back board, the HF face is the front"
+  },
+  {
+   "code": "S15",
+   "cat": "size",
+   "text": "Skid 15 thick, long = carton L, short = carton W",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "B06",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S15v",
+   "cat": "size",
+   "text": "Skid width",
+   "tier": 2,
+   "why": "one value per buyer - look it up per buyer / collection",
+   "src": "collection value",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "100"
+    ],
+    "Uttermost": [
+     "100"
+    ],
+    "Hollan House": [
+     "100"
+    ],
+    "AW": [
+     "80"
+    ],
+    "BJS / Twigs Road": [
+     "100"
+    ],
+    "Moonsonblue": [
+     "100"
+    ]
+   }
+  },
+  {
+   "code": "S16",
+   "cat": "size",
+   "text": "Small fixing klos are 15 x 15",
+   "tier": 2,
+   "why": "holds on 6 buyers only - apply inside those buyers, flag elsewhere",
+   "src": "N22 / N10",
+   "kind": "check",
+   "overall": 0.88,
+   "worst_buyer": 0.25,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.25,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   },
+   "exception": "C&B Nantes: 18 x 18 klos"
+  },
+  {
+   "code": "S17",
+   "cat": "size",
+   "text": "Framed back has back stiles (frame belakang tegak)",
+   "tier": 1,
+   "why": "6 buyers, 94% hit, worst buyer 67%",
+   "src": "NI2 vs R&D (missed)",
+   "kind": "check",
+   "overall": 0.94,
+   "worst_buyer": 0.67,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.67,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   },
+   "exception": "C&B Nantes NS: back rails only"
+  },
+  {
+   "code": "S18",
+   "cat": "size",
+   "text": "Back panel = back frame +10 both sides",
+   "tier": 2,
+   "why": "holds for Uttermost, BJS / Twigs Road, Moonsonblue only (61% overall) - buyer / collection specific",
+   "src": "AW sheet formula (+10) / NI2",
+   "kind": "check",
+   "overall": 0.61,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.67,
+    "Uttermost": 1.0,
+    "Hollan House": 0.0,
+    "AW": 0.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   },
+   "exception": "Hollan, AW: back panel = frame size (no +10)"
+  },
+  {
+   "code": "S19",
+   "cat": "size",
+   "text": "Case piece with drawers has a dust panel",
+   "tier": 2,
+   "why": "holds for Hollan House, AW, BJS / Twigs Road, Moonsonblue only (78% overall) - buyer / collection specific",
+   "src": "Nantes",
+   "kind": "check",
+   "overall": 0.78,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.67,
+    "Uttermost": 0.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   },
+   "exception": "Uttermost: no dust panel"
+  },
+  {
+   "code": "S20",
+   "cat": "size",
+   "text": "Chest / dresser has a counterweight (pemberat)",
+   "tier": 1,
+   "why": "4 buyers, 100% hit, worst buyer 100%",
+   "src": "N7 / N15",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 4,
+   "buyers": {
+    "C&B": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S20n",
+   "cat": "size",
+   "text": "Nightstand has a counterweight (pemberat)",
+   "tier": 2,
+   "why": "holds for Hollan House, AW only (33% overall) - buyer / collection specific",
+   "src": "N7 / N15 (Hollan + AW)",
+   "kind": "check",
+   "overall": 0.33,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.0,
+    "Uttermost": 0.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 0.0,
+    "Moonsonblue": 0.0
+   }
+  },
+  {
+   "code": "S21",
+   "cat": "size",
+   "text": "One carcass height: back stiles = side skin height (+/-12)",
+   "tier": 2,
+   "why": "holds for Hollan House, AW, BJS / Twigs Road only (64% overall) - buyer / collection specific",
+   "src": "N16 / R2 (AW)",
+   "kind": "check",
+   "overall": 0.64,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.5,
+    "Uttermost": 0.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 0.33
+   },
+   "exception": "Uttermost, Moonsonblue, part of C&B: stiles shorter than the side skin"
+  },
+  {
+   "code": "S22",
+   "cat": "size",
+   "text": "Cross members derived from overall W (formula on G6 / top L)",
+   "tier": 1,
+   "why": "5 buyers, 100% hit, worst buyer 100%",
+   "src": "N17 / A12",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 5,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "S23v",
+   "cat": "size",
+   "text": "Long strip width of top / side core (collection standard)",
+   "tier": 2,
+   "why": "varies inside a buyer too - look it up per collection or product",
+   "src": "B02",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "100",
+     "80",
+     "85"
+    ],
+    "Hollan House": [
+     "100",
+     "55",
+     "65"
+    ],
+    "AW": [
+     "130",
+     "80"
+    ],
+    "BJS / Twigs Road": [
+     "100",
+     "50"
+    ],
+    "Moonsonblue": [
+     "70"
+    ]
+   }
+  },
+  {
+   "code": "M01",
+   "cat": "material",
+   "text": "Hidden core strips are MDF (not PB)",
+   "tier": 2,
+   "why": "holds for BJS / Twigs Road, Moonsonblue only (55% overall) - buyer / collection specific",
+   "src": "N18 / B8 (AW) / NI2 lesson 6",
+   "kind": "check",
+   "overall": 0.55,
+   "worst_buyer": 0.0,
+   "n_buyers": 5,
+   "buyers": {
+    "C&B": 0.15,
+    "Hollan House": 0.0,
+    "AW": 0.61,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "M02",
+   "cat": "material",
+   "text": "Hidden solids (klos, runner frames, drawer klos / support) are mixwood",
+   "tier": 1,
+   "why": "6 buyers, 96% hit, worst buyer 89%",
+   "src": "B4",
+   "kind": "check",
+   "overall": 0.96,
+   "worst_buyer": 0.89,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.91,
+    "Uttermost": 1.0,
+    "Hollan House": 0.97,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 0.89
+   }
+  },
+  {
+   "code": "M03",
+   "cat": "material",
+   "text": "Back frame solid is mixwood",
+   "tier": 2,
+   "why": "holds for Uttermost, Hollan House, AW, Moonsonblue only (72% overall) - buyer / collection specific",
+   "src": "B4 / NI2 lesson 6 says mahogany",
+   "kind": "check",
+   "overall": 0.72,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.33,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 0.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "M04",
+   "cat": "material",
+   "text": "Visible solids (front frame, profiles, edging, legs, feet) are the face species (mahogany here)",
+   "tier": 1,
+   "why": "6 buyers, 96% hit, worst buyer 89%",
+   "src": "B4",
+   "kind": "check",
+   "overall": 0.96,
+   "worst_buyer": 0.89,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 0.89,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 0.9
+   }
+  },
+  {
+   "code": "M05",
+   "cat": "material",
+   "text": "Drawer box: sides LVL 12, front/back LVL 9 or 12, bottom MDF 3",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "D03 / N8",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "M06v",
+   "cat": "material",
+   "text": "Drawer face board",
+   "tier": 2,
+   "why": "varies inside a buyer too - look it up per collection or product",
+   "src": "collection value",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "m1 15",
+     "p1 15",
+     "p1 18"
+    ],
+    "Uttermost": [
+     "m1 15"
+    ],
+    "Hollan House": [
+     "p 15"
+    ],
+    "AW": [
+     "m1 15"
+    ],
+    "BJS / Twigs Road": [
+     "m1 3"
+    ],
+    "Moonsonblue": [
+     "m1 12"
+    ]
+   }
+  },
+  {
+   "code": "M07v",
+   "cat": "material",
+   "text": "Core strip board family",
+   "tier": 2,
+   "why": "varies inside a buyer too - look it up per collection or product",
+   "src": "collection value",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "m 15",
+     "m1 15",
+     "p1 18",
+     "p1 9"
+    ],
+    "Hollan House": [
+     "p 15",
+     "p 9"
+    ],
+    "AW": [
+     "m1 12",
+     "m1 15",
+     "p 9"
+    ],
+    "BJS / Twigs Road": [
+     "m1 12",
+     "m1 18"
+    ],
+    "Moonsonblue": [
+     "m1 6",
+     "m1 9"
+    ]
+   }
+  },
+  {
+   "code": "F01",
+   "cat": "finishing",
+   "text": "Visible assemblies (top, side, drawer) coded bc",
+   "tier": 2,
+   "why": "holds for C&B, Uttermost, BJS / Twigs Road, Moonsonblue only (64% overall) - buyer / collection specific",
+   "src": "F01 / NI2 lesson 7",
+   "kind": "check",
+   "overall": 0.64,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.83,
+    "Uttermost": 1.0,
+    "Hollan House": 0.0,
+    "AW": 0.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "F01v",
+   "cat": "finishing",
+   "text": "Code on visible assemblies",
+   "tier": 2,
+   "why": "varies inside a buyer too - look it up per collection or product",
+   "src": "collection value",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "bc",
+     "c"
+    ],
+    "Uttermost": [
+     "bc"
+    ],
+    "Hollan House": [
+     "-",
+     "b"
+    ],
+    "AW": [
+     "cd"
+    ],
+    "BJS / Twigs Road": [
+     "bc"
+    ],
+    "Moonsonblue": [
+     "bc"
+    ]
+   }
+  },
+  {
+   "code": "F02",
+   "cat": "finishing",
+   "text": "Inner frames (back frame, inner front rail) coded d / cd",
+   "tier": 1,
+   "why": "6 buyers, 91% hit, worst buyer 67%",
+   "src": "F02",
+   "kind": "check",
+   "overall": 0.91,
+   "worst_buyer": 0.67,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 0.67,
+    "Hollan House": 0.78,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "F03",
+   "cat": "finishing",
+   "text": "Back panel coded c (or de)",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "F02",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "F04v",
+   "cat": "finishing",
+   "text": "Finishing system",
+   "tier": 2,
+   "why": "one value per buyer - look it up per buyer / collection",
+   "src": "collection value",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "NC Stn 4-Stp High"
+    ],
+    "Uttermost": [
+     "NC Stn 4-Stp High"
+    ],
+    "Hollan House": [
+     "NC Stn 4-Stp Low"
+    ],
+    "AW": [
+     "NC Stn 4-Stp High"
+    ],
+    "BJS / Twigs Road": [
+     "NC Stn 4-Stp High"
+    ],
+    "Moonsonblue": [
+     "NC Stn 4-Stp High"
+    ]
+   }
+  },
+  {
+   "code": "H01",
+   "cat": "hardware",
+   "text": "Name plate costed",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "H01",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "H02",
+   "cat": "hardware",
+   "text": "Anti tipping costed",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "H01",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "H03",
+   "cat": "hardware",
+   "text": "Glides / levellers costed, 4 per piece (more on wide pieces)",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "H01",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "H04",
+   "cat": "hardware",
+   "text": "One slide set per drawer",
+   "tier": 1,
+   "why": "6 buyers, 94% hit, worst buyer 67%",
+   "src": "H01",
+   "kind": "check",
+   "overall": 0.94,
+   "worst_buyer": 0.67,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 0.67,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "H05",
+   "cat": "hardware",
+   "text": "Labour lines costed (ongkos bubut / ongkos HF)",
+   "tier": 3,
+   "why": "holds for BJS / Twigs Road only (17% overall) - buyer / collection specific",
+   "src": "NI2 vs R&D lesson 1",
+   "kind": "check",
+   "overall": 0.17,
+   "worst_buyer": 0.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 0.0,
+    "Uttermost": 0.0,
+    "Hollan House": 0.0,
+    "AW": 0.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 0.0
+   }
+  },
+  {
+   "code": "H06v",
+   "cat": "hardware",
+   "text": "Hardware block (in DM or ADDED COST)",
+   "tier": 2,
+   "why": "one value per buyer - look it up per buyer / collection",
+   "src": "N21 / C9",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "hw"
+    ],
+    "Uttermost": [
+     "hw"
+    ],
+    "Hollan House": [
+     "added"
+    ],
+    "AW": [
+     "added"
+    ],
+    "BJS / Twigs Road": [
+     "hw"
+    ],
+    "Moonsonblue": [
+     "hw"
+    ]
+   }
+  },
+  {
+   "code": "H07v",
+   "cat": "hardware",
+   "text": "Screws (sekrup) per piece",
+   "tier": 2,
+   "why": "varies inside a buyer too - look it up per collection or product",
+   "src": "collection value",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "150",
+     "200"
+    ],
+    "Uttermost": [
+     "50"
+    ],
+    "Hollan House": [
+     "100",
+     "60",
+     "80"
+    ],
+    "AW": [
+     "100",
+     "80"
+    ],
+    "BJS / Twigs Road": [
+     "150"
+    ],
+    "Moonsonblue": [
+     "150",
+     "200",
+     "250"
+    ]
+   }
+  },
+  {
+   "code": "H08",
+   "cat": "hardware",
+   "text": "Counterweight bought as tekel pieces when a pemberat exists",
+   "tier": 1,
+   "why": "4 buyers, 100% hit, worst buyer 100%",
+   "src": "N29",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 4,
+   "buyers": {
+    "C&B": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "P01",
+   "cat": "packing",
+   "text": "8 corner protectors",
+   "tier": 1,
+   "why": "6 buyers, 100% hit, worst buyer 100%",
+   "src": "P02",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 6,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0,
+    "Moonsonblue": 1.0
+   }
+  },
+  {
+   "code": "P02v",
+   "cat": "packing",
+   "text": "Packing set (honeycomb + aksesoris vs styrofoam)",
+   "tier": 2,
+   "why": "one value per buyer - look it up per buyer / collection",
+   "src": "P02",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "C&B set (aksesoris, polyfoam 20, corners 8)"
+    ],
+    "Uttermost": [
+     "styrofoam set (area x 0.2 / printing)"
+    ],
+    "Hollan House": [
+     "styrofoam set (area x 0.2 / printing)"
+    ],
+    "AW": [
+     "styrofoam set (area x 0.2 / printing)"
+    ],
+    "BJS / Twigs Road": [
+     "C&B set (aksesoris, polyfoam 20, corners 8)"
+    ],
+    "Moonsonblue": [
+     "C&B set (aksesoris, polyfoam 20, corners 8)"
+    ]
+   }
+  },
+  {
+   "code": "P03v",
+   "cat": "packing",
+   "text": "Middle protector count",
+   "tier": 2,
+   "why": "varies inside a buyer too - look it up per collection or product",
+   "src": "P02",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "16",
+     "20"
+    ],
+    "Uttermost": [
+     "12"
+    ],
+    "Hollan House": [
+     "12",
+     "16",
+     "8"
+    ],
+    "AW": [
+     "10",
+     "18",
+     "6"
+    ],
+    "BJS / Twigs Road": [
+     "12"
+    ],
+    "Moonsonblue": [
+     "16",
+     "20",
+     "24"
+    ]
+   }
+  },
+  {
+   "code": "PR1v",
+   "cat": "price",
+   "text": "Price divisor",
+   "tier": 2,
+   "why": "one value per buyer - look it up per buyer / collection",
+   "src": "N21 / C13",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "0.605"
+    ],
+    "Uttermost": [
+     "0.58"
+    ],
+    "Hollan House": [
+     "0.66"
+    ],
+    "AW": [
+     "0.66"
+    ],
+    "BJS / Twigs Road": [
+     "0.605"
+    ],
+    "Moonsonblue": [
+     "0.625"
+    ]
+   }
+  },
+  {
+   "code": "PR2v",
+   "cat": "price",
+   "text": "Exchange rate",
+   "tier": 2,
+   "why": "one value per buyer - look it up per buyer / collection",
+   "src": "C4",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "16000"
+    ],
+    "Uttermost": [
+     "17500"
+    ],
+    "Hollan House": [
+     "17500"
+    ],
+    "AW": [
+     "17500"
+    ],
+    "BJS / Twigs Road": [
+     "16000"
+    ],
+    "Moonsonblue": [
+     "15500"
+    ]
+   }
+  },
+  {
+   "code": "PR3v",
+   "cat": "price",
+   "text": "What the divisor applies to",
+   "tier": 2,
+   "why": "one value per buyer - look it up per buyer / collection",
+   "src": "C13",
+   "kind": "lookup",
+   "values": {
+    "C&B": [
+     "(DM + hardware + packing) / k"
+    ],
+    "Uttermost": [
+     "DM (incl hw + packing) / k"
+    ],
+    "Hollan House": [
+     "DM / k + ADDED COST"
+    ],
+    "AW": [
+     "DM / k + ADDED COST"
+    ],
+    "BJS / Twigs Road": [
+     "(DM + hardware + packing) / k"
+    ],
+    "Moonsonblue": [
+     "(DM + hardware + packing) / k"
+    ]
+   }
+  },
+  {
+   "code": "D1",
+   "cat": "drawing",
+   "text": "R&D product size = drawing overall size",
+   "tier": 1,
+   "why": "5 of 6 drawings (C&B x2, Uttermost, AW, BJS); Hollan R&D 711 x 420 x 703 vs mock-up 711 x 432 x 711",
+   "src": "A1",
+   "kind": "check",
+   "overall": 0.8,
+   "worst_buyer": 0.0,
+   "n_buyers": 5,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "Hollan House": 0.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0
+   }
+  },
+  {
+   "code": "D2",
+   "cat": "drawing",
+   "text": "Drawer assembly (face opening) = drawn drawer face",
+   "tier": 1,
+   "why": "Nantes 603 vs 602, Lucian 566 = 566, Hollan 448 x 213, NI2 435 x 152 vs 434 x 151; AW 427 vs drawn 468 (R&D costed another layout - revision question)",
+   "src": "A11 / R11",
+   "kind": "check",
+   "overall": 0.75,
+   "worst_buyer": 0.0,
+   "n_buyers": 4,
+   "buyers": {
+    "C&B": 1.0,
+    "Hollan House": 1.0,
+    "AW": 0.0,
+    "BJS / Twigs Road": 1.0
+   }
+  },
+  {
+   "code": "D3",
+   "cat": "drawing",
+   "text": "Drawer BOX is built from the face rule; the drawn drawer-box label is NOT used",
+   "tier": 1,
+   "why": "5 drawings with a box label, 0 matches: Nantes 597 x 150 x 390 vs 592 / 129-135 / 353-403; Lucian 561 / 372 vs 555 / 362; Uttermost 563 x 165 x 356 vs 544 x 145 x 359; AW 412 x 195 x 360 vs 445 x 188.5 x 325; NI2 410 x 147 x 360 vs 413 x 115 x 351",
+   "src": "N19 / R5",
+   "kind": "check",
+   "overall": 1.0,
+   "worst_buyer": 1.0,
+   "n_buyers": 4,
+   "buyers": {
+    "C&B": 1.0,
+    "Uttermost": 1.0,
+    "AW": 1.0,
+    "BJS / Twigs Road": 1.0
+   }
+  }
+ ],
+ "lessons": [
+  {
+   "code": "B01 / S01",
+   "lesson": "Board skin = finished size +10 both sides",
+   "learned_on": "rule book v1 (C&B)",
+   "verdict": "KEEP",
+   "tier": 1,
+   "evidence": "S01 91%, 6 buyers"
+  },
+  {
+   "code": "V01 / S02",
+   "lesson": "Veneer = board +20",
+   "learned_on": "rule book v1",
+   "verdict": "KEEP",
+   "tier": 1,
+   "evidence": "S02 93%, 6 buyers"
+  },
+  {
+   "code": "P01 / S03",
+   "lesson": "Carton +95 / +95 / +120",
+   "learned_on": "rule book v1",
+   "verdict": "KEEP + exception",
+   "tier": 1,
+   "evidence": "5 of 6 buyers; K/D product (BJS) -> ask"
+  },
+  {
+   "code": "B03 / S04-S05",
+   "lesson": "Long strips full skin length, cross strips net",
+   "learned_on": "rule book v1",
+   "verdict": "KEEP",
+   "tier": 1,
+   "evidence": "S04 98%, S05 97%"
+  },
+  {
+   "code": "N2",
+   "lesson": "Solid frame lengths = clear spans, no +10",
+   "learned_on": "Hollan #1",
+   "verdict": "NARROW",
+   "tier": 2,
+   "evidence": "cross strips net (T1); rails come from W - k (S22); +10 on full-length solids varies by buyer"
+  },
+  {
+   "code": "N3",
+   "lesson": "Imperial drawn thickness -> metric stock (19.1 -> 18 ...)",
+   "learned_on": "Hollan #1",
+   "verdict": "KEEP (stock table)",
+   "tier": 1,
+   "evidence": "physical stock list, not a habit"
+  },
+  {
+   "code": "N7 / N15",
+   "lesson": "Nightstand counterweight = full back",
+   "learned_on": "Hollan + AW",
+   "verdict": "DEMOTE",
+   "tier": 2,
+   "evidence": "S20n: only Hollan and AW cost one on a nightstand (2 of 6); chests / dressers always (S20, 4 of 4)"
+  },
+  {
+   "code": "N8 / D01-D03",
+   "lesson": "Drawer box LVL, front = L - 25 + 10, H = face - 20, sides = depth - x + 10, bottom - 12",
+   "learned_on": "Hollan #1",
+   "verdict": "KEEP (offsets as ranges)",
+   "tier": 1,
+   "evidence": "S07 83%, S08 94%, S10 100%, M05 100%; exact offset per buyer (S08v 15 / 16 / 20 / 22-25)"
+  },
+  {
+   "code": "N9 / N20",
+   "lesson": "Drawer face band (tempelan) / full 15 face board",
+   "learned_on": "Hollan, AW",
+   "verdict": "DEMOTE",
+   "tier": 2,
+   "evidence": "bands only Hollan, AW (solid), Moonsonblue (profile + lis); face board varies (M06v)"
+  },
+  {
+   "code": "N10 / N22",
+   "lesson": "klos 350 x 4 in the sides",
+   "learned_on": "Hollan, Uttermost, Lucian",
+   "verdict": "SPLIT",
+   "tier": 3,
+   "evidence": "small klos 15 x 15 = T1 (S16 5 of 6); LENGTH 200-450 varies -> collection value; \"350 x 4\" never apply blindly"
+  },
+  {
+   "code": "N11",
+   "lesson": "Back stiles 18 x 40 + back rails",
+   "learned_on": "Hollan #1",
+   "verdict": "KEEP",
+   "tier": 1,
+   "evidence": "S17 94% (Nantes NS the only one without stiles)"
+  },
+  {
+   "code": "N12",
+   "lesson": "Skid board follows the sheet board family",
+   "learned_on": "Hollan #1",
+   "verdict": "DEMOTE",
+   "tier": 2,
+   "evidence": "skid m / m1 / p by buyer; width 100 in 5 of 6 (AW 80)"
+  },
+  {
+   "code": "N16 / A12 / R2",
+   "lesson": "One carcass height for all verticals (H - top - feet + 10)",
+   "learned_on": "AW #2",
+   "verdict": "DEMOTE",
+   "tier": 2,
+   "evidence": "S21 64%: holds for AW, Hollan, BJS; not Uttermost, Moonsonblue (stiles = side - 30), half of C&B"
+  },
+  {
+   "code": "N17",
+   "lesson": "One inner width for rails / back / dust",
+   "learned_on": "AW #2",
+   "verdict": "KEEP as \"derive from W\"",
+   "tier": 1,
+   "evidence": "S22 100% (5 buyers) derive cross members from overall W; the deduction (W - 40 / -64 / -70 / -172) is a collection value"
+  },
+  {
+   "code": "N18 / B8 / NI2-6",
+   "lesson": "Hidden cores are MDF even when the list says PB",
+   "learned_on": "AW #2, NI2",
+   "verdict": "REVERSE",
+   "tier": 2,
+   "evidence": "M01 55%: C&B and Hollan cost PB cores, AW sides PB; only BJS and Moonsonblue all MDF. Follow the material list; buyer table if none"
+  },
+  {
+   "code": "N19 / R5 / NI2-3",
+   "lesson": "Drawer box from the face rule, drawn box label is only a flag",
+   "learned_on": "AW #2, NI2",
+   "verdict": "KEEP - enforce",
+   "tier": 1,
+   "evidence": "D3: 5 of 5 drawings with a box label, R&D never used it"
+  },
+  {
+   "code": "N21 / C9",
+   "lesson": "Hardware in ADDED COST, price = DM / 0.66 + added",
+   "learned_on": "Hollan, AW",
+   "verdict": "DEMOTE",
+   "tier": 2,
+   "evidence": "only form rev 30-10-26 buyers (Hollan, AW); C&B / BJS / Moonsonblue: (DM + hw + pack) / 0.605-0.625; Uttermost DM / 0.58"
+  },
+  {
+   "code": "NI2-2 / C13",
+   "lesson": "Price structure per buyer / form",
+   "learned_on": "NI2",
+   "verdict": "KEEP",
+   "tier": 2,
+   "evidence": "PR1v / PR3v: one value per buyer"
+  },
+  {
+   "code": "N23 / A13 / R4",
+   "lesson": "Shaped solids at blank size",
+   "learned_on": "AW (+ NI2 75 for 66)",
+   "verdict": "FLAG",
+   "tier": 3,
+   "evidence": "2 buyers, allowance differs (+1, +9); ask a blank table per collection"
+  },
+  {
+   "code": "N24 / A14 / R8",
+   "lesson": "Molding wraps round posts as small pieces",
+   "learned_on": "AW only",
+   "verdict": "FLAG",
+   "tier": 3,
+   "evidence": "AW only"
+  },
+  {
+   "code": "N25 / A15",
+   "lesson": "No base frame when side runs to the feet; no extra panels",
+   "learned_on": "AW only",
+   "verdict": "FLAG",
+   "tier": 3,
+   "evidence": "AW only"
+  },
+  {
+   "code": "N28",
+   "lesson": "V-board 50 x 50 at length",
+   "learned_on": "AW only",
+   "verdict": "FLAG",
+   "tier": 3,
+   "evidence": "AW packing only"
+  },
+  {
+   "code": "N29 / H08",
+   "lesson": "Counterweight bought as tekel pieces",
+   "learned_on": "Hollan, AW",
+   "verdict": "KEEP",
+   "tier": 1,
+   "evidence": "H08 4 of 4 buyers that cost a counterweight"
+  },
+  {
+   "code": "N30",
+   "lesson": "R&D hardware price list",
+   "learned_on": "AW",
+   "verdict": "LOOKUP",
+   "tier": 2,
+   "evidence": "prices differ by buyer (knob 20,000-33,480; slide 16,400-105,000)"
+  },
+  {
+   "code": "A16 (NI2 run 2)",
+   "lesson": "A labelled + measured drawing size is locked; rules may only flag",
+   "learned_on": "NI2 run 2",
+   "verdict": "NARROW",
+   "tier": 1,
+   "evidence": "only for overall size (D1) and drawer face (D2). R&D overrides hidden-part labels (box, dust, back panel): D3"
+  },
+  {
+   "code": "NI2-1 / C12",
+   "lesson": "Labour lines ongkos bubut / ongkos HF",
+   "learned_on": "NI2",
+   "verdict": "FLAG",
+   "tier": 3,
+   "evidence": "H05: BJS only (1 of 6 buyers) - ask, do not add"
+  },
+  {
+   "code": "NI2-4 / A18",
+   "lesson": "Applied profile vs post - check the plan",
+   "learned_on": "NI2",
+   "verdict": "KEEP (process)",
+   "tier": 1,
+   "evidence": "two-view rule A4; misread twice (AW, NI2)"
+  },
+  {
+   "code": "NI2-5",
+   "lesson": "Missed back stiles / inner front rail",
+   "learned_on": "NI2",
+   "verdict": "KEEP",
+   "tier": 1,
+   "evidence": "S17 back stiles 94%; inner front rail in Nantes, Uttermost, Moonsonblue, BJS, Hollan"
+  },
+  {
+   "code": "NI2-7 / F01",
+   "lesson": "Every visible assembly bc",
+   "learned_on": "NI2 (and rule book v1 on C&B)",
+   "verdict": "DEMOTE",
+   "tier": 2,
+   "evidence": "F01 64%: bc for C&B, Uttermost, BJS, Moonsonblue; AW cd; Hollan b"
+  },
+  {
+   "code": "NI2-8 / B02",
+   "lesson": "R&D standard member widths per collection",
+   "learned_on": "NI2, rule book v1",
+   "verdict": "KEEP",
+   "tier": 2,
+   "evidence": "S23v: strip widths 50-130 by collection"
+  },
+  {
+   "code": "NI2-10",
+   "lesson": "K/D legs -> carton height",
+   "learned_on": "NI2",
+   "verdict": "FLAG",
+   "tier": 3,
+   "evidence": "one buyer; ask when legs are bolted"
+  },
+  {
+   "code": "A11 / R11 / NI2-11",
+   "lesson": "Confirm the drawing revision R&D costed",
+   "learned_on": "AW, NI2",
+   "verdict": "KEEP (process)",
+   "tier": 1,
+   "evidence": "R&D sizes differ from the drawing beyond chance on AW (-10 pts vs chance) and Hollan size; D2 AW"
+  },
+  {
+   "code": "D04 / S11-S12",
+   "lesson": "Drawer klos 8 + klos 150 x 4 per drawer",
+   "learned_on": "rule book v1",
+   "verdict": "KEEP + extend",
+   "tier": 1,
+   "evidence": "S11 / S12 100%, 6 buyers: 12 + 6 when the drawer is wider than ~650"
+  },
+  {
+   "code": "B4 / M02 / M04",
+   "lesson": "Hidden solids mixwood, visible solids face species",
+   "learned_on": "Nantes / Lucian",
+   "verdict": "KEEP",
+   "tier": 1,
+   "evidence": "M02 96%, M04 96%"
+  },
+  {
+   "code": "B4 back frame",
+   "lesson": "Back frame solid = mixwood",
+   "learned_on": "C&B",
+   "verdict": "DEMOTE",
+   "tier": 2,
+   "evidence": "M03 72%: mixwood for 4 buyers; C&B Nantes and BJS mahogany"
+  }
+ ],
+ "engine_gate": {
+  "A12": 2,
+  "N15": 2,
+  "N16": 2,
+  "N17": 1,
+  "N18": 2,
+  "B8": 2,
+  "N19": 1,
+  "N20": 2,
+  "N21": 2,
+  "C9": 2,
+  "N22": 1,
+  "N22_klos350": 3,
+  "N22_corner_blocks": 3,
+  "N23": 3,
+  "N24": 3,
+  "N25": 3,
+  "N28": 3,
+  "N29": 1,
+  "STD": 2,
+  "B1": 1,
+  "B3": 1,
+  "B4": 1,
+  "B7": 1,
+  "A0": 1,
+  "A11": 1,
+  "A16": 1
+ }
+}

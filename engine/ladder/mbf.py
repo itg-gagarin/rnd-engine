@@ -1,0 +1,103 @@
+"""Write an engine BOM into the Integra Material Breakdown Form (rev 30-10-26) and recalculate."""
+import json, os, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RECALC = os.environ.get('MBF_RECALC', os.path.join(HERE, '..', 'tools', 'recalc.py'))
+
+
+def header(b):
+    sz, ct = b['size'], b.get('carton') or {}
+    h = {'G6': sz['W'], 'J6': sz['D'], 'N6': sz['H'], 'G8': ct.get('L', sz['W'] + 95), 'J8': ct.get('W', sz['D'] + 95), 'N8': ct.get('H', sz['H'] + 120),
+         'G5': b['product'], 'G2': b.get('buyer', ''), 'G4': b.get('series', ''), 'V3': b.get('material_note', '')}
+    if b.get('finishing_system'): h['Y16'] = b['finishing_system']
+    return h
+
+
+def spec_source(b):
+    C, asm = [], None
+    groups = {}
+    for p in b['parts']:
+        groups.setdefault(p.get('asm'), []).append(p)
+    order = [p['name'] for p in b['parts'] if p['role'] == 'assembly'] + [None]
+    for a in order:
+        ps = groups.get(a, [])
+        for p in ps:
+            if p['role'] == 'assembly':
+                C.append(('asm', p['name'], p['T'], p['W'], p['L'], p['qty'], p.get('fin'), p.get('note', '')))
+        for p in ps:
+            if p['role'] == 'assembly' or not p['qty']: continue
+            wood = p['mat'] if p['mat'] in ('M', 'MX') else None
+            board = None if wood else p['mat']
+            t = (p['name'], p['T'], p['W'], p['L'], p['qty'], wood, board, (p.get('note') or '')[:250])
+            t = t + ('OFFCUT' if p.get('offcut') else '',)
+            C.append(t + (p['fin_member'],) if p.get('fin_member') else t)
+        C.append(None)
+    pk = b.get('packing', {})
+    vb = pk.get('vboard')
+    lines = ["M, MX, A, OFF = 'M', 'MX', 'asm', 'OFFCUT'", f"TITLE = {b.get('source_pass', 'engine')!r}",
+             f"VFACE, VBACK, VEDGE = {b['veneer_codes']['face']}, {b['veneer_codes']['back']}, {b['veneer_codes']['edge']}",
+             f"C = {C!r}", f"V = {[tuple(v) for v in b['veneer']]!r}", f"HW = {[tuple(h) for h in b['hardware']]!r}",
+             f"NOTES = {[(b['product'] + ' - engine pass ladder output', None), ('Sumber', b.get('source_pass', ''))]!r}",
+             f"HW_BLOCK = {b.get('hw_block', 'hardware')!r}", f"PRICE_FACTORS = {b.get('price_factors') or {}!r}",
+             f"HEADER = {header(b)!r}",
+             f"STYRO_FACTOR = {pk.get('styro_factor', 0.4)!r}", f"MIDDLE_N = {pk.get('middle', 8)!r}", f"VBOARD = {vb!r}", f"PACK_SET = {pk.get('set_rows')!r}"]
+    return '\n'.join(lines) + '\n'
+
+
+def tidy(xlsx):
+    """Template hygiene (no effect on totals): assembly header rows carry no material, so the per-row lookups
+    L/O/R/S return #N/A - cleared, as on R&D's own sheets. AN285/AN286 multiply the label text ('Program',
+    'Agent Commission') by the FX - corrected to the looked-up value in AL (template bug, flagged to R&D)."""
+    import openpyxl
+    wb = openpyxl.load_workbook(xlsx); ws = wb['Tgl - Ket']
+    for r in range(18, 143):
+        b = ws.cell(r, 2).value
+        if isinstance(b, str) and b.strip().upper().startswith('RAKITAN') and not ws.cell(r, 9).value:
+            for c in ('L', 'O', 'R', 'S'):
+                ws[f'{c}{r}'].value = None
+    for r in (285, 286):
+        if ws[f'AN{r}'].value == f'=AM{r}*W276':
+            ws[f'AN{r}'].value = f'=AL{r}*W276'
+    strip_extra_costs(ws)
+    wb.save(xlsx)
+
+
+def strip_extra_costs(ws):
+    """v0.7 (R&D request 27-11-2026): the price ends at SELLING PRICE (W288). The template's add-on lines are removed for every product:
+    row 289 Total Test Cost Forecast (T289 = 1500 pcs forecast, W289 = H306), row 290 Total Transport & Custom & Shipping cost (W290 = H323),
+    row 291 SELLING PRICE khusus HNM (= W288 + W289 + W290), and their calculation blocks B296:H306 (tests) and B307:H323 (transport).
+    Nothing in W264:W288 referenced them, so the selling price is unchanged; the removal stops anyone reading W291 as the price."""
+    from openpyxl.comments import Comment
+    from openpyxl.cell.cell import MergedCell
+    def clear(ref):
+        if not isinstance(ws[ref], MergedCell): ws[ref].value = None
+    for r in (289, 290, 291):
+        for c in ('P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W'):
+            clear(f'{c}{r}')
+    for r in range(296, 324):
+        for c in 'BCDEFGH':
+            clear(f'{c}{r}')
+    ws['P289'].value = 'Test cost / transport / HNM lines removed (R&D 27-11-2026) - price = SELLING PRICE above'
+    ws['P289'].comment = Comment('Removed by the engine v0.7: Total Test Cost Forecast, Total Transport&Custom&Shipping cost and '
+                                 'SELLING PRICE khusus HNM (rows 289-291) and their blocks B296:H323. Not part of the BJS price.', 'engine')
+
+
+def build(b, out_xlsx, price_book=None):
+    """Build the MBF; with price_book (path to standards/price_books/*.json) the book is added as a new price month."""
+    fd, sp = tempfile.mkstemp(suffix='.py'); os.close(fd)
+    open(sp, 'w').write(spec_source(b))
+    subprocess.run([sys.executable, os.path.join(HERE, 'mbf_builder.py'), out_xlsx, sp], check=True, capture_output=True)
+    tidy(out_xlsx)
+    if b.get('finishing_uplift') is not None:     # v0.8: template adds +15 % on finishing (AC273); BJS R&D sheets add none (NI1, DR1)
+        import openpyxl
+        wb = openpyxl.load_workbook(out_xlsx); wb['Tgl - Ket']['AC273'].value = b['finishing_uplift']; wb.save(out_xlsx)
+    pb = None
+    if price_book:
+        from . import pricebook
+        pb = pricebook.apply(out_xlsx, price_book)
+    r = subprocess.run([sys.executable, RECALC, out_xlsx, '200'], capture_output=True, text=True)
+    os.remove(sp)
+    try: out = json.loads(r.stdout)
+    except Exception: out = dict(error=r.stdout[-300:] + r.stderr[-300:])
+    if pb: out['price_book'] = pb
+    return out

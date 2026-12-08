@@ -1,0 +1,908 @@
+{
+ "product": "NI2-01041 NIGHTSTAND - BJS COLLECTION",
+ "source_pass": "engine reader pass 2 - sizes re-measured on geometry (27 Nov 2026) from \"NI2-01041 - NIGHTSTAND gambar mockup.dwg\"",
+ "size": {
+  "W": 610,
+  "D": 457,
+  "H": 610
+ },
+ "carton": {
+  "L": 705,
+  "W": 552,
+  "H": 730
+ },
+ "layout": {
+  "source": "drawing",
+  "top_T": 26,
+  "feet_H": 152,
+  "Hc": 185,
+  "W_in": 560,
+  "D_in": 396,
+  "n_posts": 4,
+  "drawer_from": "label",
+  "base_corner_blocks": false,
+  "drawers": [
+   {
+    "face_W": 434,
+    "face_H": 151,
+    "box_depth": 351,
+    "n": 1,
+    "box_W_confirm": 413,
+    "box_H_confirm": 115,
+    "slide_clear": 414.6
+   }
+  ],
+  "evidence": {
+   "Hc": "body 185 (side panel label)",
+   "W_in": "560 back panel / dust panel labels",
+   "D_in": "396 side panel label",
+   "drawer": "434 x 151 face, 413 x 115 box, 351 deep; slides 35 x 300 single ext (hardware list)"
+  }
+ },
+ "spec_boards": [
+  "MDF 3",
+  "MDF 6",
+  "PB 12",
+  "PB 18",
+  "LVL 12"
+ ],
+ "material_list": {
+  "material": "SOLID MAHOGANY",
+  "top": "core MDF 6 + built-up frame PB 18",
+  "side": "core MDF 6 + built-up frame PB 12",
+  "dust": "MDF 3",
+  "back panel": "MDF 6",
+  "drawer face": "HF 15 = MDF 3 x 5",
+  "drawer box": "LVL sengon 12",
+  "drawer base": "MDF 3",
+  "cleats": "mixwood",
+  "shelf": "core MDF 6 + built-up frame PB 18",
+  "bunfeet": "solid mahogany",
+  "front frame": "solid mahogany",
+  "back assembly": "mixwood",
+  "post": "solid mahogany"
+ },
+ "notes_ack": {
+  "N001": "template leftover (also in AW file): model space (3, 194), far from the views - not costed",
+  "N137": "material list (8 Apr 2026) applied: visible materials; built-up frames are boards (PB 18 / 12) as listed",
+  "N201": "copy of N137 inside block A$C58C8492E",
+  "N138": "hardware list applied (6 items)",
+  "N202": "copy of N138",
+  "OLE1": "buyer reference sheet read: HOONE (or same) hardware, single-travel ball-bearing slides, mahogany solids + veneer, finish \"Modern Java\", knob A4238 \u00d825 x H22, 24W x 18D x 24H, dated 2/23/2026"
+ },
+ "parts": [
+  {
+   "id": "A1",
+   "asm": "RAKITAN PANEL TOP",
+   "name": "RAKITAN PANEL TOP",
+   "role": "assembly",
+   "T": 26,
+   "W": 457,
+   "L": 610,
+   "qty": 1,
+   "mat": "asm",
+   "fin": "cd",
+   "note": "[H] 610 x 457 x 26 (front / side section chains 26 / 185 / 221 / 26 / 152 = 610)"
+  },
+  {
+   "id": "P01",
+   "asm": "RAKITAN PANEL TOP",
+   "name": "panel top",
+   "role": "top_skin",
+   "T": 6,
+   "W": 467,
+   "L": 620,
+   "qty": 1,
+   "mat": "m",
+   "visible": true,
+   "evidence": "ML",
+   "note": "[ML] TOP CORE PANEL MDF 6 + mahogany veneer top / sengon bottom; +10",
+   "offcut": false,
+   "veneer": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "P02",
+   "asm": "RAKITAN PANEL TOP",
+   "name": "penebal top (depan - blk)",
+   "role": "top_core_long",
+   "T": 18,
+   "W": 95,
+   "L": 620,
+   "qty": 2,
+   "mat": "p",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] BUILT-UP FRAME PB 18 + sengon 2 sides; [H] front 70 + bow 25, back 95 (shelf plan, same build)",
+   "offcut": false,
+   "veneer": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "P03",
+   "asm": "RAKITAN PANEL TOP",
+   "name": "penebal top (samp - tgh)",
+   "role": "top_core_cross",
+   "T": 18,
+   "W": 80,
+   "L": 277,
+   "qty": 3,
+   "mat": "p",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] PB 18; [H] sides 75, centre 80 (front section / plan); 467 - 2 x 95",
+   "offcut": true,
+   "veneer": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "A2",
+   "asm": "RAKITAN PANEL SAMP",
+   "name": "RAKITAN PANEL SAMP",
+   "role": "assembly",
+   "T": 20,
+   "W": 396,
+   "L": 185,
+   "qty": 2,
+   "mat": "asm",
+   "fin": "cd",
+   "note": "[H] \"396 side panel\" x \"185 side panel\"; 20 thick (4 / 20 / 562 / 20 / 4)"
+  },
+  {
+   "id": "P04",
+   "asm": "RAKITAN PANEL SAMP",
+   "name": "panel samp",
+   "role": "side_skin",
+   "T": 6,
+   "W": 406,
+   "L": 195,
+   "qty": 2,
+   "mat": "m",
+   "visible": true,
+   "evidence": "ML",
+   "note": "[ML] SIDE CORE PANEL MDF 6 + mahogany outside / sengon inside; +10",
+   "offcut": false
+  },
+  {
+   "id": "P05",
+   "asm": "RAKITAN PANEL SAMP",
+   "name": "penebal tegak",
+   "role": "side_frame_v",
+   "T": 12,
+   "W": 45,
+   "L": 195,
+   "qty": 4,
+   "mat": "p",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] BUILT-UP FRAME PB 12 + sengon 2 sides; [G] stiles 45 wide (plan section: 58.8-103.8 front, 409.8-454.8 back); was 80 assumed",
+   "offcut": false,
+   "veneer": [
+    0,
+    2
+   ],
+   "locked": {
+    "W": "geo plan 45"
+   }
+  },
+  {
+   "id": "P06",
+   "asm": "RAKITAN PANEL SAMP",
+   "name": "penebal datar",
+   "role": "side_frame_h",
+   "T": 12,
+   "W": 45,
+   "L": 316,
+   "qty": 4,
+   "mat": "p",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] PB 12; [G] rails 45 wide (front section 439.5-484.5 / 579.5-624.5); length 396 - 2 x 45 + 10",
+   "offcut": true,
+   "veneer": [
+    0,
+    2
+   ],
+   "locked": {
+    "W": "geo front section 45"
+   }
+  },
+  {
+   "id": "P07",
+   "asm": "RAKITAN PANEL SAMP",
+   "name": "ganjal peluncur",
+   "role": "runner_holder",
+   "T": 15,
+   "W": 45,
+   "L": 367,
+   "qty": 2,
+   "mat": "MX",
+   "visible": false,
+   "evidence": "H",
+   "note": "[G] spacer 15 thick (plan 69.3-84.3; front section 70.3-85.3), 45 high, 367 long (side section 139.8-506.8). The \"16\" label is the drawer-face thickness, not the spacer",
+   "offcut": false,
+   "locked": {
+    "W": "geo 45",
+    "L": "geo 367"
+   }
+  },
+  {
+   "id": "P08",
+   "asm": "RAKITAN PANEL SAMP",
+   "name": "klos samp (top + dust support)",
+   "role": "klos_small",
+   "T": 15,
+   "W": 15,
+   "L": 250,
+   "qty": 4,
+   "mat": "MX",
+   "visible": false,
+   "evidence": "H",
+   "note": "[G] 15 x 15 X-boxes, 1 per side at the top (609.5-624.5) and 1 per side under the dust (447.5-462.5); 250 long (side section 189.3-439.3); was 350 x 4 + 200 x 4",
+   "offcut": false,
+   "locked": {
+    "L": "geo side section 250"
+   }
+  },
+  {
+   "id": "A3",
+   "asm": "RAKITAN TIANG",
+   "name": "RAKITAN TIANG",
+   "role": "assembly",
+   "T": 60,
+   "W": 60,
+   "L": 406,
+   "qty": 4,
+   "mat": "asm",
+   "fin": "cd",
+   "note": "[H] turned posts at 4 corners: body zone 185 + open zone 221 (ring 13 + shaft 195 + ring 13); \u00d860 / rings \u00d866"
+  },
+  {
+   "id": "P09",
+   "asm": "RAKITAN TIANG",
+   "name": "tiang atas (body zone)",
+   "role": "post",
+   "T": 65,
+   "W": 65,
+   "L": 195,
+   "qty": 4,
+   "mat": "M",
+   "visible": true,
+   "evidence": "M",
+   "note": "[ML] POST SOLID MAHOGANY; [H] \u00d860 x 185 (front section 197 -> 327 px = 60); blank \u00d8 + 5 [L]; joint by hanger bolt at the body bottom",
+   "offcut": false,
+   "shape": "turned"
+  },
+  {
+   "id": "P10",
+   "asm": "RAKITAN TIANG",
+   "name": "tiang bawah (with rings)",
+   "role": "leg_post",
+   "T": 70,
+   "W": 70,
+   "L": 231,
+   "qty": 4,
+   "mat": "M",
+   "visible": true,
+   "evidence": "H",
+   "note": "[ML] POST SOLID MAHOGANY; [H] 221 = ring 13 + \u00d860 x 195 + ring 13, rings \u00d866; blank 70 [L], +10",
+   "offcut": false,
+   "shape": "turned"
+  },
+  {
+   "id": "A4",
+   "asm": "RAKITAN BUNFEET",
+   "name": "RAKITAN BUNFEET",
+   "role": "assembly",
+   "T": 66,
+   "W": 66,
+   "L": 175,
+   "qty": 4,
+   "mat": "asm",
+   "fin": "cd",
+   "note": "[H] \"175 bunfeet\", \u00d866 at the top, 152 visible, taper; leveller M6 in the foot"
+  },
+  {
+   "id": "P11",
+   "asm": "RAKITAN BUNFEET",
+   "name": "bunfeet",
+   "role": "foot",
+   "T": 70,
+   "W": 70,
+   "L": 181,
+   "qty": 4,
+   "mat": "M",
+   "visible": true,
+   "evidence": "H",
+   "note": "[ML] BUNFEET SOLID MAHOGANY; [H] \u00d866 x 175; blank 70 x 70, + 6 (AW pattern) [L]",
+   "offcut": false,
+   "shape": "turned"
+  },
+  {
+   "id": "A5",
+   "asm": "RAKITAN FRAME DEPAN",
+   "name": "RAKITAN FRAME DEPAN",
+   "role": "assembly",
+   "T": 25,
+   "W": 185,
+   "L": 482,
+   "qty": 1,
+   "mat": "asm",
+   "fin": "cd",
+   "note": "[H] between the front posts 482 (4 / 60 / 482 / 60 / 4); opening 440 (21 / 440 / 21); bow front"
+  },
+  {
+   "id": "P12",
+   "asm": "RAKITAN FRAME DEPAN",
+   "name": "frame depan tegak",
+   "role": "front_stile",
+   "T": 18,
+   "W": 21,
+   "L": 195,
+   "qty": 2,
+   "mat": "M",
+   "visible": true,
+   "evidence": "H",
+   "note": "[ML] FRONT FRAME SOLID MAHOGANY; [H] 21 wide (\"21 / 440 / 21\"); [G] 18 thick (plan 58.8-76.8), 21 wide (front section 64.3-85.3)",
+   "offcut": false,
+   "locked": {
+    "T": "geo 18",
+    "W": "geo 21"
+   }
+  },
+  {
+   "id": "P13",
+   "asm": "RAKITAN FRAME DEPAN",
+   "name": "frame depan datar bwh (bow)",
+   "role": "base_front",
+   "T": 25,
+   "W": 75,
+   "L": 482,
+   "qty": 1,
+   "mat": "M",
+   "visible": true,
+   "evidence": "M",
+   "note": "[ML] solid mahogany; [H] rail 25 high (side chain 157 / 25 / 3); bow front 25 deep -> blank 75 wide [M]",
+   "offcut": false
+  },
+  {
+   "id": "A6",
+   "asm": "RAKITAN BELAKANG",
+   "name": "RAKITAN BELAKANG",
+   "role": "assembly",
+   "T": 18,
+   "W": 185,
+   "L": 560,
+   "qty": 1,
+   "mat": "asm",
+   "fin": "d",
+   "note": "[H] \"560 back panel\" x \"183 back panel\"; rails 32 top / 25 bottom (side section)"
+  },
+  {
+   "id": "P14",
+   "asm": "RAKITAN BELAKANG",
+   "name": "frame belakang datar atas",
+   "role": "back_frame_h",
+   "T": 18,
+   "W": 32,
+   "L": 560,
+   "qty": 1,
+   "mat": "MX",
+   "visible": false,
+   "evidence": "H",
+   "note": "[ML] BACK ASSEMBLY MIXWOOD; [H] \"32\" top rail",
+   "offcut": false
+  },
+  {
+   "id": "P15",
+   "asm": "RAKITAN BELAKANG",
+   "name": "frame belakang datar bwh",
+   "role": "back_frame_h",
+   "T": 25,
+   "W": 40,
+   "L": 560,
+   "qty": 1,
+   "mat": "MX",
+   "visible": false,
+   "evidence": "M",
+   "note": "[ML] mixwood; [H] \"25\" high; [G] 40 deep in the side section (469.8-509.8) - was 18 assumed",
+   "offcut": false
+  },
+  {
+   "id": "P16",
+   "asm": "RAKITAN BELAKANG",
+   "name": "dinding belakang",
+   "role": "back_panel",
+   "T": 6,
+   "W": 183,
+   "L": 560,
+   "qty": 1,
+   "mat": "m",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] BACK PANEL MDF 6 + sengon 2 sides; [H] 560 x 183 labelled",
+   "offcut": false,
+   "locked": {
+    "W": "label 183"
+   }
+  },
+  {
+   "id": "A7",
+   "asm": "RAKITAN DASAR",
+   "name": "RAKITAN DASAR",
+   "role": "assembly",
+   "T": 3,
+   "W": 317,
+   "L": 560,
+   "qty": 1,
+   "mat": "asm",
+   "fin": "de",
+   "note": "[H] \"560 dust panel\" x \"317 dust panel\""
+  },
+  {
+   "id": "P17",
+   "asm": "RAKITAN DASAR",
+   "name": "dust panel",
+   "role": "dust_panel",
+   "T": 3,
+   "W": 317,
+   "L": 560,
+   "qty": 1,
+   "mat": "m",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] DUST PANEL MDF 3 + sengon 2 sides; [H] 317 labelled; [G] side section 151.8-468.8 = 317",
+   "offcut": false,
+   "locked": {
+    "W": "label + geo 317"
+   }
+  },
+  {
+   "id": "A8",
+   "asm": "RAKITAN PANEL RAK (shelf)",
+   "name": "RAKITAN PANEL RAK (shelf)",
+   "role": "assembly",
+   "T": 26,
+   "W": 457,
+   "L": 610,
+   "qty": 1,
+   "mat": "asm",
+   "fin": "cd",
+   "note": "[H] \"610 shelf\" x \"457 shelf\", 26 thick; plan: strips back 95, front 70 + bow 25, sides 75, centre 80"
+  },
+  {
+   "id": "P18",
+   "asm": "RAKITAN PANEL RAK (shelf)",
+   "name": "panel rak",
+   "role": "shelf_skin",
+   "T": 6,
+   "W": 467,
+   "L": 620,
+   "qty": 1,
+   "mat": "m",
+   "visible": true,
+   "evidence": "ML",
+   "note": "[ML] SHELF CORE PANEL MDF 6 + mahogany outside / sengon inside; +10",
+   "offcut": true
+  },
+  {
+   "id": "P19",
+   "asm": "RAKITAN PANEL RAK (shelf)",
+   "name": "penebal rak (depan - blk)",
+   "role": "shelf_core_long",
+   "T": 18,
+   "W": 95,
+   "L": 620,
+   "qty": 2,
+   "mat": "p",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] SHELF BUILT-UP FRAME PB 18 + sengon 2 sides; [H] shelf plan",
+   "offcut": true
+  },
+  {
+   "id": "P20",
+   "asm": "RAKITAN PANEL RAK (shelf)",
+   "name": "penebal rak (samp - tgh)",
+   "role": "shelf_core_cross",
+   "T": 18,
+   "W": 80,
+   "L": 277,
+   "qty": 3,
+   "mat": "p",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] PB 18; [H] sides 75, centre 80",
+   "offcut": true
+  },
+  {
+   "id": "A9",
+   "asm": "RAKITAN LACI",
+   "name": "RAKITAN LACI",
+   "role": "assembly",
+   "T": 151,
+   "W": 351,
+   "L": 434,
+   "qty": 1,
+   "mat": "asm",
+   "fin": "cd",
+   "note": "[H] \"434 drawer face\" x \"151 drawer face\" (bow chord); box \"413 drawer box\" x \"115 drawer box\" x 351 deep"
+  },
+  {
+   "id": "P21",
+   "asm": "RAKITAN LACI",
+   "name": "panel muka laci (HF lapis MDF 3)",
+   "role": "drawer_face",
+   "T": 3,
+   "W": 161,
+   "L": 448,
+   "qty": 5,
+   "mat": "m",
+   "visible": true,
+   "evidence": "ML",
+   "note": "[ML] DRAWER FACE HF T=15 (MDF 3 x 5) bent; bow chord 434 -> arc ~438 + 10",
+   "offcut": false,
+   "laminated": true,
+   "veneer_total": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "P22",
+   "asm": "RAKITAN LACI",
+   "name": "papan muka - blk laci",
+   "role": "drawer_front",
+   "T": 12,
+   "W": 115,
+   "L": 413,
+   "qty": 2,
+   "mat": "l",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] DRAWER BOX LVL SENGON 12; [H] \"413 drawer box\" x \"115 drawer box\"",
+   "offcut": false
+  },
+  {
+   "id": "P23",
+   "asm": "RAKITAN LACI",
+   "name": "papan samp laci",
+   "role": "drawer_side",
+   "T": 12,
+   "W": 115,
+   "L": 351,
+   "qty": 2,
+   "mat": "l",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] LVL 12; [H] depth 351 (side section \"16 / 351\")",
+   "offcut": false
+  },
+  {
+   "id": "P24",
+   "asm": "RAKITAN LACI",
+   "name": "papan dasar laci",
+   "role": "drawer_bottom",
+   "T": 3,
+   "W": 349,
+   "L": 399,
+   "qty": 1,
+   "mat": "m",
+   "visible": false,
+   "evidence": "ML",
+   "note": "[ML] DRAWER BASE MDF 3 + sengon 2 sides; [H] \"399 drawer base\" x \"349 drawer base\"",
+   "offcut": false
+  },
+  {
+   "id": "P25",
+   "asm": "RAKITAN LACI",
+   "name": "klos corner laci",
+   "role": "drawer_klos",
+   "T": 12,
+   "W": 40,
+   "L": 60,
+   "qty": 8,
+   "mat": "MX",
+   "visible": false,
+   "evidence": "H",
+   "note": "[ML] DRAWER CLEATS MIXWOOD; [H] corner triangles in plan x 4 (+4 under)",
+   "offcut": false
+  },
+  {
+   "id": "P26",
+   "asm": "RAKITAN LACI",
+   "name": "klos 150 laci",
+   "role": "drawer_klos150",
+   "T": 12,
+   "W": 12,
+   "L": 150,
+   "qty": 4,
+   "mat": "MX",
+   "visible": false,
+   "evidence": "M",
+   "note": "[M] house rule 4 per drawer",
+   "offcut": false
+  },
+  {
+   "id": "P27",
+   "asm": "RAKITAN LACI",
+   "name": "frame support tengah laci",
+   "role": "drawer_support",
+   "T": 12,
+   "W": 40,
+   "L": 351,
+   "qty": 1,
+   "mat": "MX",
+   "visible": false,
+   "evidence": "H",
+   "note": "[H] centre member 40 wide under the base (plan)",
+   "offcut": false
+  },
+  {
+   "id": "P28",
+   "asm": null,
+   "name": "pallet skid panjang",
+   "role": "skid_long",
+   "T": 15,
+   "W": 100,
+   "L": 705,
+   "qty": 2,
+   "mat": "m",
+   "visible": false,
+   "evidence": "M",
+   "note": "[M] B06 carton length 610 + 95",
+   "offcut": false
+  },
+  {
+   "id": "P29",
+   "asm": null,
+   "name": "pallet skid pendek",
+   "role": "skid_short",
+   "T": 15,
+   "W": 100,
+   "L": 552,
+   "qty": 2,
+   "mat": "m",
+   "visible": false,
+   "evidence": "M",
+   "note": "[M] carton width 457 + 95",
+   "offcut": true
+  }
+ ],
+ "veneer_extra": [
+  [
+   "edging panel top (depan - blk, bow)",
+   46,
+   650,
+   0,
+   0,
+   2
+  ],
+  [
+   "edging panel top (samp)",
+   46,
+   487,
+   0,
+   0,
+   2
+  ],
+  [
+   "edging panel rak (depan - blk, bow)",
+   46,
+   650,
+   0,
+   0,
+   2
+  ],
+  [
+   "edging panel rak (samp)",
+   46,
+   487,
+   0,
+   0,
+   2
+  ]
+ ],
+ "veneer": [
+  [
+   "panel top",
+   487,
+   640,
+   1,
+   1
+  ],
+  [
+   "penebal top (depan - blk)",
+   115,
+   640,
+   0,
+   4
+  ],
+  [
+   "penebal top (samp - tgh)",
+   100,
+   297,
+   0,
+   6
+  ],
+  [
+   "panel samp",
+   426,
+   215,
+   2,
+   2
+  ],
+  [
+   "penebal tegak",
+   65,
+   215,
+   0,
+   8
+  ],
+  [
+   "penebal datar",
+   65,
+   336,
+   0,
+   8
+  ],
+  [
+   "dinding belakang",
+   203,
+   580,
+   0,
+   2
+  ],
+  [
+   "dust panel",
+   337,
+   580,
+   0,
+   2
+  ],
+  [
+   "panel rak",
+   487,
+   640,
+   1,
+   1
+  ],
+  [
+   "penebal rak (depan - blk)",
+   115,
+   640,
+   0,
+   4
+  ],
+  [
+   "penebal rak (samp - tgh)",
+   100,
+   297,
+   0,
+   6
+  ],
+  [
+   "panel muka laci (HF lapis MDF 3)",
+   181,
+   468,
+   1,
+   1
+  ],
+  [
+   "papan dasar laci",
+   369,
+   419,
+   0,
+   2
+  ],
+  [
+   "edging panel top (depan - blk, bow)",
+   46,
+   650,
+   0,
+   0,
+   2
+  ],
+  [
+   "edging panel top (samp)",
+   46,
+   487,
+   0,
+   0,
+   2
+  ],
+  [
+   "edging panel rak (depan - blk, bow)",
+   46,
+   650,
+   0,
+   0,
+   2
+  ],
+  [
+   "edging panel rak (samp)",
+   46,
+   487,
+   0,
+   0,
+   2
+  ]
+ ],
+ "hardware": [
+  [
+   "drawer handle knob A4238 (HOONE) \u00d825 x H22",
+   1,
+   26250,
+   "N30 R&D price list Nov 2026"
+  ],
+  [
+   "drawer glides single ext. 35 x 300 mm non soft close (ball bearing)",
+   1,
+   null,
+   "Hardware list 6 + picture \"single travel ball bearing slides\". 1 pair. NO PRICE."
+  ],
+  [
+   "hanger bolt M8 x 2\"",
+   8,
+   null,
+   "Hardware list 2; drawn at body-post and post-shelf-foot joints (4 + 4). NO PRICE."
+  ],
+  [
+   "mur payung (T-nut)",
+   8,
+   null,
+   "Hardware list 1; one per hanger bolt. NO PRICE."
+  ],
+  [
+   "insert nut M6 x 12 mm full drat",
+   4,
+   null,
+   "Hardware list 3; in the 4 feet. NO PRICE."
+  ],
+  [
+   "adjustable leveler M6",
+   4,
+   null,
+   "Hardware list 4; drawn under the 4 feet. NO PRICE."
+  ],
+  [
+   "sekrup",
+   60,
+   150,
+   "House quantity."
+  ]
+ ],
+ "packing": {
+  "styro_factor": 0.4,
+  "middle": 8,
+  "vboard": {
+   "W": 610,
+   "D": 457,
+   "H": 610,
+   "rate": 8.5
+  }
+ },
+ "hw_block": "added",
+ "price_factors": {
+  "DLC": 0.16,
+  "FOH": 0.08,
+  "MARGIN": 0.08,
+  "DEFECT": 0.02
+ },
+ "veneer_codes": {
+  "face": 9,
+  "back": 31,
+  "edge": 9
+ },
+ "finishing": "NC Stn 4-Stp High (finish \"Modern Java\" - system to confirm)",
+ "buyer": "BJS (buyer to confirm)",
+ "series": "BJS COLLECTION",
+ "material_note": "NON FSC - Solid Mahogany + MDF / PB, mahogany veneer 0.6",
+ "finishing_system": "NC Stn 4-Stp High"
+}

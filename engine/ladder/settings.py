@@ -1,0 +1,143 @@
+"""Engine settings: every threshold the team may tune, in one file.
+
+Where the values live
+  standards/engine_settings.json   the team's file (edit this one)
+  DEFAULTS below                   the v0.9 values; a key missing from the file falls back to these
+  ENGINE_SETTINGS=<path>           environment variable to run with another settings file (e.g. a trial copy)
+
+Construction values (carcass +10, drawer box offsets, klos, prices ...) are NOT here: they stay in
+standards/house_rules.json, standards/buyer_*.json and standards/rulebook_v1.json. This file holds the thresholds
+that decide WHEN the engine trusts, blocks, flags or matches something.
+
+Check a file before using it:   python -m ladder.tune check [path]
+See what a change does:         python -m ladder.regress (compares every stored product with its baseline)"""
+import copy, json, os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_PATH = os.path.join(HERE, '..', 'standards', 'engine_settings.json')
+
+# (value, minimum, maximum, plain-language meaning). Values = engine v0.9 behaviour, so v1.0 with no file = v0.9.
+SPEC = {
+    'ladder': {
+        'max_passes_per_rung': (4, 1, 10, 'How many times a rung is re-run while rules still find fixes.'),
+    },
+    'checks': {
+        'drawer_box_confirm_tol_mm': (5, 0, 50, 'A drawn drawer-box size that differs from "face minus offset" by more than this is flagged.'),
+        'top_core_tol_mm': (3, 0, 20, 'Top core rule (2 x 15) only runs when top minus skin is within this of the core thickness.'),
+        'carton_tol_mm': (0.5, 0, 20, 'Carton size differences below this are ignored.'),
+    },
+    'reconcile': {
+        'line_tol_mm': (1.0, 0.1, 10, 'A part edge "sits on" a DWG line when it is within this distance.'),
+        'min_line_mm': (4.0, 0, 50, 'DWG lines shorter than this are ignored (hatch ticks, arrow heads).'),
+        'sample_step_mm': (2.0, 0.5, 20, 'Edges are tested every this many mm.'),
+        'cluster_cell_mm': (25.0, 5, 200, 'Unexplained lines are grouped into squares of this size.'),
+        'cluster_report_min_mm': (40, 0, 1000, 'A square with less unexplained line length than this is not reported.'),
+        'clusters_per_view': (15, 1, 200, 'At most this many clusters are reported per view (longest first).'),
+        'part_support_flag_below': (0.30, 0, 1, 'A part whose outline is less than this share on DWG lines is flagged (R1).'),
+        'r2_flag_min_mm': (80, 0, 1000, 'Unexplained clusters at least this long become an R2 flag.'),
+        'r2_flags_per_view': (6, 1, 100, 'At most this many R2 flags per view.'),
+        'cost_vs_net_tol_mm': (25, 0, 500, 'Costing size more than this above or below the drawn size is flagged (R3).'),
+        'closure_block_min_mm': (80, 0, 1000, 'Stage-4 gate: an unexplained cluster at least this long BLOCKS costing until resolved.'),
+        'closure_hardware_near_mm': (20, 0, 200, 'A cluster this close to a detected fastener counts as explained by hardware.'),
+        'resolution_match_mm': (30, 0, 200, 'A written resolution covers a cluster within this distance.'),
+        'crop_half_size_mm': (70, 10, 500, 'Half the width of each cluster picture.'),
+    },
+    'hardware': {
+        'slanted_max_mm': (14.0, 1, 100, 'Short slanted lines up to this length are read as thread marks.'),
+        'cluster_eps_mm': (5.0, 0.5, 50, 'Thread marks closer than this belong to one fastener.'),
+        'min_marks': (10, 1, 100, 'A fastener needs at least this many thread marks.'),
+        'bolt_min_mm': (25, 1, 200, 'A threaded item at least this long is a bolt; shorter = small item (screw, dowel).'),
+        'band_mm': (15, 1, 100, 'Fasteners at the same height within this band are one row when counting in 3-D.'),
+        'gap_mm': (20, 1, 200, 'Gap used when counting fastener rows in 3-D.'),
+        'suggest_band_mm': (12, 1, 100, 'Band used for the bolt-count suggestion.'),
+    },
+    'conventions': {
+        'xbox_tol_mm': (1.0, 0.1, 10, 'Tolerance when finding X-boxes (rectangle + both diagonals).'),
+        'xbox_min_mm': (6, 1, 100, 'Smallest X-box side.'),
+        'section_min_cover': (0.6, 0, 1, 'Stage-4 R6: a hatched section or X-box must be covered this much by one part, else it BLOCKS.'),
+        'resolution_match_mm': (6, 0, 100, 'A written section resolution covers a section within this distance.'),
+    },
+    'habits': {
+        'min_products': (2, 1, 20, 'A buyer layout habit is applied only when seen on at least this many of the buyer\'s products.'),
+        'min_agreement': (0.75, 0, 1, 'and when seen / (seen + contradicted) is at least this.'),
+        'ignore_below_mm': (0.5, 0, 20, 'Habit sizes this close to the current size are not a change.'),
+    },
+    'score': {
+        'T_tol_mm': (0.5, 0, 10, 'Thickness counts as right within this.'),
+        'size_full_mm': (5, 0, 50, 'W / L count as right (1 point) within this.'),
+        'size_half_pct': (0.10, 0, 1, 'W / L get half a point within this share of R&D\'s size.'),
+        'qty_half_pct': (0.50, 0, 1, 'Quantity gets half a point within this share.'),
+        'match_min': (0.45, 0, 1, 'An engine line and an R&D line are paired only above this similarity.'),
+    },
+    'llm': {
+        'model': ('claude-opus-5-5', None, None, 'Claude model used by the reviser (API model string).'),
+        'max_tokens': (4000, 256, 32000, 'Longest answer the reviser may return.'),
+        'timeout_s': (120, 10, 900, 'Seconds to wait for Claude before giving up.'),
+        'auto_apply': (False, None, None, 'false = Claude\'s answers are saved as proposals for a person to accept. true = applied (still logged).'),
+    },
+}
+
+
+def defaults():
+    return {sec: {k: v[0] for k, v in keys.items()} for sec, keys in SPEC.items()}
+
+
+def validate(data):
+    """Plain-language problems in a settings dict (empty list = fine)."""
+    errs = []
+    if not isinstance(data, dict): return ['The file must hold one JSON object { ... }.']
+    for sec, keys in data.items():
+        if sec.startswith('_'): continue
+        if sec not in SPEC: errs.append(f'Unknown section "{sec}" (known: {", ".join(SPEC)})'); continue
+        if not isinstance(keys, dict): errs.append(f'Section "{sec}" must be an object {{ ... }}'); continue
+        for k, v in keys.items():
+            if k.startswith('_'): continue
+            if k not in SPEC[sec]: errs.append(f'Unknown setting "{sec}.{k}"'); continue
+            d, lo, hi, _ = SPEC[sec][k]
+            if isinstance(d, bool):
+                if not isinstance(v, bool): errs.append(f'"{sec}.{k}" must be true or false (got {v!r})')
+            elif isinstance(d, str):
+                if not isinstance(v, str) or not v.strip(): errs.append(f'"{sec}.{k}" must be text (got {v!r})')
+            elif not isinstance(v, (int, float)) or isinstance(v, bool):
+                errs.append(f'"{sec}.{k}" must be a number (got {v!r})')
+            elif (lo is not None and v < lo) or (hi is not None and v > hi):
+                errs.append(f'"{sec}.{k}" = {v} is outside the safe range {lo} to {hi}')
+    return errs
+
+
+def load(path=None):
+    """Defaults overlaid with the settings file. Raises ValueError with every problem if the file is invalid."""
+    path = path or os.environ.get('ENGINE_SETTINGS') or DEFAULT_PATH
+    s = defaults()
+    if path and os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            try:
+                data = json.load(f)
+            except json.JSONDecodeError as e:
+                raise ValueError(f'{path}: not valid JSON at line {e.lineno}, column {e.colno}: {e.msg}')
+        errs = validate(data)
+        if errs: raise ValueError(f'{path}:\n  - ' + '\n  - '.join(errs))
+        for sec, keys in data.items():
+            if sec.startswith('_'): continue
+            s[sec].update({k: v for k, v in keys.items() if not k.startswith('_')})
+    s['_path'] = os.path.abspath(path) if path and os.path.exists(path) else None
+    return s
+
+
+S = load()
+
+
+def use(path):
+    """Switch the whole engine to another settings file (used by run_product and regress)."""
+    global S
+    S = load(path)
+    return S
+
+
+def get(section, key, override=None):
+    """The setting, unless the caller passed an explicit value."""
+    return S[section][key] if override is None else override
+
+
+def snapshot():
+    return copy.deepcopy(S)

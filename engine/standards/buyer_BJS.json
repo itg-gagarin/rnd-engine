@@ -1,0 +1,438 @@
+{
+ "name": "BJS / Twigs Road",
+ "kind": "buyer table (Tier 2 values)",
+ "source": "R&D sheet 'NI2-01041 NIGHT STAND (SIDE)' 28 Feb 2026 and '(SIDE MOUNT SOFT' 30 Jul 2026 (file '2. BJS - NI2-01041 NIGHT STAND 30 Juli 2026 Rev. 1'). One product - member widths are NOT taken from it (one product is not a collection standard). + NI1-06261-2 NIGHT STAND (SIDE)- 3 Mar 2026 (blind test 27 Nov 2026).",
+ "price_structure": "(DM + hardware + packing) / 0.625 on NI1 and Moonsonblue; / 0.605 on NI2 - per product sheet: FLAG and ask",
+ "hardware_block": "hardware",
+ "price_factors": {
+  "DLC": 0.16,
+  "FOH": 0.09,
+  "MARGIN": 0.125,
+  "DEFECT": 0.0
+ },
+ "fx": 16000,
+ "wood_usd_m3": {
+  "MAHONI NON FSC": 425,
+  "MIXWOOD NON FSC": 350
+ },
+ "price_book": "april_2025 (R&D 'Cost' sheet = the April price sheet)",
+ "veneer_yield": "none (area x price) - the rev 30-10-26 template divides by 80%; the BJS price book compensates",
+ "prices_idr": {
+  "knob": 16000,
+  "side mount single": 16400,
+  "insert nut": 2000,
+  "mur nanas": 2000,
+  "leveler": 1500,
+  "adj glide": 1500,
+  "sekrup": 150,
+  "name plate": 20000,
+  "anti tip": 20000,
+  "hanger bolt": 3500,
+  "mur payung": 5000,
+  "cross dowel": 5500,
+  "jcbc": 2500,
+  "kunci l": 6500,
+  "handle pull": 27225,
+  "full ext": 24123,
+  "t nut": 1500,
+  "t-nut": 1500,
+  "tekel": 3500,
+  "concrete tile": 3500,
+  "drawer handle": 27225
+ },
+ "sekrup_qty": 150,
+ "packing_set": {
+  "carton_rate": 25000,
+  "aksesoris": 50000,
+  "polyfoam_stiker": [
+   20,
+   600
+  ],
+  "corner_honeycomb": [
+   8,
+   8500
+  ],
+  "middle_styrofoam": [
+   12,
+   6500
+  ],
+  "pengikat": [
+   1,
+   500
+  ],
+  "note": "NI2: carton 25,000 + corner honeycomb 8,500; NI1: carton 20,000 + corner styrofoam 6,500 -> per product"
+ },
+ "finishing": {
+  "visible_assembly": "bc",
+  "inner_frames": "d",
+  "back_panel": "c",
+  "dust": "d"
+ },
+ "drawer": {
+  "box_front_back": "drawer L - 25",
+  "box_height": "face (+10) - 15",
+  "sides": "slide length + 10",
+  "support": "12 x 50 x box width",
+  "klos150": "15 x 15"
+ },
+ "vboard": false,
+ "labour_lines": "R&D costed ongkos bubut 10,000 x turned pieces and ongkos HF 50,000 on NI2 - Tier 3 (BJS only): FLAG, not added",
+ "tier2_rules": [
+  "C9",
+  "L1"
+ ],
+ "drawer_num": {
+  "drawer_front_minus": 5,
+  "drawer_height_minus": 5,
+  "drawer_klos150_per_drawer": 4
+ },
+ "drawer_num_note": "flat face (NI1): box front/back = (face + 10 - 25) + 10 = face - 5; bent HF face (NI2) = drawer L - 25 (exception)",
+ "hardware_habit": "K/D pieces: JCBC 20, mur nanas 16, cross dowel 4, kunci L 1 (NI1) - FLAG when the DWG list counts fewer",
+ "back_frame_wood": "mahogany on NI2 and NI1 even when the list says mixwood (2 of 2) - flag against the list",
+ "kd_carton_height": "NI1: (case 260 + 80 + 40) + 120 = 500",
+ "layout_habit": [
+  {
+   "role": "top_skin",
+   "field": "W",
+   "expr": "D - front_T + 10",
+   "text": "top depth from the overall depth minus the front frame, +10",
+   "seen_on": [
+    "NI2-01041 (457+10)",
+    "NI1-06261-2 (458-18+10)",
+    "DR1-06261-1 (495-18+10)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "top_skin",
+   "field": "L",
+   "expr": "W + 10",
+   "text": "top width = overall width +10",
+   "seen_on": [
+    "NI2-01041",
+    "NI1-06261-2",
+    "DR1-06261-1 (1626+10; v0.7 \"top width\" change reverted - R&D uses the OVERALL width)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "side_skin",
+   "field": "W",
+   "expr": "D - front_T + 10",
+   "text": "case side depth = overall depth minus the front member, +10",
+   "seen_on": [
+    "NI2-01041 (457-60+10)",
+    "NI1-06261-2 (458-18+10)"
+   ],
+   "contra": [
+    "DR1-06261-1 (R&D 472, rule gives 487)"
+   ]
+  },
+  {
+   "role": "side_skin",
+   "field": "L",
+   "expr": "case_label + 10",
+   "text": "case side height = the case / body height label +10 (not the side-panel label)",
+   "seen_on": [
+    "NI2-01041 (186+10)",
+    "NI1-06261-2 (250+10)",
+    "DR1-06261-1 (731+10)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "front_stile",
+   "field": "L",
+   "expr": "case_label",
+   "text": "front stile = case height",
+   "seen_on": [
+    "NI2-01041 (186)",
+    "NI1-06261-2 (250)"
+   ],
+   "contra": [
+    "DR1-06261-1 (R&D 761 = full height above the feet, case label 731)"
+   ]
+  },
+  {
+   "role": "base_skin",
+   "field": "L",
+   "expr": "W - 30 + 10",
+   "text": "base width = overall width - 30, +10",
+   "seen_on": [
+    "NI1-06261-2 (580+10)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "top_side_frame",
+   "field": "W",
+   "expr": "45",
+   "text": "top side frame (MDF 15 x 2) 45 wide",
+   "seen_on": [
+    "NI1-06261-2 (15 x 45)",
+    "DR1-06261-1 (15 x 45, drawn 40)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "top_core_long",
+   "field": "L",
+   "expr": "skin('top_skin')['L'] - 2 * (skin('top_side_frame')['W'] if any(q['role'] == 'top_side_frame' for q in P) else 0)",
+   "text": "top long strips = top skin L minus the two top side frames (none -> full skin L)",
+   "seen_on": [
+    "NI2-01041 (620, no side strips)",
+    "NI1-06261-2 (620 - 2 x 45)",
+    "DR1-06261-1 (1636 - 2 x 45)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "top_core_cross",
+   "field": "L",
+   "expr": "skin('top_skin')['W'] - 2 * p['W']",
+   "text": "top cross strips = top skin W - 2 x strip width (S04)",
+   "seen_on": [
+    "NI2-01041",
+    "NI1-06261-2",
+    "DR1-06261-1 (487 - 2 x 40)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "side_skin_low",
+   "field": "W",
+   "expr": "D + 10",
+   "text": "bottom K/D side panel depth = overall depth +10",
+   "seen_on": [
+    "NI1-06261-2 (458+10)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "front_rail_top",
+   "field": "L",
+   "expr": "W",
+   "text": "top front rail (frame depan datar 18 x 40) = overall width",
+   "seen_on": [
+    "NI1-06261-2 (610)",
+    "DR1-06261-1 (1626)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "drawer_profile",
+   "field": "T",
+   "expr": "10",
+   "text": "drawer face profile 10 x 20 solid",
+   "seen_on": [
+    "NI1-06261-2 (10 x 20)",
+    "DR1-06261-1 (10 x 20)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "drawer_profile",
+   "field": "W",
+   "expr": "20",
+   "text": "drawer face profile 10 x 20 solid",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ],
+   "contra": []
+  },
+  {
+   "role": "drawer_klos150",
+   "field": "T",
+   "expr": "12",
+   "text": "drawer klos 150 = 12 x 12",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ],
+   "contra": []
+  },
+  {
+   "role": "drawer_klos150",
+   "field": "W",
+   "expr": "12",
+   "text": "drawer klos 150 = 12 x 12",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ],
+   "contra": []
+  },
+  {
+   "role": "drawer_support",
+   "field": "W",
+   "expr": "50",
+   "text": "drawer centre support 12 x 50 (the DR1 drawing detail shows 40 - R&D costs 50)",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ],
+   "contra": []
+  },
+  {
+   "role": "runner_holder",
+   "field": "T",
+   "expr": "18",
+   "text": "side runner frame (frame peluncur) 18 x 50",
+   "seen_on": [
+    "NI1-06261-2 (18 x 50, drawn 23 x 45)",
+    "DR1-06261-1 (18 x 50, drawn 8 x 45)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "runner_holder",
+   "field": "W",
+   "expr": "50",
+   "text": "side runner frame (frame peluncur) 18 x 50",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ],
+   "contra": []
+  },
+  {
+   "role": "runner_holder",
+   "field": "L",
+   "expr": "skin('side_skin')['W']",
+   "text": "side runner frame length = case side skin depth",
+   "seen_on": [
+    "NI1-06261-2 (450)",
+    "DR1-06261-1 (472)"
+   ],
+   "contra": []
+  },
+  {
+   "role": "back_frame_v",
+   "field": "W",
+   "expr": "40",
+   "text": "back frame members 18 x 40",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ],
+   "contra": []
+  },
+  {
+   "role": "back_frame_h",
+   "field": "W",
+   "expr": "40",
+   "text": "back frame members 18 x 40",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ],
+   "contra": []
+  },
+  {
+   "role": "foot",
+   "field": "T",
+   "expr": "p.get('dia', p['T'])",
+   "text": "turned foot blank = drawn diameter (no +5)",
+   "seen_on": [
+    "NI1-06261-2 (70 for \u00d870)",
+    "DR1-06261-1 (70 for \u00d870)"
+   ],
+   "contra": [
+    "NI2-01041 (75 for \u00d866, older sheet)"
+   ]
+  },
+  {
+   "role": "foot",
+   "field": "W",
+   "expr": "p.get('dia', p['W'])",
+   "text": "turned foot blank = drawn diameter (no +5)",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1"
+   ],
+   "contra": [
+    "NI2-01041"
+   ]
+  }
+ ],
+ "habit_parts": [
+  {
+   "name": "klos 150",
+   "match": "klos 150",
+   "size": "15 x 15 x 150",
+   "qty": 2,
+   "where": "case sides",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1 (6 in the case sides)"
+   ]
+  },
+  {
+   "name": "klos 350 under the base",
+   "match": "klos 350 base",
+   "size": "15 x 15 x 350",
+   "qty": 2,
+   "where": "base",
+   "seen_on": [
+    "NI1-06261-2"
+   ]
+  },
+  {
+   "name": "klos peluncur blk",
+   "match": "klos peluncur",
+   "size": "18 x 50 x 45",
+   "qty": 2,
+   "where": "slide rear block, one per side runner frame",
+   "seen_on": [
+    "NI1-06261-2",
+    "DR1-06261-1 (6 = one per frame peluncur)"
+   ],
+   "apply": {
+    "T": 18,
+    "W": 50,
+    "L": 45,
+    "mat": "MX",
+    "qty_expr": "sum(q['qty'] for q in P if q['role'] == 'runner_holder')",
+    "asm_role": "runner_holder",
+    "role": "runner_block"
+   }
+  }
+ ],
+ "side_frame_layout": {
+  "member_W": 60,
+  "text": "built-up frame of the case side panels: 2 stiles per panel run the full skin length (height), rails between them = skin W - 2 x 60; rail count as drawn",
+  "seen_on": [
+   "NI1-06261-2 (tegak 4 x 260, datar 4 x 330)",
+   "DR1-06261-1 (tegak 4 x 741, datar 8 x 352)"
+  ]
+ },
+ "prices_idr_source": "NI1 sheet 30 Jul 2026; DR1 sheet (SIDE-) 3 Mar 2026 added: handle pull 27,225, full ext 45 x 350 non soft 24,123, t-nut 1,500, tekel pemberat 3,500",
+ "skid": {
+  "short_per_mm": 400,
+  "text": "short skids = ceil(carton L / 400): NI1 705 -> 2, DR1 1721 -> 5",
+  "seen_on": [
+   "NI1-06261-2",
+   "DR1-06261-1"
+  ]
+ },
+ "price_factors_note": "FOH 9 / DLC 16 / margin 12.5 -> / 0.625: NI1 (Jul 2026) and DR1 (Mar + Oct 2026); NI2 / 0.605 older",
+ "offcut_model": {
+  "fit": 0.5,
+  "text": "R&D takes a board line from the offcut (AMBIL SISA POTONGAN) when its area fits in half of what is left of the sheets already opened for that board; never LVL, skids or boards >= 12 mm",
+  "seen_on": [
+   "NI1-06261-2",
+   "DR1-06261-1"
+  ],
+  "agreement": "38 of 44 R&D lines (in-sample fit)"
+ },
+ "finish_per_member": {
+  "seen_on": [
+   "NI1-06261-2 (frame depan bc, frame belakang d, dinding belakang c)",
+   "DR1-06261-1 (front frame members bc, inner / back / runners d, back panel c)"
+  ],
+  "text": "assemblies without a skin panel are finished per member, not as one box"
+ },
+ "finishing_uplift": 0,
+ "finishing_uplift_note": "MBF template rev 30-10-26 adds +15 % (AC273); BJS R&D sheets: DR1 AF276 empty = 0 %, NI1 text \"-5%\" (no effect)"
+}

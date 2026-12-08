@@ -1,0 +1,28 @@
+# What's new: Integra MBF costing engine
+Each entry says what users will notice.
+
+## 1.0, 8 Dec 2026
+- You can tune the engine without touching code: every threshold (when it blocks, flags, matches a line or applies a buyer habit) is in `engine/standards/engine_settings.json`, with its meaning and safe range. `python -m ladder.tune check-all` catches a wrong value before a run.
+- `python -m ladder.regress` shows what a change does to every product already run (parts, prices, blocks), before you accept it.
+- One command runs any product: `python -m ladder.run_product products/<name>/product.json`. It writes a short run summary saying which rulebook and settings were used and why a run stopped.
+- The Claude API key works from your own `.env` file. With `--llm`, Claude answers the open questions; its changes are saved as proposals for you to accept, and unsafe ones are refused with a reason.
+- Rule learning is now a reviewed step: code the cause of each difference with R&D in `causes.csv`, collect the evidence, review the tier suggestions, approve a change into a new rulebook version.
+- The costing workbook now keeps its totals after the "DWG net (as drawn)" sheet is added (before, some viewers showed blank totals until the file was recalculated).
+- Scoring now pairs lines with exactly the same name even when the quantity differs.
+- All project documents are in the ITG Starter Kit layout (this repository).
+- Results are otherwise the same as v0.9.
+
+## 0.9, 30 Nov 2026
+- The team's recheck of the dresser against the DWG is built in: a size measured where the part's edges are drawn beats a label; every part has to be measured or is marked NOT DRAWN; a new "DWG net (as drawn)" sheet sits beside the costing.
+
+## 0.8, 27 Nov 2026
+- Learned from R&D's dresser sheet: more BJS habits, side frame layout, offcut model, finishing per member for open frames, K/D carton height. Dresser part score 67% -> 79% (in-sample).
+
+## 0.7, 27 Nov 2026
+- Reads how the drawing is drawn: hatched sections and X-boxes must each be covered by a part. Several drawer sizes in one product. Extra price lines removed from the form (price = SELLING PRICE).
+
+## 0.6, 27 Nov 2026
+- Stage 4 must close: unexplained drawing lines block the costing until explained. Drawn bolts are counted. A second redraw "as R&D costs it" for buyer habits.
+
+## 0.1 - 0.5, 25-27 Nov 2026
+- Pass ladder (read everything, parts, material, cost), rulebook tiers from 15 R&D sheets, redraw and reconcile with the DWG, MBF build and recalculation, scoring against R&D.

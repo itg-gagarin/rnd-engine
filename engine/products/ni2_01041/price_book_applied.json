@@ -1,0 +1,548 @@
+{
+ "column": "I",
+ "month": "2025-04-01",
+ "fx": 15000,
+ "applied": [
+  {
+   "row": 15,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 2.5",
+   "old": 35685,
+   "new": 36922,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B5 = 2.4614 USD/sheet x 15000"
+  },
+  {
+   "row": 26,
+   "item": "MDF Karet / Local E2 NON FSC T= 2.5",
+   "old": 34450,
+   "new": 33405,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C5 = 2.2270 USD/sheet x 15000"
+  },
+  {
+   "row": 16,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 3",
+   "old": 42125,
+   "new": 42899,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B6 = 2.8600 USD/sheet x 15000"
+  },
+  {
+   "row": 27,
+   "item": "MDF Karet / Local E2 NON FSC T= 3",
+   "old": 40600,
+   "new": 39383,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C6 = 2.6255 USD/sheet x 15000"
+  },
+  {
+   "row": 80,
+   "item": "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 3",
+   "old": 108108,
+   "new": 125000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F6 = 8.3333 USD/sheet x 15000"
+  },
+  {
+   "row": 18,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 4.75",
+   "old": 65595,
+   "new": 66811,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B7 = 4.4540 USD/sheet x 15000"
+  },
+  {
+   "row": 28,
+   "item": "MDF Karet / Local E2 NON FSC T= 4.75",
+   "old": 63115,
+   "new": 61243,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C7 = 4.0829 USD/sheet x 15000"
+  },
+  {
+   "row": 19,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 6",
+   "old": 80065,
+   "new": 85799,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B8 = 5.7199 USD/sheet x 15000"
+  },
+  {
+   "row": 29,
+   "item": "MDF Karet / Local E2 NON FSC T= 6",
+   "old": 76875,
+   "new": 78766,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C8 = 5.2511 USD/sheet x 15000"
+  },
+  {
+   "row": 81,
+   "item": "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 6",
+   "old": 171171,
+   "new": 180000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F8 = 12.0000 USD/sheet x 15000"
+  },
+  {
+   "row": 20,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 9",
+   "old": 115915,
+   "new": 124479,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B9 = 8.2986 USD/sheet x 15000"
+  },
+  {
+   "row": 30,
+   "item": "MDF Karet / Local E2 NON FSC T= 9",
+   "old": 111050,
+   "new": 113930,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C9 = 7.5953 USD/sheet x 15000"
+  },
+  {
+   "row": 62,
+   "item": "PB LOCAL CARB P2 NON FSC T= 9",
+   "old": 112000,
+   "new": 105496,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!D9 = 7.0331 USD/sheet x 15000"
+  },
+  {
+   "row": 67,
+   "item": "PB LOCAL E2 NON FSC T= 9",
+   "old": 98000,
+   "new": 88323,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E9 = 5.8882 USD/sheet x 15000"
+  },
+  {
+   "row": 82,
+   "item": "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 9",
+   "old": 256757,
+   "new": 285000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F9 = 19.0000 USD/sheet x 15000"
+  },
+  {
+   "row": 124,
+   "item": "LVL SENGON CARB P2 NON FSC T= 9",
+   "old": 248582,
+   "new": 241121,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!G9 = 16.0747 USD/sheet x 15000"
+  },
+  {
+   "row": 21,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 12",
+   "old": 151765,
+   "new": 163158,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B10 = 10.8772 USD/sheet x 15000"
+  },
+  {
+   "row": 31,
+   "item": "MDF Karet / Local E2 NON FSC T= 12",
+   "old": 145265,
+   "new": 149093,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C10 = 9.9395 USD/sheet x 15000"
+  },
+  {
+   "row": 63,
+   "item": "PB LOCAL CARB P2 NON FSC T= 12",
+   "old": 143000,
+   "new": 127280,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!D10 = 8.4853 USD/sheet x 15000"
+  },
+  {
+   "row": 68,
+   "item": "PB LOCAL E2 NON FSC T= 12",
+   "old": 127000,
+   "new": 104084,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E10 = 6.9389 USD/sheet x 15000"
+  },
+  {
+   "row": 83,
+   "item": "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 12",
+   "old": 306306,
+   "new": 345000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F10 = 23.0000 USD/sheet x 15000"
+  },
+  {
+   "row": 125,
+   "item": "LVL SENGON CARB P2 NON FSC T= 12",
+   "old": 323676,
+   "new": 321494,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!G10 = 21.4330 USD/sheet x 15000"
+  },
+  {
+   "row": 22,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 15",
+   "old": 186220,
+   "new": 200432,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B11 = 13.3621 USD/sheet x 15000"
+  },
+  {
+   "row": 32,
+   "item": "MDF Karet / Local E2 NON FSC T= 15",
+   "old": 177995,
+   "new": 182850,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C11 = 12.1900 USD/sheet x 15000"
+  },
+  {
+   "row": 64,
+   "item": "PB LOCAL CARB P2 NON FSC T= 15",
+   "old": 171000,
+   "new": 150922,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!D11 = 10.0614 USD/sheet x 15000"
+  },
+  {
+   "row": 69,
+   "item": "PB LOCAL E2 NON FSC T= 15",
+   "old": 147000,
+   "new": 125644,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E11 = 8.3763 USD/sheet x 15000"
+  },
+  {
+   "row": 84,
+   "item": "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 15",
+   "old": 355856,
+   "new": 400000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F11 = 26.6667 USD/sheet x 15000"
+  },
+  {
+   "row": 23,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 18",
+   "old": 223500,
+   "new": 237986,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B12 = 15.8657 USD/sheet x 15000"
+  },
+  {
+   "row": 33,
+   "item": "MDF Karet / Local E2 NON FSC T= 18",
+   "old": 213600,
+   "new": 219420,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C12 = 14.6280 USD/sheet x 15000"
+  },
+  {
+   "row": 65,
+   "item": "PB LOCAL CARB P2 NON FSC T= 18",
+   "old": 205000,
+   "new": 181106,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!D12 = 12.0737 USD/sheet x 15000"
+  },
+  {
+   "row": 70,
+   "item": "PB LOCAL E2 NON FSC T= 18",
+   "old": 176500,
+   "new": 150773,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E12 = 10.0515 USD/sheet x 15000"
+  },
+  {
+   "row": 85,
+   "item": "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 18",
+   "old": 441441,
+   "new": 490000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F12 = 32.6667 USD/sheet x 15000"
+  },
+  {
+   "row": 127,
+   "item": "LVL SENGON CARB P2 NON FSC T= 18",
+   "old": null,
+   "new": 482242,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!G12 = 32.1494 USD/sheet x 15000"
+  },
+  {
+   "row": 24,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 21",
+   "old": 280235,
+   "new": 290450,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B13 = 19.3633 USD/sheet x 15000"
+  },
+  {
+   "row": 34,
+   "item": "MDF Karet / Local E2 NON FSC T= 21",
+   "old": 264100,
+   "new": 265836,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C13 = 17.7224 USD/sheet x 15000"
+  },
+  {
+   "row": 86,
+   "item": "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 21",
+   "old": 621600,
+   "new": 644000,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F13 = 42.9333 USD/sheet x 15000"
+  },
+  {
+   "row": 25,
+   "item": "MDF Karet / Local CARB P2 NON FSC T= 24",
+   "old": 354100,
+   "new": 337569,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!B14 = 22.5046 USD/sheet x 15000"
+  },
+  {
+   "row": 35,
+   "item": "MDF Karet / Local E2 NON FSC T= 24",
+   "old": 334100,
+   "new": 303812,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!C14 = 20.2541 USD/sheet x 15000"
+  },
+  {
+   "row": 71,
+   "item": "PB LOCAL E2 NON FSC T= 24",
+   "old": 252000,
+   "new": 218873,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!E14 = 14.5916 USD/sheet x 15000"
+  },
+  {
+   "row": 87,
+   "item": "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 24",
+   "old": 765975,
+   "new": 793500,
+   "unit": "IDR/lbr",
+   "src": "price_april Sheet1!F14 = 52.9000 USD/sheet x 15000"
+  },
+  {
+   "row": 229,
+   "item": "MAHONI NON FSC",
+   "old": 380,
+   "new": 470,
+   "unit": "USD/m3",
+   "src": "price_april Sheet1!R34 HARGA KAYU MAHONI 470 (other table N58/N59: Mahogany B 430 / A 460)"
+  },
+  {
+   "row": 251,
+   "item": "MIXWOOD NON FSC",
+   "old": 257,
+   "new": 320,
+   "unit": "USD/m3",
+   "src": "price_april Sheet1!N56 \"Lokal Mix\" (log 1.8 M IDR/m3, yield 38%) - the only mixed-wood price in the file"
+  },
+  {
+   "row": 166,
+   "item": "MAHONY 0.6 Grade B",
+   "old": 7500,
+   "new": 18750,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C40 \"Mahony 0,6 mm\" (one April price, no grade split)"
+  },
+  {
+   "row": 169,
+   "item": "MAHONY 1 Grade B",
+   "old": 14000,
+   "new": 23750,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C59 \"Mahony 1 mm\" (one April price, no grade split)"
+  },
+  {
+   "row": 171,
+   "item": "MAHONY 2 Grade FA",
+   "old": 25000,
+   "new": 37500,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C62 \"Mahony 2 mm\" (one April price, no grade split)"
+  },
+  {
+   "row": 187,
+   "item": "SENGON 0.6 Grade B",
+   "old": 7250,
+   "new": 10000,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C46 \"Sengon 0,6 mm\" (one April price, no grade split)"
+  },
+  {
+   "row": 188,
+   "item": "SENGON 0.6 Grade C",
+   "old": 4500,
+   "new": 10000,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C46 \"Sengon 0,6 mm\" (one April price, no grade split)"
+  },
+  {
+   "row": 189,
+   "item": "SENGON 1 Grade B",
+   "old": 12000,
+   "new": 12500,
+   "unit": "IDR/m2",
+   "src": "price_april Sheet1!C53 \"Sengon 1 mm\" (one April price, no grade split)"
+  }
+ ],
+ "missing": [
+  "PLYWOOD MERANTI CARB P2 NON FSC BB/CC; T= 2.5",
+  "PB LOCAL CARB P2 NON FSC T= 24",
+  "MDF Karet / Local CARB P2 NON FSC T= 25",
+  "MDF Karet / Local E2 NON FSC T= 25"
+ ],
+ "finishing": [
+  {
+   "system": "ME",
+   "old": [
+    2.63125,
+    1.97125,
+    1.215,
+    "NO DATA",
+    0
+   ],
+   "new": [
+    2.13125,
+    1.4712500000000002,
+    0.7150000000000001,
+    "NO DATA",
+    0
+   ]
+  },
+  {
+   "system": "NC Solid High",
+   "old": [
+    3.8825,
+    2.76875,
+    1.875,
+    1.39375,
+    0
+   ],
+   "new": [
+    3.3825000000000003,
+    2.2687500000000003,
+    1.375,
+    0.89375,
+    0
+   ]
+  },
+  {
+   "system": "NC Solid Low",
+   "old": [
+    3.552500000000001,
+    2.535,
+    1.64125,
+    1.39375,
+    0
+   ],
+   "new": [
+    3.0525000000000007,
+    2.035,
+    1.1412499999999999,
+    0.89375,
+    0
+   ]
+  },
+  {
+   "system": "NC Stn 3-Stp High",
+   "old": [
+    2.975,
+    2.2325,
+    1.435,
+    1.3525,
+    0
+   ],
+   "new": [
+    2.475,
+    1.7325000000000002,
+    0.9350000000000002,
+    0.8525000000000001,
+    0
+   ]
+  },
+  {
+   "system": "NC Stn 3-Stp Low",
+   "old": [
+    2.82375,
+    1.9575,
+    1.38,
+    1.3525,
+    0
+   ],
+   "new": [
+    2.32375,
+    1.4575000000000002,
+    0.8800000000000001,
+    0.8525000000000001,
+    0
+   ]
+  },
+  {
+   "system": "NC Stn 4-Stp High",
+   "old": [
+    4,
+    3.5,
+    2.5,
+    1.5,
+    0
+   ],
+   "new": [
+    4.5,
+    4,
+    3,
+    2,
+    0
+   ]
+  },
+  {
+   "system": "NC Stn 4-Stp Low",
+   "old": [
+    3.31875,
+    2.5625,
+    1.80625,
+    1.36625,
+    0
+   ],
+   "new": [
+    3.5,
+    3,
+    2,
+    1,
+    0
+   ]
+  },
+  {
+   "system": "Solid lead content",
+   "old": [
+    6,
+    4.625,
+    3.25,
+    1.875,
+    0
+   ],
+   "new": [
+    5.5,
+    4.125,
+    2.75,
+    1.375,
+    0
+   ]
+  }
+ ],
+ "fx_fix_cells": 3216,
+ "not_in_book": [
+  "hardware (knob, slides, bolts, glides, sekrup)",
+  "packing (carton, styrofoam, plastic)",
+  "veneers other than mahogany / sengon",
+  "PB 25 (April lists 24)",
+  "MDF 1 / 4 / 4.75 CARB (April row 4.75 used if listed)"
+ ],
+ "warnings": [
+  "Year: the sheet says 19 April 2025; the user called it \"April\". If it is April 2026, change month/costing_date only.",
+  "Veneer: April gives one price per species (\"Mahony 0,6 mm\" 18,750 IDR/m2) vs Oct Grade B 7,500 - check whether April already includes yield/glue; the template divides by 80%.",
+  "Mahogany: two April prices (470 list, 430/460 yield table). 470 used."
+ ]
+}

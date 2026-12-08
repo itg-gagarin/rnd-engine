@@ -1,0 +1,16 @@
+{
+  "name": "DR1-06261-1 WIDE DRESSER - BJS COLLECTION",
+  "dwg": "dwg/DR1-06261-1 - WIDE DRESSER.dwg",
+  "bom": "bom_reader_p2.json",
+  "views": "views.json",
+  "resolutions": "resolutions.json",
+  "conv_resolutions": "conv_resolutions.json",
+  "plan_views": ["front", "side", "plan_top", "plan_low"],
+  "buyer_table": "buyer_BJS.json",
+  "price_book": "price_books/april_2025_bjs.json",
+  "packing_rows": [["AKSESORIS", 1, 50000], ["POLYFOAM / STIKER", 30, 600], ["CORNER HONEYCOMB", 8, 8500], ["MIDDLE STYROFOAM", 16, 6500], ["PENGIKAT STRAPING BAND", 2, 500]],
+  "carton_rate": 25000,
+  "bolt_line_keyword": "jcbc",
+  "in_sample": true,
+  "out": "out"
+}

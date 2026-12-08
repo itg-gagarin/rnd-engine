@@ -1,0 +1,10 @@
+{
+ "_about": "Collection construction standard for AW Laurel Hills, as R&D costed it (16 Nov 2026). This is the sheet R&D should fill once per collection.",
+ "member_W": {"front_stile": 90, "front_rail_mid": 70, "front_rail_top": 60, "front_rail_top_T": 25, "base_front": 76, "base_front_T": 25,
+              "side_frame": 80, "top_core_long": 130, "top_core_cross": 80, "top_core_cross_n": 3, "skid": 80,
+              "molding": [10, 20], "runner_holder": [18, 50, 72, 4], "corner_block": [30, 50, 100], "drawer_band": [18, 40]},
+ "blank": {"post": {"T": 6, "W": 11}, "foot": {"round_to": 5, "L": 6}},
+ "molding_wraps": {"n_moldings": 3, "faces_per_post": 4, "L": 40},
+ "side_runs_to_feet": true,
+ "no_parts": ["base_rail_side", "base_rail_back", "molding_front", "accent", "top_klos", "hub_board", "klos_250", "top_core_cross_centre"]
+}

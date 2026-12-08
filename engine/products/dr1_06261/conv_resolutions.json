@@ -1,0 +1,4 @@
+[{"view": "plan_top", "at": {"X": [3, 10], "Y": [18, 495]}, "reason": "side skin; the upper plan cut is drawn 3 mm outboard of the front section (X 6-13 there, label 1614 = X 6-1620). Same part as 'panel samp' - view registration, not a missing part"},
+ {"view": "plan_base", "at": {"X": [66.5, 780], "Y": [-9.7, -5.7]}, "reason": "drawer-bottom DETAIL drawn below the base plan (outside the product depth): wide drawer base 713.5 x 4 = 'papan dasar laci' type 2"},
+ {"view": "plan_base", "at": {"X": [279.5, 319.5], "Y": [-21.7, -9.7]}, "reason": "same detail: drawer support 40 x 12 under the base -> sets 'frame support laci' to 12 x 40"},
+ {"view": "plan_base", "at": {"X": [527, 567], "Y": [-21.7, -9.7]}, "reason": "same detail: second support 40 x 12 (2 per wide drawer, S13)"}]

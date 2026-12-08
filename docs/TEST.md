@@ -1,0 +1,20 @@
+# Test log: Integra MBF costing engine
+Synthetic or company data only, never personal data. Accuracy tests follow the protocol in `docs/engine/RULEBOOK_AND_TEST_PROTOCOL.md`: prediction first, blind runs only.
+
+## Engine v1.0 checks (slice 1)
+| ID | Check (from SPEC.md section 5) | Result | Tested by | Date | Notes |
+|---|---|---|---|---|---|
+| T-01 | Same results as v0.9 with default settings | pass | Claude Code | 8 Dec 2026 | NI1 (bom_reader_p3) and DR1 (bom_reader_p2) through rungs 1-2, reconcile, hardware layer, closure, X-boxes, buyer habits, rungs 1+3; DR1 MBF built and recalculated. All outputs identical (DR1 DM 182.67, selling 292.27 in both). Only difference: 47 flag messages now say "the buyer table does not cover this rule". Drawing geometry was synthetic (each product's parts drawn back + an extra box + a thread run), because the real DWGs were not in the upload. |
+| T-02 | Bad settings stop the run with plain messages | pass | Claude Code | 8 Dec 2026 | Out-of-range closure_block_min_mm 5000, text "two" for a number, unknown section: all three reported, exit code 1. `tune check-all` checks rulebooks (tier 1-3), buyer-table habit formulas and JSON syntax. |
+| T-03 | Stage-4 block, then resolve, then MBF | pass | Claude Code | 8 Dec 2026 | `products/_example_synthetic`: synthetic DWG with 2 extra lines blocked at stage 4; with 2 written resolutions it ran to the MBF (0 formula errors, selling 88.08 USD at the April 2025 BJS price book) and scored against a fake R&D sheet. |
+| T-04 | Claude reviser safety | pass (mock) | Claude Code | 8 Dec 2026 | No key: questions returned for a person. Fake Claude reply with 5 proposals: 1 accepted; rejected: locked size, unknown part, field "price", text for a number. auto_apply applies the safe one and logs it as LLM / Medium. Key read from `.env`, never written to any output. **Not yet tested with the real key** (slice 3). |
+| T-05 | Regression shows the effect of a trial setting | pass | Claude Code | 8 Dec 2026 | `habits.min_products` 2 -> 3 on DR1: DM 187.45 -> 191.95 (+2.4%), 18 part changes and 1 removed habit part, listed one by one; baselines untouched. Same command with default settings: 0 differences. |
+| T-06 | Colleague runs NI1 and DR1 with their DWGs from HOW_TO_RUN.md | not run | [name] | | slice 2 |
+
+## Blind tests against R&D (accuracy)
+| Product | Rulebook / engine | Predicted part score / price | Actual | In range |
+|---|---|---|---|---|
+| NI1-06261-2 nightstand (BJS) | v1 + 6 stages | 68-78% / ±12% | 70% / +1.6% (in R&D's workbook: parts -0.9%, full -9.5%) | yes |
+| DR1-06261-1 wide dresser (BJS) | v1 + engine v0.7 | 62-75% / R&D price 300-345 USD | 67.2% (identified 94%, material 94%, size 54%) / R&D 286.49 USD; in R&D's workbook +2.7% (parts), -8.4% (full, 4 lines unpriced) | part score yes; price no |
+
+Later reruns of NI1 and DR1 (v0.8, v0.9, v1.0) are in-sample and not listed as tests.

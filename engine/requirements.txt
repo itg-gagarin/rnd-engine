@@ -8,3 +8,4 @@ olefile
 pillow
 defusedxml
 anthropic
+psycopg[binary]

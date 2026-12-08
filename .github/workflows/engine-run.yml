@@ -1,0 +1,56 @@
+# Runs the engine for one platform run (docs/ARCHITECTURE.md, D-09). Started by the API with the run id only.
+# The worker reads the inputs from the database and writes the results back; it prints only the run id and status,
+# because this log is visible to everyone who can see the repository. KEEP THE REPOSITORY PRIVATE (D-07, D-09).
+# Secret needed: ENGINE_DATABASE_URL (Settings > Secrets and variables > Actions).
+name: engine-run
+run-name: engine run ${{ inputs.run_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: platform run id
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: engine-run-${{ inputs.run_id }}
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check the run id is a number
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+        run: '[[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "run_id must be a number"; exit 1; }'
+      - uses: actions/checkout@v4
+      - name: DWG reader (LibreDWG 0.13.3, cached after the first run)
+        id: ldwg
+        uses: actions/cache@v4
+        with:
+          path: ~/libredwg
+          key: libredwg-0.13.3-ubuntu-24.04
+      - name: Build LibreDWG (only when not cached)
+        if: steps.ldwg.outputs.cache-hit != 'true'
+        run: |
+          t=$(mktemp -d)
+          git clone -q --depth 1 --branch 0.13.3 https://github.com/LibreDWG/libredwg.git "$t/src"
+          cd "$t/src" && git submodule update --init --depth 1 jsmn && mkdir -p b && cd b
+          cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/libredwg" >/dev/null
+          make -j"$(nproc)" >/dev/null && make install >/dev/null
+      - name: LibreOffice (recalculates the MBF)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-calc >/dev/null
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: engine/requirements.txt
+      - run: pip install -q -r engine/requirements.txt
+      - name: Run the engine
+        working-directory: engine
+        env:
+          DATABASE_URL: ${{ secrets.ENGINE_DATABASE_URL }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          export LIBREDWG_HOME="$HOME/libredwg"
+          python -m ladder.platform_worker --run-id "$RUN_ID"

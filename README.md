@@ -11,7 +11,7 @@ Claude Code keeps this file current.
 - **Secrets it needs:** see `.env.example` (names only)
 - **Last session:** see `HANDOFF.md`
 
-- **Platform (screens + API), slice P1:** `npm ci`, fill `.env`, `npm run db:migrate`, `npm run db:add-admin -- you@company.com "Your Name"`, `npm run dev` (http://localhost:3000). Vercel and Neon steps: `docs/platform/SETUP.md`. Login is a temporary test login (D-11).
+- **Platform (screens + API), slice P1:** `npm ci`, fill `.env`, `npm run db:migrate`, `npm run db:add-admin -- you@company.com "Your Name"`, `npm run dev` (http://localhost:3000). Vercel and Neon steps: `docs/platform/SETUP.md`. Login is a temporary test login (D-11). Engine runs need a worker: GitHub Actions (`.github/workflows/engine-run.yml`, private repository only) or `python -m ladder.platform_worker --poll` from `engine/`.
 - **Automatic checks:** `npm run typecheck`, `npm test`, and from `engine/`: `python -m unittest discover -s tests`. They also run on GitHub for every push (`.github/workflows/ci.yml`).
 
 ## Folders

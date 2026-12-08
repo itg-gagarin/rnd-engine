@@ -47,3 +47,21 @@ tr.old td { color: var(--muted); }
 .progress { display: inline-flex; align-items: center; gap: .5rem; font-size: .85rem; }
 .progress .track { display: inline-block; width: 140px; height: 6px; background: #eef1f6; border-radius: 3px; overflow: hidden; }
 .progress .track span { display: block; height: 100%; background: var(--accent); }
+.pill { font-size: .75rem; font-weight: 500; padding: .15rem .55rem; border-radius: 99px; background: #eef1f6; color: var(--muted); vertical-align: middle; }
+.pill.done { background: #e7f6ec; color: #1a7f37; }
+.pill.blocked { background: var(--warn-bg); color: var(--warn-ink); }
+.pill.failed { background: #fdecea; color: var(--danger); }
+.pill.running, .pill.queued { background: #e8f0fd; color: var(--accent); }
+.banner.inline { border-radius: 8px; margin-bottom: 1rem; }
+.facts { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; font-size: .9rem; color: var(--muted); margin-bottom: 1rem; }
+.facts b { color: var(--ink); font-weight: 500; }
+.alert { border-color: #f5c2bd; background: #fff8f7; margin: 1rem 0; }
+.totals { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; margin: 1rem 0; }
+.totals div { display: grid; gap: .2rem; }
+.totals b { font-size: 1.2rem; }
+.pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.pic { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: .5rem; }
+.pic img { width: 100%; display: block; }
+.pic figcaption { font-size: .8rem; color: var(--muted); padding-top: .3rem; }
+.log pre { white-space: pre-wrap; font-size: .75rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .8rem; max-height: 400px; overflow: auto; }
+.log { margin-top: 1rem; }

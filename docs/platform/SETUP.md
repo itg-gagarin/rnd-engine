@@ -26,16 +26,33 @@ Checks: `npm run typecheck`, `npm test` (needs `TEST_DATABASE_URL`, a database w
 5. Keep Vercel's **Deployment Protection** on for previews, so only people logged in to your Vercel team can open them. This matters while the login is a shared password (D-11).
 6. Open the preview link, check `/api/health` shows `"ok": true`, then log in.
 
+## 3. Engine runs (slice P3)
+The "Start run" button queues a run. Something must then run the engine:
+
+**A. GitHub Actions (the plan, D-09). Only with a PRIVATE repository** (the run log and the database secret live there).
+1. GitHub > the repository > Settings > Secrets and variables > Actions > New secret `ENGINE_DATABASE_URL` = the Neon connection string for the same branch the preview uses. Better: a separate Neon role that can only read products and files and write runs and files.
+2. Make a fine-grained GitHub token: only this repository, permission "Actions: Read and write", nothing else.
+3. Vercel > Environment Variables: `GITHUB_DISPATCH_TOKEN` = that token, `GITHUB_REPOSITORY` = `owner/repo`, `ENGINE_WORKFLOW_REF` = the branch whose `.github/workflows/engine-run.yml` should run (normally `main`).
+4. The first run builds the DWG reader (about 8 minutes) and caches it; later runs take about 2-4 minutes.
+
+**B. A computer as the worker** (local development, or if GitHub is not set up): from `engine/`, with `DATABASE_URL` in `.env`:
+```
+python -m ladder.platform_worker --poll
+```
+It takes queued runs one by one until you stop it (Ctrl+C). Needs the engine set up (`engine/setup_ubuntu.sh`) and `pip install -r requirements.txt`.
+
+Either way the worker prints only the run number and status; the engine's messages are stored with the run (Run page > Engine messages).
+
 **Production:** the test login refuses to work there on purpose. Production waits for Google login (plan slice P1b).
 
-## 3. What runs where
+## 4. What runs where
 | Part | Where | Folder |
 |---|---|---|
 | Screens | Vercel (static files) | `web/` |
 | API | Vercel Functions (Node.js, TypeScript) | `api/` (one file per address), `server/` (shared rules) |
 | Database structure | Neon, changed only by migration files | `db/migrations/` |
-| Engine | GitHub Actions (from slice P3) | `engine/` |
+| Engine | GitHub Actions `engine-run.yml`, or `python -m ladder.platform_worker --poll` on a computer | `engine/` (`ladder/platform_worker.py`) |
 | Automatic checks | GitHub Actions on every push | `.github/workflows/ci.yml` |
 
-## 4. To check on the first preview link
+## 5. To check on the first preview link
 The API functions use the Web-standard style (`export const GET = ...` returning a `Response`). Vercel documents this for Node.js functions, but it has not been tried on this project's preview yet. If `/api/health` answers 404 or 500 on the preview, tell Claude Code which one.

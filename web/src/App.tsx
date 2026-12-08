@@ -4,6 +4,7 @@ import { api, ApiError, type Me } from './api';
 import { Login } from './pages/Login';
 import { Products } from './pages/Products';
 import { Product } from './pages/Product';
+import { Run } from './pages/Run';
 import { Users } from './pages/Users';
 import { Activity } from './pages/Activity';
 
@@ -52,6 +53,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Products me={me} />} />
           <Route path="/products/:id" element={<Product me={me} />} />
+          <Route path="/runs/:id" element={<Run me={me} />} />
           <Route path="/people" element={can('users.view') ? <Users me={me} /> : <Navigate to="/" />} />
           <Route path="/activity" element={can('audit.view') ? <Activity /> : <Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />

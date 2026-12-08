@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, size, uploadFile } from '../files';
+import { STATUS_TEXT } from './Run';
 import type { Product as P } from './Products';
 
 interface FileRow { id: number; kind: string; file_name: string; size_bytes: number; part_count: number; content_type: string; created_at: string; current: boolean; sha256: string }
 interface Kind { value: string; label: string; ext: string[] }
+interface RunListRow { id: number; status: string; until_stage: number; blocked_reason: string | null; error: string | null; created_at: string; started_by: string | null; selling: string | null }
 interface Detail { product: P; files: FileRow[]; kinds: Kind[]; buyer_tables: string[]; price_books: string[]; max_file_bytes: number }
 
 export function Product({ me }: { me: Me }) {
@@ -16,6 +18,8 @@ export function Product({ me }: { me: Me }) {
   const [form, setForm] = useState<P | null>(null);
   const [busy, setBusy] = useState<{ name: string; share: number } | null>(null);
   const [kind, setKind] = useState('dwg');
+  const [runs, setRuns] = useState<RunListRow[]>([]);
+  const [until, setUntil] = useState(5);
   const edit = me.permissions.includes('products.edit');
   const rnd = me.permissions.includes('rnd.upload');
 
@@ -23,6 +27,7 @@ export function Product({ me }: { me: Me }) {
     try {
       const x = await api<Detail>(`/products/${id}`);
       setD(x); setForm(x.product);
+      setRuns((await api<{ runs: RunListRow[] }>(`/products/${id}/runs`)).runs);
     } catch (e) { setError((e as Error).message); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -109,6 +114,36 @@ export function Product({ me }: { me: Me }) {
           </select>
           <input type="file" accept={accept} disabled={!!busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
           {busy && <span className="progress"><span className="track"><span style={{ width: `${Math.round(busy.share * 100)}%` }} /></span> {busy.name} {Math.round(busy.share * 100)}%</span>}
+        </div>
+      )}
+
+      <h3>Engine runs</h3>
+      <table>
+        <thead><tr><th>Run</th><th>Status</th><th>Stop after</th><th>Selling (USD)</th><th>Started</th><th>By</th></tr></thead>
+        <tbody>
+          {runs.map((r) => (
+            <tr key={r.id}>
+              <td><Link to={`/runs/${r.id}`}>Run {r.id}</Link></td>
+              <td><span className={`pill ${r.status}`}>{STATUS_TEXT[r.status] || r.status}</span></td>
+              <td>stage {r.until_stage}</td>
+              <td>{r.selling ? Number(r.selling).toFixed(2) : ''}</td>
+              <td className="nowrap">{new Date(r.created_at).toLocaleString()}</td>
+              <td>{r.started_by}</td>
+            </tr>
+          ))}
+          {!runs.length && <tr><td colSpan={6} className="muted">No runs yet.</td></tr>}
+        </tbody>
+      </table>
+      {me.permissions.includes('runs.start') && (
+        <div className="card row">
+          <strong>Run the engine</strong>
+          <select value={until} onChange={(e) => setUntil(Number(e.target.value))}>
+            <option value={5}>All stages: parts, check against the drawing, cost, MBF</option>
+            <option value={4}>Stop after stage 4 (check against the drawing, no costing)</option>
+            <option value={2}>Stop after stage 2 (parts and material only)</option>
+            <option value={0}>Stage 0 only: list the notes in the drawing for the reader</option>
+          </select>
+          <button onClick={() => run(async () => { const r = await api<{ run: { id: number } }>(`/products/${id}/runs`, { method: 'POST', body: { until } }); nav(`/runs/${r.run.id}`); })}>Start run</button>
         </div>
       )}
     </section>

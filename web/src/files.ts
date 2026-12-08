@@ -27,15 +27,22 @@ export async function uploadFile(productId: number, kind: string, file: File, on
   return api(`/files/${f.id}/complete`, { method: 'POST' });
 }
 
-export async function downloadFile(file: { id: number; file_name: string; part_count: number; content_type: string }) {
+export interface StoredFile { id: number; file_name: string; part_count: number; content_type: string }
+
+/** Fetch every piece of a stored file and join them into one Blob. */
+export async function fetchBlob(file: StoredFile): Promise<Blob> {
   const parts: ArrayBuffer[] = [];
   for (let i = 0; i < file.part_count; i++) {
     const res = await fetch(`/api/files/${file.id}/parts/${i}`);
     if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).error || 'The download failed.');
     parts.push(await res.arrayBuffer());
   }
-  const url = URL.createObjectURL(new Blob(parts, { type: file.content_type || 'application/octet-stream' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: file.file_name });
+  return new Blob(parts, { type: file.content_type || 'application/octet-stream' });
+}
+
+export async function downloadFile(file: StoredFile) {
+  const url = URL.createObjectURL(await fetchBlob(file));
+  const a = Object.assign(document.createElement('a'), { href: url, download: file.file_name.split('/').pop() });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

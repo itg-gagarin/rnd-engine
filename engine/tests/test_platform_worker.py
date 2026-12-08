@@ -1,0 +1,134 @@
+"""Tests for the platform worker (ladder.platform_worker) against a real PostgreSQL test database.
+Skipped unless TEST_DATABASE_URL points at a database whose name ends in _test (the tests wipe it).
+Run from engine/:  TEST_DATABASE_URL=postgres://.../mbf_test python -m unittest tests.test_platform_worker -v"""
+import glob, hashlib, io, json, os, shutil, unittest
+from contextlib import redirect_stdout
+
+URL = os.environ.get('TEST_DATABASE_URL', '')
+HERE = os.path.dirname(os.path.abspath(__file__))
+MIGRATIONS = os.path.join(HERE, '..', '..', 'db', 'migrations')
+SYN = os.path.join(HERE, '..', 'products', '_example_synthetic')
+PART = 3 * 1024 * 1024
+
+try:
+    import psycopg
+except ImportError:
+    psycopg = None
+
+
+def usable():
+    if not psycopg or not URL or not URL.split('?')[0].endswith('_test'): return False
+    try:
+        psycopg.connect(URL, connect_timeout=3).close(); return True
+    except Exception:
+        return False
+
+
+@unittest.skipUnless(usable(), 'needs TEST_DATABASE_URL (a PostgreSQL database whose name ends in _test)')
+class WorkerTest(unittest.TestCase):
+    def setUp(self):
+        from ladder import platform_worker as W
+        self.W = W
+        self.c = psycopg.connect(URL, autocommit=True)
+        self.c.execute('DROP SCHEMA public CASCADE; CREATE SCHEMA public;')
+        for f in sorted(glob.glob(os.path.join(MIGRATIONS, '*.sql'))):
+            self.c.execute(open(f).read())
+        self.uid = self.c.execute("INSERT INTO app_user (email, name, role) VALUES ('a@example.com', 'A', 'admin') RETURNING id").fetchone()[0]
+        self.pid = self.c.execute("""INSERT INTO product (code, name, buyer_table, price_book) VALUES ('SYN-1', 'Synthetic',
+            'buyer_BJS.json', 'price_books/april_2025_bjs.json') RETURNING id""").fetchone()[0]
+
+    def tearDown(self):
+        self.c.close()
+
+    def add_file(self, kind, path=None, data=None, name=None):
+        data = data if data is not None else open(path, 'rb').read()
+        n = max(1, -(-len(data) // PART))
+        fid = self.c.execute("""INSERT INTO product_file (product_id, kind, file_name, size_bytes, sha256, part_size, part_count, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 'ready') RETURNING id""",
+            (self.pid, kind, name or os.path.basename(path), len(data), hashlib.sha256(data).hexdigest(), PART, n)).fetchone()[0]
+        for i in range(n):
+            self.c.execute('INSERT INTO file_part (file_id, idx, content) VALUES (%s, %s, %s)', (fid, i, data[i * PART:(i + 1) * PART]))
+        return fid
+
+    def queue(self, files, until=5):
+        return self.c.execute('INSERT INTO run (product_id, until_stage, input_files, created_by) VALUES (%s, %s, %s, %s) RETURNING id',
+                              (self.pid, until, json.dumps(files), self.uid)).fetchone()[0]
+
+    def row(self, rid):
+        r = self.c.execute('SELECT status, blocked_reason, error, summary, log FROM run WHERE id = %s', (rid,)).fetchone()
+        return dict(zip(('status', 'blocked', 'error', 'summary', 'log'), r))
+
+    def synthetic_files(self):
+        return dict(dwg=self.add_file('dwg', os.path.join(SYN, 'synthetic_NI1.dwg')), parts=self.add_file('parts', os.path.join(SYN, 'bom_reader_p3.json')),
+                    views=self.add_file('views', os.path.join(SYN, 'views.json')), resolutions=self.add_file('resolutions', os.path.join(SYN, 'resolutions.json')))
+
+    def test_claim_is_atomic_and_only_queued_runs(self):
+        rid = self.queue({})
+        self.assertEqual(self.W.claim(self.c, rid, 't')['id'], rid)
+        self.assertIsNone(self.W.claim(self.c, rid, 't'))           # already running
+        self.assertIsNone(self.W.claim(self.c, None, 't'))          # nothing else queued
+
+    def test_folder_has_the_recorded_files_and_product_settings(self):
+        files = self.synthetic_files()
+        run = self.W.claim(self.c, self.queue(files), 't')
+        seen = {}
+
+        def fake_engine(job, until):
+            j = json.load(open(job)); base = os.path.dirname(job)
+            seen.update(j, until=until, dwg_ok=open(os.path.join(base, j['dwg']), 'rb').read() == open(os.path.join(SYN, 'synthetic_NI1.dwg'), 'rb').read())
+            os.makedirs(os.path.join(base, 'out', 'work'))
+            open(os.path.join(base, 'out', 'run_summary.md'), 'w').write('ok')
+            open(os.path.join(base, 'out', 'work', 'drawing.json'), 'w').write('{}')     # cache: not kept
+            print('engine message with a product name')
+            return dict(product=j['name'], stages={})
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(self.W.execute(self.c, run, engine=fake_engine), 'done')
+        self.assertEqual(out.getvalue(), '')                       # nothing printed to the (public) log
+        self.assertEqual(seen['buyer_table'], 'buyer_BJS.json')
+        self.assertEqual((seen['bom'], seen['views'], seen['resolutions'], seen['until']), ('parts.json', 'views.json', 'resolutions.json', 5))
+        self.assertTrue(seen['dwg_ok'])
+        r = self.row(run['id'])
+        self.assertIn('engine message with a product name', r['log'])
+        names = [x[0] for x in self.c.execute("SELECT file_name FROM product_file WHERE run_id = %s", (run['id'],))]
+        self.assertEqual(names, ['run_summary.md'])
+
+    def test_blocked_failed_and_damaged_input(self):
+        rid = self.queue({}); run = self.W.claim(self.c, rid, 't')
+        self.assertEqual(self.W.execute(self.c, run, engine=lambda j, u: dict(blocked='stage 4: 2 unexplained items')), 'blocked')
+        self.assertEqual(self.row(rid)['blocked'], 'stage 4: 2 unexplained items')
+        rid = self.queue({}); run = self.W.claim(self.c, rid, 't')
+        def boom(j, u): raise SystemExit('product.json has no "bom"')
+        self.assertEqual(self.W.execute(self.c, run, engine=boom), 'failed')
+        self.assertIn('no "bom"', self.row(rid)['error'])
+        fid = self.add_file('dwg', data=b'abc', name='x.dwg')
+        self.c.execute("UPDATE file_part SET content = 'abd' WHERE file_id = %s", (fid,))
+        rid = self.queue({'dwg': fid}); run = self.W.claim(self.c, rid, 't')
+        self.assertEqual(self.W.execute(self.c, run, engine=lambda j, u: {}), 'failed')
+        self.assertIn('damaged', self.row(rid)['error'])
+
+    def test_only_the_newest_3_runs_keep_output_files(self):
+        def eng(job, until):
+            os.makedirs(os.path.join(os.path.dirname(job), 'out')); open(os.path.join(os.path.dirname(job), 'out', 'MBF_costing.xlsx'), 'wb').write(b'x' * 10)
+            return {}
+        ids = []
+        for _ in range(5):
+            run = self.W.claim(self.c, self.queue({}), 't'); self.W.execute(self.c, run, engine=eng); ids.append(run['id'])
+        kept = [r[0] for r in self.c.execute("SELECT run_id FROM product_file WHERE kind = 'output' AND status = 'ready' ORDER BY run_id")]
+        self.assertEqual(kept, ids[-3:])
+        self.assertEqual(self.c.execute("SELECT count(*) FROM run WHERE summary IS NOT NULL").fetchone()[0], 5)   # summaries stay
+
+    @unittest.skipUnless(shutil.which('dwgread') or os.environ.get('LIBREDWG_HOME'), 'needs LibreDWG (dwgread) for a real engine run')
+    def test_real_engine_on_the_synthetic_product(self):
+        run = self.W.claim(self.c, self.queue(self.synthetic_files()), 't')
+        self.assertEqual(self.W.execute(self.c, run), 'done', self.row(run['id'])['error'])
+        s = self.row(run['id'])['summary']
+        self.assertEqual(s['stages']['5 cost']['formula_errors'], 0)
+        self.assertAlmostEqual(s['stages']['5 cost']['totals']['selling'], 88.0761, places=3)
+        names = {x[0] for x in self.c.execute("SELECT file_name FROM product_file WHERE run_id = %s", (run['id'],))}
+        self.assertTrue({'MBF_costing.xlsx', 'run_summary.md', 'redraw_vs_dwg.png', 'work/inventory.json', 'work/stage4.json'} <= names, names)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -58,15 +58,25 @@ def fetch_file(conn, file_id):
 
 def build_folder(conn, run, folder):
     """Write product.json and the run's input files into folder. Returns the path of product.json."""
-    p = conn.execute('SELECT code, name, buyer_table, price_book, in_sample FROM product WHERE id = %s', (run['product_id'],)).fetchone()
-    code, name, buyer_table, price_book, in_sample = p
+    p = conn.execute('SELECT code, name, buyer_table, price_book, in_sample, rnd_sheet FROM product WHERE id = %s', (run['product_id'],)).fetchone()
+    code, name, buyer_table, price_book, in_sample, rnd_sheet = p
     job = dict(name=f'{code} {name}', buyer_table=buyer_table, price_book=price_book, in_sample=bool(in_sample), out='out')
+    pred = conn.execute('SELECT identified, mat, size, part, price_pct, locked_at FROM prediction WHERE product_id = %s AND deleted_at IS NULL',
+                        (run['product_id'],)).fetchone()
+    if pred:
+        job['prediction'] = dict(zip(('identified', 'mat', 'size', 'part', 'price_pct'), (float(x) for x in pred[:5])))
     for kind, fid in (run['input_files'] or {}).items():
         fname, data = fetch_file(conn, fid)
         if kind == 'dwg':
             os.makedirs(os.path.join(folder, 'dwg'), exist_ok=True)
             rel = os.path.join('dwg', os.path.basename(fname) or 'drawing.dwg')
             job['dwg'] = rel
+        elif kind == 'rnd_workbook':
+            os.makedirs(os.path.join(folder, 'rnd'), exist_ok=True)
+            rel = os.path.join('rnd', os.path.basename(fname) or 'rnd.xlsx')
+            job['rnd'] = dict(file=rel, sheet=rnd_sheet)
+            # blind = R&D's sheet is scored for the first time, against a prediction locked before it was uploaded
+            job['_blind'] = bool(not in_sample and pred and pred[5] is not None)
         elif kind in INPUT_NAMES:
             rel = INPUT_NAMES[kind]
             job['bom' if kind == 'parts' else kind] = rel
@@ -74,6 +84,7 @@ def build_folder(conn, run, folder):
             continue
         with open(os.path.join(folder, rel), 'wb') as f: f.write(data)
     path = os.path.join(folder, 'product.json')
+    run['blind'] = job.pop('_blind', None)
     with open(path, 'w', encoding='utf-8') as f: json.dump({k: v for k, v in job.items() if v is not None}, f, indent=1)
     return path
 
@@ -118,6 +129,18 @@ def prune_old_outputs(conn, product_id):
     return len(ids)
 
 
+def mark_scored(conn, run):
+    """A run was scored against R&D's sheet: record whether it was the blind test, and make the product in-sample, because
+    every later run has seen R&D's sheet (test protocol step 6)."""
+    blind = bool(run.get('blind'))
+    with conn.transaction():
+        conn.execute('UPDATE run SET blind = %s WHERE id = %s', (blind, run['id']))
+        changed = conn.execute('UPDATE product SET in_sample = true WHERE id = %s AND NOT in_sample RETURNING id', (run['product_id'],)).fetchone()
+        if changed:
+            conn.execute("INSERT INTO audit_log (action, entity, entity_id, after) VALUES ('product.in_sample', 'product', %s, %s)",
+                         (run['product_id'], json.dumps(dict(reason=f"scored against R&D's sheet in run {run['id']}", blind=blind))))
+
+
 def finish(conn, run, status, summary=None, blocked=None, error=None, log=''):
     with conn.transaction():
         conn.execute(
@@ -146,6 +169,7 @@ def execute(conn, run, engine=None):
             with open(path, 'rb') as f: store_file(conn, run, name, f.read())
         status = 'blocked' if S.get('blocked') else 'done'
         finish(conn, run, status, summary=S, blocked=S.get('blocked'), log=buf.getvalue())
+        if S.get('score'): mark_scored(conn, run)
         prune_old_outputs(conn, run['product_id'])
         return status
     except Exception as e:                   # anything unexpected: the run is marked failed with the reason

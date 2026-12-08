@@ -11,6 +11,7 @@ import { audit } from './audit.js';
 import { db, tx } from './db.js';
 import { HttpError } from './http.js';
 import type { User } from './auth.js';
+import { lockForRnd } from './prediction.js';
 
 export const PART_SIZE = 3 * 1024 * 1024;          // below Vercel's ~4.5 MB request / response limit
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -83,12 +84,15 @@ export async function startUpload(actor: User, productId: number, body: Record<s
   const sha = typeof body.sha256 === 'string' ? body.sha256.toLowerCase() : '';
   if (!/^[0-9a-f]{64}$/.test(sha)) throw new HttpError(400, 'The file checksum (sha256) is missing.');
   const type = typeof body.content_type === 'string' && body.content_type ? body.content_type.slice(0, 100) : 'application/octet-stream';
-  await activeProduct(db(), productId);
-  const r = await db().query(
-    `INSERT INTO product_file (product_id, kind, file_name, content_type, size_bytes, sha256, part_size, part_count, created_by, updated_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) RETURNING ${COLS}`,
-    [productId, kind, name, type, size, sha, PART_SIZE, Math.ceil(size / PART_SIZE), actor.id]);
-  return r.rows[0];
+  return tx(async (c) => {
+    await activeProduct(c, productId);
+    if (kind === 'rnd_workbook') await lockForRnd(c, actor, productId);
+    const r = await c.query(
+      `INSERT INTO product_file (product_id, kind, file_name, content_type, size_bytes, sha256, part_size, part_count, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) RETURNING ${COLS}`,
+      [productId, kind, name, type, size, sha, PART_SIZE, Math.ceil(size / PART_SIZE), actor.id]);
+    return r.rows[0];
+  });
 }
 
 export async function putPart(actor: User, fileId: number, idx: number, bytes: Buffer) {

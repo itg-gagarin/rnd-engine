@@ -10,12 +10,12 @@ import { dispatchRun } from './dispatch.js';
 import { HttpError } from './http.js';
 import type { User } from './auth.js';
 
-const COLS = `id::int, product_id::int, status, until_stage, input_files, dispatch_note, worker, github_run_url, summary, blocked_reason,
+const COLS = `id::int, product_id::int, status, until_stage, blind, input_files, dispatch_note, worker, github_run_url, summary, blocked_reason,
   error, started_at, finished_at, created_at, created_by::int`;
 
 export async function listRuns(productId: number) {
   const r = await db().query(
-    `SELECT r.id::int, r.status, r.until_stage, r.blocked_reason, r.error, r.created_at, r.finished_at, u.name AS started_by,
+    `SELECT r.id::int, r.status, r.until_stage, r.blind, r.blocked_reason, r.error, r.created_at, r.finished_at, u.name AS started_by,
             r.summary->'stages'->'5 cost'->'totals'->>'selling' AS selling
        FROM run r LEFT JOIN app_user u ON u.id = r.created_by
       WHERE r.product_id = $1 AND r.deleted_at IS NULL ORDER BY r.id DESC LIMIT 50`, [productId]);
@@ -42,11 +42,15 @@ export async function startRun(actor: User, productId: number, body: Record<stri
     if (busy.rowCount) throw new HttpError(409, `Run ${busy.rows[0].id} for this product is still waiting or running.`);
     const cur = await c.query(
       `SELECT DISTINCT ON (kind) kind, id::int FROM product_file
-        WHERE product_id = $1 AND deleted_at IS NULL AND status = 'ready' AND kind NOT IN ('other', 'output', 'rnd_workbook')
+        WHERE product_id = $1 AND deleted_at IS NULL AND status = 'ready' AND kind NOT IN ('other', 'output')
         ORDER BY kind, id DESC`, [productId]);
     const files: Record<string, number> = Object.fromEntries(cur.rows.map((x) => [x.kind, x.id]));
     const missing = [!files.dwg && 'the drawing (DWG)', until > 0 && !files.parts && 'the parts file', until >= 4 && !files.views && 'the views file'].filter(Boolean);
     if (missing.length) throw new HttpError(409, `Upload ${missing.join(' and ')} first.`);
+    if (files.rnd_workbook && until === 5) {
+      const sheet = (await c.query('SELECT rnd_sheet FROM product WHERE id = $1', [productId])).rows[0].rnd_sheet;
+      if (!sheet) throw new HttpError(409, "Enter the R&D sheet name on the product (which sheet of R&D's workbook holds this product), or delete the workbook.");
+    }
     const r = await c.query(
       `INSERT INTO run (product_id, until_stage, input_files, created_by, updated_by) VALUES ($1, $2, $3, $4, $4) RETURNING ${COLS}`,
       [productId, until, JSON.stringify(files), actor.id]);

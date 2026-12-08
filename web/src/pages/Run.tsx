@@ -3,10 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, fetchBlob, size, type StoredFile } from '../files';
 import { Review } from './Review';
+import { ScoreTable } from './Score';
 
 interface RunRow {
   id: number; product_id: number; status: string; until_stage: number; dispatch_note: string | null; worker: string | null;
-  github_run_url: string | null; summary: any; blocked_reason: string | null; error: string | null; log: string | null;
+  github_run_url: string | null; summary: any; blind: boolean | null; blocked_reason: string | null; error: string | null; log: string | null;
   started_at: string | null; finished_at: string | null; created_at: string;
 }
 interface Output extends StoredFile { size_bytes: number }
@@ -92,6 +93,8 @@ export function Run({ me }: { me: Me }) {
           {mbf && <button onClick={() => downloadFile(mbf).catch((e) => setError(e.message))}>Download MBF</button>}
         </div>
       )}
+
+      {S.score && <ScoreTable score={S.score} prediction={S.prediction} blind={run.blind} />}
 
       {S.stages && (
         <>

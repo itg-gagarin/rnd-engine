@@ -10,8 +10,8 @@ import { purgeFile } from './files.js';
 import { BUYER_TABLES, PRICE_BOOKS } from './standards.js';
 import type { User } from './auth.js';
 
-const COLS = 'id::int, code, name, buyer, buyer_table, price_book, in_sample, notes, created_at, updated_at';
-const EDITABLE = ['code', 'name', 'buyer', 'buyer_table', 'price_book', 'in_sample', 'notes'] as const;
+const COLS = 'id::int, code, name, buyer, buyer_table, price_book, in_sample, notes, rnd_sheet, created_at, updated_at';
+const EDITABLE = ['code', 'name', 'buyer', 'buyer_table', 'price_book', 'in_sample', 'notes', 'rnd_sheet'] as const;
 
 function text(x: unknown, what: string, max: number, required: boolean): string {
   const v = typeof x === 'string' ? x.trim() : x == null ? '' : null;
@@ -37,6 +37,7 @@ function clean(body: Record<string, unknown>) {
     price_book: oneOf(body.price_book, PRICE_BOOKS, 'Price book'),
     in_sample: body.in_sample === true,
     notes: text(body.notes, 'Notes', 4000, false),
+    rnd_sheet: text(body.rnd_sheet, 'R&D sheet name', 100, false),
   };
 }
 
@@ -63,9 +64,9 @@ export async function createProduct(actor: User, body: Record<string, unknown>) 
   return tx(async (c) => {
     if (await codeTaken(c, v.code)) throw new HttpError(409, `A product with code ${v.code} already exists.`);
     const r = await c.query(
-      `INSERT INTO product (code, name, buyer, buyer_table, price_book, in_sample, notes, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING ${COLS}`,
-      [v.code, v.name, v.buyer, v.buyer_table, v.price_book, v.in_sample, v.notes, actor.id]);
+      `INSERT INTO product (code, name, buyer, buyer_table, price_book, in_sample, notes, rnd_sheet, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) RETURNING ${COLS}`,
+      [v.code, v.name, v.buyer, v.buyer_table, v.price_book, v.in_sample, v.notes, v.rnd_sheet, actor.id]);
     await audit(c, { actor: actor.id, action: 'product.create', entity: 'product', entityId: r.rows[0].id, after: v });
     return r.rows[0];
   });
@@ -78,11 +79,15 @@ export async function updateProduct(actor: User, id: number, body: Record<string
     const merged: Record<string, unknown> = {};
     for (const k of EDITABLE) merged[k] = body[k] === undefined ? cur[k] : body[k];
     const v = clean(merged);
+    if (cur.in_sample && !v.in_sample) {
+      const scored = await c.query('SELECT 1 FROM run WHERE product_id = $1 AND blind IS NOT NULL AND deleted_at IS NULL', [id]);
+      if (scored.rowCount) throw new HttpError(409, "This product was already scored against R&D's sheet: it stays in-sample (test protocol step 6).");
+    }
     if (await codeTaken(c, v.code, id)) throw new HttpError(409, `A product with code ${v.code} already exists.`);
     const r = await c.query(
-      `UPDATE product SET code = $2, name = $3, buyer = $4, buyer_table = $5, price_book = $6, in_sample = $7, notes = $8, updated_by = $9
+      `UPDATE product SET code = $2, name = $3, buyer = $4, buyer_table = $5, price_book = $6, in_sample = $7, notes = $8, rnd_sheet = $9, updated_by = $10
         WHERE id = $1 RETURNING ${COLS}`,
-      [id, v.code, v.name, v.buyer, v.buyer_table, v.price_book, v.in_sample, v.notes, actor.id]);
+      [id, v.code, v.name, v.buyer, v.buyer_table, v.price_book, v.in_sample, v.notes, v.rnd_sheet, actor.id]);
     const before = Object.fromEntries(EDITABLE.map((k) => [k, cur[k]]));
     await audit(c, { actor: actor.id, action: 'product.update', entity: 'product', entityId: id, before, after: v });
     return r.rows[0];

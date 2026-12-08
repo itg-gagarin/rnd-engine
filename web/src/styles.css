@@ -79,3 +79,5 @@ h4 { font-size: .95rem; margin: 1.2rem 0 .4rem; }
 .meter { height: 10px; background: #eef1f6; border-radius: 5px; overflow: hidden; margin: .5rem 0; }
 .meter span { display: block; height: 100%; background: var(--accent); }
 .meter span.warn { background: var(--danger); }
+.preds { align-items: end; gap: .6rem; flex-wrap: wrap; }
+.preds input { width: 6.5rem; }

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, size, uploadFile } from '../files';
 import { STATUS_TEXT } from './Run';
+import type { Prediction } from './Score';
 import type { Product as P } from './Products';
 
 interface FileRow { id: number; kind: string; file_name: string; size_bytes: number; part_count: number; content_type: string; created_at: string; current: boolean; sha256: string }
@@ -20,6 +21,8 @@ export function Product({ me }: { me: Me }) {
   const [kind, setKind] = useState('dwg');
   const [runs, setRuns] = useState<RunListRow[]>([]);
   const [until, setUntil] = useState(5);
+  const [pred, setPred] = useState<Prediction | null>(null);
+  const [predForm, setPredForm] = useState<Record<string, string>>({});
   const edit = me.permissions.includes('products.edit');
   const rnd = me.permissions.includes('rnd.upload');
 
@@ -28,6 +31,9 @@ export function Product({ me }: { me: Me }) {
       const x = await api<Detail>(`/products/${id}`);
       setD(x); setForm(x.product);
       setRuns((await api<{ runs: RunListRow[] }>(`/products/${id}/runs`)).runs);
+      const pr = (await api<{ prediction: Prediction | null }>(`/products/${id}/prediction`)).prediction;
+      setPred(pr);
+      setPredForm(pr ? Object.fromEntries(['identified', 'mat', 'size', 'part', 'price_pct'].map((k) => [k, String(pr[k as keyof Prediction])])) : {});
     } catch (e) { setError((e as Error).message); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -41,7 +47,7 @@ export function Product({ me }: { me: Me }) {
 
   const save = () => run(() => api(`/products/${id}`, { method: 'PATCH', body: {
     code: form.code, name: form.name, buyer: form.buyer, buyer_table: form.buyer_table || null,
-    price_book: form.price_book || null, in_sample: form.in_sample, notes: form.notes } }));
+    price_book: form.price_book || null, in_sample: form.in_sample, notes: form.notes, rnd_sheet: form.rnd_sheet } }));
 
   const pick = (f: File | undefined) => {
     if (!f) return;
@@ -78,12 +84,32 @@ export function Product({ me }: { me: Me }) {
         </label>
         <label className="check"><input type="checkbox" checked={form.in_sample} disabled={!edit} onChange={(e) => setForm({ ...form, in_sample: e.target.checked })} />
           In-sample (R&amp;D's sheet for this product has been seen: not a blind test)</label>
+        <label>R&amp;D sheet name (in R&amp;D's workbook)<input value={form.rnd_sheet || ''} disabled={!edit} placeholder="e.g. NIGHT STAND" onChange={(e) => setForm({ ...form, rnd_sheet: e.target.value })} /></label>
         <label className="wide">Notes<textarea rows={3} value={form.notes} disabled={!edit} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
         {edit && <div className="wide row-right">
           <button className="link danger" onClick={() => confirm(`Delete ${d.product.code}? Its files are cleared too.`) &&
             run(async () => { await api(`/products/${id}`, { method: 'DELETE' }); nav('/'); })}>Delete product</button>
           <button onClick={save}>Save</button>
         </div>}
+      </div>
+
+      <h3>Blind test prediction</h3>
+      <div className="card">
+        {pred?.locked_at ? (
+          <p>Locked on {new Date(pred.locked_at).toLocaleString()} when R&amp;D's workbook was uploaded: identified {pred.identified}%, material {pred.mat}%,
+            size {pred.size}%, part score {pred.part}%, price within ±{pred.price_pct}%.</p>
+        ) : (
+          <>
+            <p className="muted">Write the scores you expect <b>before</b> R&amp;D's sheet is opened. Uploading R&amp;D's workbook locks them for good (test protocol step 2).</p>
+            <div className="row tight preds">
+              {[['identified', 'Identified %'], ['mat', 'Material %'], ['size', 'Size %'], ['part', 'Part score %'], ['price_pct', 'Price ± %']].map(([k, label]) => (
+                <label key={k}>{label}<input type="number" min={0} max={100} value={predForm[k] || ''} disabled={!edit} onChange={(e) => setPredForm({ ...predForm, [k]: e.target.value })} /></label>
+              ))}
+              {edit && <button onClick={() => run(() => api(`/products/${id}/prediction`, { method: 'PUT', body: Object.fromEntries(Object.entries(predForm).map(([k, v]) => [k, Number(v)])) }))}>
+                {pred ? 'Update prediction' : 'Save prediction'}</button>}
+            </div>
+          </>
+        )}
       </div>
 
       <h3>Files</h3>

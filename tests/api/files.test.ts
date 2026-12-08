@@ -99,6 +99,7 @@ describe('file uploads', () => {
     const { c: eng, id } = await setup('engineer');
     expect((await upload(eng, id, 'rnd_workbook', 'rnd.xlsx', Buffer.alloc(50, 3))).status).toBe(403);
     const lead = cookieFor(await addUser('rnd_lead'));
+    await call('PUT', `/api/products/${id}/prediction`, { cookie: lead, body: { identified: 90, mat: 90, size: 70, part: 75, price_pct: 10 } });
     const r = await upload(lead, id, 'rnd_workbook', 'rnd.xlsx', Buffer.alloc(50, 3));
     expect(r.status).toBe(200);
     expect((await call('GET', `/api/files/${r.data.file.id}/parts/0`, { cookie: eng })).status).toBe(403);

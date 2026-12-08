@@ -119,6 +119,35 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual(kept, ids[-3:])
         self.assertEqual(self.c.execute("SELECT count(*) FROM run WHERE summary IS NOT NULL").fetchone()[0], 5)   # summaries stay
 
+    def test_first_scored_run_is_blind_then_the_product_is_in_sample(self):
+        self.c.execute("INSERT INTO prediction (product_id, identified, mat, size, part, price_pct, locked_at) VALUES (%s, 90, 90, 70, 75, 10, now())", (self.pid,))
+        self.c.execute("UPDATE product SET rnd_sheet = 'Tgl - Ket' WHERE id = %s", (self.pid,))
+        wb = self.add_file('rnd_workbook', os.path.join(SYN, 'fake_RnD_NI1.xlsx'))
+        seen = {}
+        def eng(job, until):
+            j = json.load(open(job)); seen.update(j)
+            return dict(score=dict(agg={}), stages={})
+        run = self.W.claim(self.c, self.queue({'rnd_workbook': wb}), 't'); self.W.execute(self.c, run, engine=eng)
+        self.assertEqual(seen['rnd'], {'file': 'rnd/fake_RnD_NI1.xlsx', 'sheet': 'Tgl - Ket'})
+        self.assertEqual(seen['prediction']['size'], 70.0)
+        self.assertFalse(seen['in_sample'])
+        self.assertTrue(self.c.execute('SELECT blind FROM run WHERE id = %s', (run['id'],)).fetchone()[0])
+        self.assertTrue(self.c.execute('SELECT in_sample FROM product WHERE id = %s', (self.pid,)).fetchone()[0])
+        run2 = self.W.claim(self.c, self.queue({'rnd_workbook': wb}), 't'); self.W.execute(self.c, run2, engine=eng)
+        self.assertFalse(self.c.execute('SELECT blind FROM run WHERE id = %s', (run2['id'],)).fetchone()[0])     # a rerun is in-sample
+
+    @unittest.skipUnless(shutil.which('dwgread') or os.environ.get('LIBREDWG_HOME'), 'needs LibreDWG (dwgread) for a real engine run')
+    def test_real_engine_scores_against_the_fake_rnd_sheet(self):
+        files = self.synthetic_files()
+        files['rnd_workbook'] = self.add_file('rnd_workbook', os.path.join(SYN, 'fake_RnD_NI1.xlsx'))
+        self.c.execute("UPDATE product SET rnd_sheet = 'Tgl - Ket', in_sample = true WHERE id = %s", (self.pid,))
+        run = self.W.claim(self.c, self.queue(files), 't')
+        self.assertEqual(self.W.execute(self.c, run), 'done', self.row(run['id'])['error'])
+        sc = self.row(run['id'])['summary']['score']
+        self.assertGreater(sc['agg']['part'], 0.8)
+        self.assertAlmostEqual(sc['price']['selling']['diff_pct'], -6.5, places=1)
+        self.assertFalse(self.c.execute('SELECT blind FROM run WHERE id = %s', (run['id'],)).fetchone()[0])
+
     @unittest.skipUnless(shutil.which('dwgread') or os.environ.get('LIBREDWG_HOME'), 'needs LibreDWG (dwgread) for a real engine run')
     def test_real_engine_on_the_synthetic_product(self):
         run = self.W.claim(self.c, self.queue(self.synthetic_files()), 't')

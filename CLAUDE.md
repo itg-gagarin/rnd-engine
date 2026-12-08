@@ -8,11 +8,11 @@ Fill in the "This app" section when the project starts. Everything else stays th
 
 ## This app
 - **Name:** Integra MBF costing engine (DWG -> parts breakdown -> MBF costing)
-- **Level:** 2 (CRUD app) for the planned platform. Today it is an engine run from the command line, with no screens and no database yet (see `docs/DECISIONS.md`, D-01).
+- **Level:** 2 (CRUD app). A Python engine (`engine/`, D-01) plus a platform: React screens (`web/`), Vercel Functions API (`api/`, `server/`), Neon database (`db/migrations/`), engine runs in GitHub Actions (D-08 to D-13). Architecture: `docs/ARCHITECTURE.md`; platform setup: `docs/platform/SETUP.md`.
 - **Owner:** [name, R&D costing lead - to confirm] (decides what the engine does and approves releases)
 - **Reviewer:** [name - to confirm] (approves every pull request before release)
 - **Users:** R&D costing engineers; the engine owner who tunes it; Claude Code sessions that read drawings and run tests
-- **Hosted in the accounts of:** [builder's name] (GitHub only for now: no Vercel or Neon until the platform slice)
+- **Hosted in the accounts of:** [builder's name] (GitHub `itg-gagarin/rnd-engine`, currently PUBLIC, see D-07; Vercel and Neon accounts exist, project not yet connected)
 - **Spec:** `docs/SPEC.md`. **Plan:** `docs/PLAN.md`. **Last session:** `HANDOFF.md`.
 - **Engine guides:** `docs/engine/HOW_TO_RUN.md`, `docs/engine/TUNING.md`, `docs/engine/READER_GUIDE.md`, `docs/engine/CLAUDE_API.md`.
 - **Engine knowledge:** `docs/engine/RULEBOOK_AND_TEST_PROTOCOL.md`, `docs/engine/DRAWING_AUDIT_CHECKLIST.md`, `docs/engine/COSTING_STANDARD_NIGHTSTANDS.md`.

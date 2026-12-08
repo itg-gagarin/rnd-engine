@@ -1,51 +1,54 @@
 # Handoff: Integra MBF costing engine
-Written: 8 Dec 2026, 08:45 UTC · Branch: claude/eloquent-heisenberg-qnqrce · Step: 3 (Plan) for the platform · Slice: P0 prerequisites (engine slice 1 built)
+Written: 8 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce · Step: 4 (Build) → 5 (Test) · Slice: platform P1-P7 built, waiting for the first Vercel preview
 
 ## Where we are
-Engine v1.0 from the starter kit is in the repository and runs end to end in the Claude Code cloud workspace: the synthetic example goes through all 6 stages, builds the MBF (0 formula errors, 88.08 USD) and scores itself. The regression check shows 0 differences. The Claude API key can be entered, but no real key has been tested yet.
+The platform runs end to end on a development computer. People log in (test login), create products, upload the drawing and parts file, start an engine run, clear blocks on screen, download the MBF, run blind tests and propose tuning changes. Nothing is deployed yet: no Vercel preview link, and GitHub Actions has not run a real engine job (the repository is public; it must be private first).
 
 ## Done this session
-- Imported engine v1.0 (it already contains v0.9; only the DWG tools moved to `engine/tools/dwg/`).
-- Built the DWG reader (LibreDWG 0.13.3) and installed everything; synthetic run, `tune check-all` and `regress` all pass (TEST.md T-07).
-- New command `python -m ladder.setkey`: paste the Claude API key at a hidden prompt; it goes into `.env` (your user only, ignored by git) and is checked with one short call. 10 automatic tests (TEST.md T-08).
-- New cloud environment `rnd-engine` (personal): new sessions get the DWG reader and Python packages installed by its setup script.
-- Pushed the branch to GitHub.
-
-## Platform (added later this session)
-- Owner lifted the platform hold (D-08), chose GitHub Actions for engine runs (D-09) and Neon for files (D-10). The API key comes later.
-- Written, not built: `docs/ARCHITECTURE.md`, SPEC section 7, PLAN slices P0-P8. **No platform code until the owner approves the plan.**
+- Engine v1.0 imported and running (LibreDWG + LibreOffice); synthetic run 88.08 USD, 0 formula errors; `ladder.setkey` for the Claude API key.
+- Platform slices, each with tests and a browser run on synthetic data:
+  - P1 test login, roles, people, activity log
+  - P2 products, uploads/downloads in 3 MB pieces with checksums
+  - P3 engine runs (queue, GitHub Actions workflow, Python worker, run page)
+  - P4 clear a block on screen (acknowledge notes, write resolutions, rerun)
+  - P5 admin screen (database space, stuck and failed runs)
+  - P6 blind tests (prediction locked by the R&D upload, blind vs in-sample, test log)
+  - P7 tuning screen (safe ranges, pull request per proposal)
+- Checks: 61 API tests, 10 engine unit + 7 worker tests + 1 schema test; GitHub CI runs them on every push.
+- Cloud workspace `rnd-engine` (personal) installs the DWG reader and Python packages for new sessions.
 
 ## Not finished
-- Real API key not tested (`python -m ladder.llm ping`).
-- The cloud environment's setup script is unproven until a fresh session starts on it (its steps were run by hand here and worked).
-- Full baselines for NI1 / DR1 still need their DWGs (slice 2).
+- No Vercel preview yet: the Vercel project and Neon branch are not connected (docs/platform/SETUP.md section 2).
+- GitHub Actions engine runs and tuning pull requests are tested only with a poll worker and a fake GitHub.
+- Google login (P1b) not built: the test login is refused in production.
+- Not on screen yet: line-by-line cause coding (`ladder.learn causes`), regression results and rule-tier approvals (command line).
+- Claude API: no key yet (owner: later); slice P8 waits for it.
 
 ## Next steps (in order)
-1. Owner: answer SPEC 7.6 Q1-Q4 (company login, first roles, git or database as master for tunable files, how long files are kept) and approve PLAN P-slices.
-2. Owner: make the repository private (blocks slice P3: GitHub Actions logs are public on a public repository), record it under D-07.
-3. Build slice P1 (skeleton, login, roles) on its own branch with a Vercel preview link.
-4. Later: API key (GitHub Actions secret and `ladder.setkey` locally), `ladder.llm ping`, slice P8.
-5. Engine: NI1 / DR1 DWGs for full baselines; R&D holdout products for the decision gate.
+1. Owner: make the repository private (D-07); then connect Vercel + Neon `preview` branch and set the variables (SETUP.md sections 2-3).
+2. Run `npm run db:migrate` and `npm run db:add-admin` against the Neon preview branch; open the preview, check `/api/health`, log in.
+3. Add `ENGINE_DATABASE_URL` to GitHub secrets and the dispatch token to Vercel; start the synthetic product from the preview (check P-05 through GitHub Actions; the first run builds the DWG reader, about 8 minutes).
+4. Build P1b (Google login) before any real buyer drawing is uploaded.
+5. Later: API key (`python -m ladder.setkey` locally; GitHub secret for the worker), then P8.
 
 ## Decisions made
-- D-08 to D-10: platform hold lifted (plan first), engine in GitHub Actions, files in Neon.
-- D-07: the repository is public, by the builder's choice, against CLAUDE.md section 4 (docs/DECISIONS.md).
-- A Claude API key cannot be stored as a cloud "network secret"; in the cloud it goes in an environment variable on the personal `rnd-engine` environment (docs/engine/CLAUDE_API.md).
+- D-07 public repository (builder's choice); D-08 platform hold lifted; D-09 engine in GitHub Actions; D-10 files in Neon; D-11 temporary test login; D-12 files kept until deleted, old run outputs cleared; D-13 git is the master copy for tuning (all in docs/DECISIONS.md).
 
 ## Open questions for the owner
-- Owner and reviewer names for CLAUDE.md and the README.
+- Owner and reviewer names (CLAUDE.md, README).
+- Neon plan limit: CLAUDE.md says 1 GB, the current free plan may be smaller; set `DB_STORAGE_LIMIT_MB` to what the Neon dashboard shows.
 - MBF columns D / E / F: as drawn or as cut?
-- Where do buyer DWGs and R&D workbooks live for the team?
-- Open a pull request into `main` now? (none opened; `main` has no commits yet)
+- Pull requests: this work is on one branch; open one pull request for review, or split per slice?
 
 ## Watch out
-- **The repository `itg-gagarin/rnd-engine` is public.** Buyer names, price books, R&D price formulas and engine outputs for NI1 / NI2 / DR1 / AW are readable by anyone. Making it private later does not remove copies already taken.
-- In the cloud, the key in an environment variable is readable by every command in that environment's sessions: keep the environment personal.
-- Accuracy figures still rest on 2 blind tests (NI1, DR1): about ±10 points.
-- Old per-product scripts (`products/*/run_v*.py`, `make_bom*.py`, `run_demo.py`) are history; use `run_product`.
+- **The repository is public.** The engine workflow must not be connected (database secret, run logs) until it is private.
+- Test login = one shared password: keep Vercel Deployment Protection on for previews; no real drawings until Google login.
+- The worker's database role can read every file: use a separate Neon role for `ENGINE_DATABASE_URL` (SETUP.md).
+- Vercel limits used in the design (4.5 MB per request, Web-style handlers) are from documentation, not yet tried on a preview.
+- Accuracy still rests on 2 blind tests (about ±10 points); every result screen says "unvalidated".
 
 ## Uncommitted work
 - none
 
 ## Links
-- Preview: none (no Vercel project) · Pull request: none
+- Preview: none yet · Pull request: none (branch `claude/eloquent-heisenberg-qnqrce`)

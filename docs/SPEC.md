@@ -32,7 +32,7 @@ Owner: [to confirm] · Version: 1.0 · Date: 8 Dec 2026
 - Every settings file is checked (`ladder.tune check-all`) before a run; values outside the safe range stop the run with a plain-language message.
 
 ## 4. Screens
-None yet. Outputs per run, in `engine/products/<name>/out/`:
+The platform screens are in section 7.2. Outputs per run (in `engine/products/<name>/out/` on the command line, or as run files on the platform):
 | Output | Who uses it | What it shows |
 |---|---|---|
 | `run_summary.md` / `.json` | everyone | each stage's result, the block reason if any, rulebook and settings used, score and price vs R&D |

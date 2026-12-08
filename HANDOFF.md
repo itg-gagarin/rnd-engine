@@ -1,44 +1,46 @@
 # Handoff: Integra MBF costing engine
-Written: 8 Dec 2026 · Branch: main (first commit not made yet) · Step: 4 (Build) · Slice: 1 Engine v1.0
+Written: 8 Dec 2026, 08:45 UTC · Branch: claude/eloquent-heisenberg-qnqrce · Step: 4 (Build) · Slice: 1 Engine v1.0 (+ key entry for slice 3)
 
 ## Where we are
-Engine v1.0 is built and checked in a cloud workspace. It gives the same results as v0.9, and the team can now tune it through files in `engine/standards/` without touching code. All project documents are in this Starter Kit layout. Nothing is committed or pushed yet: the owner creates the private GitHub repository from this folder.
+Engine v1.0 from the starter kit is in the repository and runs end to end in the Claude Code cloud workspace: the synthetic example goes through all 6 stages, builds the MBF (0 formula errors, 88.08 USD) and scores itself. The regression check shows 0 differences. The Claude API key can be entered, but no real key has been tested yet.
 
 ## Done this session
-- One settings file for every threshold (`engine/standards/engine_settings.json`, defaults = v0.9), with `python -m ladder.tune check-all`.
-- One run command for any product (`python -m ladder.run_product`), with a run summary, `--until 0` to list the notes for the reader, and product files for NI1, DR1 and a synthetic example.
-- Regression check (`python -m ladder.regress`) and baselines (partial for NI1 / DR1, because their DWGs were not in the upload).
-- Learning with approval (`python -m ladder.learn`): causes sheet, evidence, tier suggestions, new rulebook version only when a person approves.
-- Claude API reviser: key from `.env` only, proposals saved for review, unsafe ones rejected. Tested with a fake reply, not yet with the real key.
-- Fixes: MBF keeps its totals after the as-drawn sheet; same-name line matching in scoring; flag wording; portable paths.
-- Docs: BRIEF, SPEC, PLAN, DECISIONS, TEST, CHANGELOG, and `docs/engine/` (how to run, tuning, reader guide, Claude API, rulebook, checklist, costing standard). Workbook passwords removed from the copied costing standard.
+- Imported engine v1.0 (it already contains v0.9; only the DWG tools moved to `engine/tools/dwg/`).
+- Built the DWG reader (LibreDWG 0.13.3) and installed everything; synthetic run, `tune check-all` and `regress` all pass (TEST.md T-07).
+- New command `python -m ladder.setkey`: paste the Claude API key at a hidden prompt; it goes into `.env` (your user only, ignored by git) and is checked with one short call. 10 automatic tests (TEST.md T-08).
+- New cloud environment `rnd-engine` (personal): new sessions get the DWG reader and Python packages installed by its setup script.
+- Pushed the branch to GitHub.
 
 ## Not finished
-- Full baselines for NI1 and DR1 need their DWGs in `engine/products/<name>/dwg/` (then `python -m ladder.regress --save`).
-- The real Claude API key has not been tested (`python -m ladder.llm ping`).
+- Real API key not tested (`python -m ladder.llm ping`).
+- The cloud environment's setup script is unproven until a fresh session starts on it (its steps were run by hand here and worked).
+- Full baselines for NI1 / DR1 still need their DWGs (slice 2).
 
 ## Next steps (in order)
-1. Owner: create the private repository in your own GitHub account, add the DX lead, commit this folder. Do not commit `.env` or any DWG.
-2. Set up WSL + `engine/setup_ubuntu.sh` (docs/engine/HOW_TO_RUN.md section 1), put the key in `.env`, run `python -m ladder.llm ping`.
-3. Put the NI1 and DR1 DWGs in their `dwg/` folders, run `python -m ladder.regress`, then `--save` to make full baselines (plan slice 2).
-4. Ask the DX lead to approve D-01 (Python stack exception) and D-02 (Anthropic API).
-5. Ask R&D for the 8-10 blind holdout products (plan slice 4).
+1. Make the GitHub repository private (see Watch out), then record the change under D-07 in docs/DECISIONS.md.
+2. Add the key: on your own computer run `python -m ladder.setkey` from `engine/`; in the cloud, add `ANTHROPIC_API_KEY` as an environment variable on the `rnd-engine` environment (title bar > environment menu > Edit) and start a new session.
+3. Run `python -m ladder.llm ping` (expect `"ok": true`), then slice 3: `--llm` on DR1's open flags, record the cost per run.
+4. Put the NI1 and DR1 DWGs in their `dwg/` folders, `python -m ladder.regress --save` (slice 2).
+5. Ask the DX lead to approve D-01, D-02, and to note D-07.
 
 ## Decisions made
-- D-01 to D-06 in docs/DECISIONS.md (stack exception and Anthropic API pending DX lead; tuning through files; no automatic learning; drawings out of GitHub; platform on hold).
+- D-07: the repository is public, by the builder's choice, against CLAUDE.md section 4 (docs/DECISIONS.md).
+- A Claude API key cannot be stored as a cloud "network secret"; in the cloud it goes in an environment variable on the personal `rnd-engine` environment (docs/engine/CLAUDE_API.md).
 
 ## Open questions for the owner
 - Owner and reviewer names for CLAUDE.md and the README.
 - MBF columns D / E / F: as drawn or as cut?
-- Where do buyer DWGs and R&D workbooks live for the team (shared drive path)?
+- Where do buyer DWGs and R&D workbooks live for the team?
+- Open a pull request into `main` now? (none opened; `main` has no commits yet)
 
 ## Watch out
-- The project doc "Nightstand costing standard" in the claude.ai project still contains the R&D workbook password in plain text; remove it there.
-- Accuracy figures rest on 2 blind tests (NI1, DR1): treat them as about ±10 points.
-- Old per-product scripts (`products/*/run_v*.py`, `make_bom*.py`, `run_demo.py`) use paths from the original workspace; they are history, use `run_product`.
+- **The repository `itg-gagarin/rnd-engine` is public.** Buyer names, price books, R&D price formulas and engine outputs for NI1 / NI2 / DR1 / AW are readable by anyone. Making it private later does not remove copies already taken.
+- In the cloud, the key in an environment variable is readable by every command in that environment's sessions: keep the environment personal.
+- Accuracy figures still rest on 2 blind tests (NI1, DR1): about ±10 points.
+- Old per-product scripts (`products/*/run_v*.py`, `make_bom*.py`, `run_demo.py`) are history; use `run_product`.
 
 ## Uncommitted work
-- everything (new repository)
+- none
 
 ## Links
-- Preview: none (no Vercel project) · Pull request: none yet
+- Preview: none (no Vercel project) · Pull request: none

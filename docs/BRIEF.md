@@ -23,7 +23,7 @@ Example (no personal data): on the AW #4050-4010 nightstand, about 85% of the si
 - Replacing R&D's sign-off: the engine drafts and checks, R&D approves.
 - Writing anything to SAP, the ERP or the production BOM.
 - Product families not yet taught (tables, chairs, beds, sofas, doors and glass) until each has its own template and 5-10 matched drawing + R&D costing pairs.
-- A web platform, until the decision gate is passed (see `docs/PLAN.md`).
+- ~~A web platform, until the decision gate is passed~~: hold lifted on 8 Dec 2026 (D-08); planned in `docs/PLAN.md` and `docs/ARCHITECTURE.md`, results shown as unvalidated until the gate is passed.
 
 ## Related systems
 - Integra MBF Excel form (rev 30-10-26): the output.

@@ -82,6 +82,62 @@ No personal data. Inputs and outputs are files, not database tables (a database 
 | run done | MBF written and recalculated | - |
 | rule Tier 3 → 2 → 1 | evidence from other buyers | engine owner + R&D lead (`ladder.learn approve`) |
 
+## 7. Platform (draft v0.1, 8 Dec 2026: waiting for owner answers and approval)
+Architecture: `docs/ARCHITECTURE.md`. Same engine, rules and statuses as sections 2-3; the platform adds screens, a database and runs the engine in GitHub Actions.
+
+### 7.1 Roles
+| Role | Can see | Can do |
+|---|---|---|
+| viewer | products, runs, MBF downloads | nothing else |
+| engineer | everything a viewer sees, plus resolutions and scores | create products, upload files, start runs, acknowledge notes, write resolutions, write predictions, code causes |
+| rnd_lead | everything | all an engineer does; upload R&D workbooks; approve tier promotions with the engine owner |
+| engine_owner | everything, including tuning and users | edit settings, approve rule versions, manage users and roles |
+Every screen and every API request checks the role. A person with no role sees nothing.
+
+### 7.2 Screens
+| Screen | Who | What it shows / does |
+|---|---|---|
+| Login | everyone | company login (Q1) |
+| Products | everyone | list with status of the latest run; engineers create products |
+| Product | everyone; engineers edit | files, buyer table, price book, runs, prediction |
+| Run | everyone; engineers act | stage table, block reason, notes to acknowledge, stage-4 pictures with a resolution form, outputs, "unvalidated" banner |
+| Blind test | engineer, rnd_lead | prediction (locked), R&D upload, scores, causes per line |
+| Tuning | engine_owner | settings with meanings and safe ranges, regression result, rule suggestions to approve |
+| Users | engine_owner | people and roles |
+| Admin | engine_owner | database space, GitHub minutes, failed runs |
+
+### 7.3 Rules (in addition to section 3)
+- A run starts only for a product that has a DWG and a parts file; it runs the frozen standards versions shown on the screen.
+- A prediction can be written or changed only while no R&D workbook is uploaded for that product; its lock time is stored.
+- An R&D workbook can be uploaded only by rnd_lead, and only after a prediction exists (or the run is marked in-sample).
+- Every upload stores its sha256; the same file twice is not stored twice.
+- Nothing confidential (drawing, workbook, price) is sent to GitHub; the workflow receives the run id only.
+- Results are labelled "unvalidated" until the decision gate is passed.
+- Only the newest 3 runs per product keep output files.
+
+### 7.4 Data
+Tables in `docs/ARCHITECTURE.md` section 3. Personal data: users' work email and name only, visible to the engine owner.
+
+### 7.5 Done when (platform)
+- P-01 A person without a role cannot see any product (screen and API).
+- P-02 Every create, change and approval appears in the audit log with who and when.
+- P-03 A 20 MB DWG uploads and its sha256 matches the original.
+- P-04 A viewer cannot upload or start a run (screen hidden and API refuses).
+- P-05 Starting the synthetic example on the preview gives the same totals as `run_product` on a computer (selling 88.08 USD).
+- P-06 A blocked run shows the stage and the reason in plain words.
+- P-07 After writing the missing resolutions on screen, a rerun reaches the MBF.
+- P-08 The MBF downloaded from the platform opens in Excel with 0 formula errors.
+- P-09 Output files of runs older than the newest 3 are removed and the run summary stays.
+- P-10 A prediction cannot be edited after the R&D workbook is uploaded.
+- P-11 A setting outside its safe range is refused with the same message as `ladder.tune check`.
+- P-12 Claude's proposals appear on the run screen and are never applied without a person (unless `llm.auto_apply`).
+
+### 7.6 Platform questions for the owner
+- Q1 Company login: Google Workspace, Microsoft 365, or another? (Decides how people sign in.)
+- Q2 Who gets which role at the start?
+- Q3 Tunable files: git as the master copy with a pull request per approval (proposed), or the database?
+- Q4 How long are drawings and R&D workbooks kept after a product is finished?
+
 ## Open questions
 - Who are the owner and the named reviewer?
 - MBF columns D / E / F: should they show the size as drawn or as cut (drawn + 10, R&D practice)? (open since v0.9)

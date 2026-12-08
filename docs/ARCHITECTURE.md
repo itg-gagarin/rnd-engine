@@ -1,5 +1,5 @@
 # Architecture: Integra MBF costing platform (draft for owner approval)
-Written by Claude Code · 8 Dec 2026 · Status: **draft, not approved** (CLAUDE.md section 8, step 2-3)
+Written by Claude Code · 8 Dec 2026 · Status: **approved by the owner 8 Dec 2026; slices P1-P7 built** (not yet deployed: see section 2)
 
 The platform puts screens and a database around the existing engine (`engine/`). The engine itself does not change: it stays a Python command-line program that is tuned through files, tested with `ladder.regress`, and run by GitHub Actions instead of on a person's computer.
 
@@ -27,10 +27,10 @@ The platform puts screens and a database around the existing engine (`engine/`).
 - **Why the run id is the only thing sent to GitHub:** the workflow input and its log are visible to anyone who can see the repository. Confidential data moves only between Neon and the runner.
 - **The screen waits by asking** for the run status every few seconds (`GET /api/runs/:id`). A run takes about 1-3 minutes including the runner start.
 
-## 2. Hard prerequisites (nothing is built until these are true)
-1. **The repository is private.** With a public repository, anyone can read the Actions logs, and the workflow would hold the database connection as a secret in a public project. Today `itg-gagarin/rnd-engine` is public (D-07). This is a blocker for slice P3 and should be done before P1.
+## 2. Prerequisites before the platform goes live (still open)
+1. **The repository is private.** With a public repository, anyone can read the Actions logs, and the workflow would hold the database connection as a secret in a public project. Today `itg-gagarin/rnd-engine` is public (D-07). Until then, engine runs come from a poll worker on a computer, not GitHub Actions.
 2. DX lead approves D-01 (Python engine) and is told about D-08 (platform hold lifted) and D-09 / D-10.
-3. The company login is chosen (open question Q1).
+3. Google login (slice P1b) replaces the test login before real drawings are uploaded (Q1 answered: Google).
 
 ## 3. Data (Neon)
 Every table has `id`, `created_at`, `updated_at` (UTC), `created_by`, `updated_by`, `deleted_at` (CLAUDE.md section 6). Structure changes only through migration files in `db/migrations/`.

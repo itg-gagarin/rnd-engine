@@ -3,7 +3,7 @@
 // same shared password (DEV_LOGIN_PASSWORD). Switched off in production. Google login replaces it later.
 import { timingSafeEqual } from 'node:crypto';
 import { audit } from '../../audit.js';
-import { authMode, devLoginPassword, isProduction } from '../../config.js';
+import { authMode, devLoginPassword, isProduction, demoProduction } from '../../config.js';
 import { db } from '../../db.js';
 import { HttpError, handle, json, readJson } from '../../http.js';
 import { makeToken, setCookie } from '../../session.js';
@@ -15,7 +15,7 @@ function same(a: string, b: string): boolean {
 
 export const POST = handle(async (request) => {
   if (authMode() !== 'dummy') throw new HttpError(400, 'This login form is switched off. Use "Sign in with Google".');
-  if (isProduction()) throw new HttpError(403, 'The test login is not allowed in production. Google login is needed first (docs/DECISIONS.md D-11).');
+  if (isProduction() && !demoProduction()) throw new HttpError(403, 'The test login is not allowed in production. Google login is needed first (docs/DECISIONS.md D-11).');
   const body = await readJson(request);
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';

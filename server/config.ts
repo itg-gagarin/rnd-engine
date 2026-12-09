@@ -26,6 +26,12 @@ export function isProduction(): boolean {
   return process.env.VERCEL_ENV === 'production';
 }
 
+/** D-23 (owner, 9 Dec 2026): production runs as a DEMO (synthetic drawings, test login) while DEMO_PRODUCTION=yes is set in
+ *  Vercel's production settings. Remove the variable to restore the D-11 rule (no test login in production). */
+export function demoProduction(): boolean {
+  return (process.env.DEMO_PRODUCTION || '').trim().toLowerCase() === 'yes';
+}
+
 export function authMode(): AuthMode {
   const m = (process.env.AUTH_MODE || 'dummy').trim();
   if (m !== 'dummy' && m !== 'google') throw new ConfigError(`AUTH_MODE must be "dummy" or "google" (got "${m}").`);

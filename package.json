@@ -13,7 +13,7 @@
     "vercel-build": "tsx scripts/vercel-build.ts"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "pg": "^8.23.1",

@@ -92,7 +92,7 @@ When someone changes the settings list in `engine/ladder/settings.py`, run `pyth
 | Part | Where | Folder |
 |---|---|---|
 | Screens | Vercel (static files) | `web/` |
-| API | Vercel Functions (Node.js, TypeScript) | `api/` (one file per address), `server/` (shared rules) |
+| API | one Vercel Function (Node.js 22, TypeScript) routing every `/api/...` address | `api/main.ts`, `server/routes/` (one file per address), `server/routes.ts` (the table) |
 | Database structure | Neon, changed only by migration files | `db/migrations/` |
 | Engine | GitHub Actions `engine-run.yml`, or `python -m ladder.platform_worker --poll` on a computer | `engine/` (`ladder/platform_worker.py`) |
 | Automatic checks | GitHub Actions on every push | `.github/workflows/ci.yml` |

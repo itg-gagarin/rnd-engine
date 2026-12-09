@@ -18,8 +18,9 @@ Claude Code keeps this file current.
 | Folder | What |
 |---|---|
 | `web/` | the screens (React + TypeScript, Vite) |
-| `api/` | the API: one file per address (Vercel Functions, TypeScript) |
-| `server/` | rules shared by the API: login, roles, people, audit log, database |
+| `api/main.ts` | the one Vercel Function that serves the whole API (Hobby plan: at most 12 functions per deployment) |
+| `server/routes/` | the API handlers, one file per address; listed in `server/routes.ts` |
+| `server/` | rules shared by the API: login, roles, people, audit log, database; the router |
 | `db/migrations/` | database structure (SQL), applied with `npm run db:migrate` |
 | `tests/` | API tests (`npm test`) |
 | `scripts/` | local dev server, migrate, add an admin |

@@ -14,6 +14,12 @@ Log in with your email and the `DEV_LOGIN_PASSWORD`.
 
 Checks: `npm run typecheck`, `npm test` (needs `TEST_DATABASE_URL`, a database whose name ends in `_test`: the tests wipe it), `npm run build`.
 
+## 2.0 Current setup (done 9 Dec 2026 by Claude Code through the Vercel and Neon APIs, owner's tokens)
+- **Vercel:** team `gagarin`, project `rnd-engine` (linked to `itg-gagarin/rnd-engine`), functions in `sin1`, one function (`api/main.ts`). Deployment protection: Vercel login on every deployment.
+- **Neon:** the team's Neon organisation is managed by Vercel, so the database was created through Vercel's Neon connection: store `integra-mbf` = Neon project `integra-mbf` (PostgreSQL 18, Singapore), connected to **Preview and Development only**. Production has no database.
+- **Variables (Preview):** from the Neon connection `DATABASE_URL` (+ Neon's extras, unused); set by Claude Code `AUTH_MODE=dummy`, `SESSION_SECRET` (generated, sensitive, never displayed), `DB_STORAGE_LIMIT_MB=512`. **Set by the owner:** `DEV_LOGIN_PASSWORD`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`.
+- **Production branch** is still the working branch (`main` does not exist yet), so every push also makes a production deployment (no database; test login refused). Previews are started through the API until `main` exists (decision D-18).
+
 ## 2. Neon and Vercel: a preview link, by clicks only (about 20 minutes)
 Done by the account owner, in your own accounts (CLAUDE.md section 4). No terminal needed: the preview build creates the
 tables and your first admin by itself (`scripts/vercel-build.ts`). Screen names below can differ slightly as Neon and Vercel

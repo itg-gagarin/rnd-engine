@@ -88,3 +88,5 @@ tr.changed td { background: #fff8e6; }
 .suggest { background: #f3f6fc; border-left: 3px solid var(--accent); padding: .4rem .6rem; font-size: .88rem; border-radius: 4px; }
 .suggest ul { margin: .3rem 0; padding-left: 1.2rem; }
 .warn-box { background: var(--warn-bg); border-left-color: #d08700; }
+.kn { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; margin-bottom: .6rem; }
+.kn input, .kn select { width: 7.5rem; }

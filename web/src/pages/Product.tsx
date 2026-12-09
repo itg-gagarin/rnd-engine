@@ -4,6 +4,7 @@ import { api, type Me } from '../api';
 import { downloadFile, size, uploadFile } from '../files';
 import { STATUS_TEXT } from './Run';
 import type { Prediction } from './Score';
+import { KeyNumbers } from './KeyNumbers';
 import type { Product as P } from './Products';
 
 interface FileRow { id: number; kind: string; file_name: string; size_bytes: number; part_count: number; content_type: string; created_at: string; current: boolean; sha256: string }
@@ -129,6 +130,9 @@ export function Product({ me }: { me: Me }) {
         )}
       </div>
 
+      <h3>Key numbers (parts generator)</h3>
+      <KeyNumbers productId={d.product.id} canEdit={edit} onSaved={load} />
+
       <h3>Files</h3>
       <table>
         <thead><tr><th>Kind</th><th>File</th><th>Size</th><th>Uploaded</th><th /></tr></thead>
@@ -146,7 +150,7 @@ export function Product({ me }: { me: Me }) {
               </td>
             </tr>
           ))}
-          {!d.files.length && <tr><td colSpan={5} className="muted">No files yet. A run needs at least the drawing (DWG) and the parts file.</td></tr>}
+          {!d.files.length && <tr><td colSpan={5} className="muted">No files yet. A run needs at least the drawing (DWG) and the parts file (or key numbers).</td></tr>}
         </tbody>
       </table>
       {edit && (

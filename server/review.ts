@@ -33,10 +33,13 @@ export async function acknowledgeNotes(actor: User, productId: number, body: Rec
     clean[id] = reason(text, `note for ${id}`);
   }
   return tx(async (c) => {
-    const cur = await readCurrentJson(c, productId, 'parts');
-    if (!cur) throw new HttpError(409, 'Upload the parts file first: acknowledgements are kept in it (notes_ack).');
+    // Acknowledgements live in the parts file; a product run from key numbers (D-14) keeps them in the key-numbers file.
+    let kind: 'parts' | 'key_numbers' = 'parts';
+    let cur = await readCurrentJson(c, productId, 'parts');
+    if (!cur) { kind = 'key_numbers'; cur = await readCurrentJson(c, productId, 'key_numbers'); }
+    if (!cur) throw new HttpError(409, 'Upload the parts file (or save key numbers) first: acknowledgements are kept in it (notes_ack).');
     const json = { ...cur.json, notes_ack: { ...(cur.json.notes_ack || {}), ...clean } };
-    const f = await storeBytes(c, actor, productId, 'parts', cur.file_name, Buffer.from(JSON.stringify(json, null, 1)),
+    const f = await storeBytes(c, actor, productId, kind, cur.file_name, Buffer.from(JSON.stringify(json, null, 1)),
       `acknowledged ${Object.keys(clean).join(', ')}`);
     return { file: f, acknowledged: Object.keys(clean) };
   });

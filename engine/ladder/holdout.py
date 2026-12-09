@@ -24,7 +24,7 @@ import argparse, contextlib, io, json, os, shutil, statistics, subprocess, sys, 
 from . import settings as ST
 from . import platform_worker as W
 
-FILE_KINDS = ('dwg', 'parts', 'views', 'resolutions', 'conv_resolutions', 'rnd_workbook')
+FILE_KINDS = ('dwg', 'parts', 'key_numbers', 'views', 'resolutions', 'conv_resolutions', 'rnd_workbook')
 
 
 def products(conn, holdout_set):
@@ -34,7 +34,8 @@ def products(conn, holdout_set):
         files = dict(conn.execute(
             """SELECT DISTINCT ON (kind) kind, id FROM product_file WHERE product_id = %s AND deleted_at IS NULL AND status = 'ready'
                 AND kind = ANY(%s) ORDER BY kind, id DESC""", (pid, list(FILE_KINDS))).fetchall())
-        missing = [k for k in ('dwg', 'parts', 'views', 'rnd_workbook') if k not in files] + ([] if sheet else ['R&D sheet name'])
+        missing = ([k for k in ('dwg', 'views', 'rnd_workbook') if k not in files] + ([] if 'parts' in files or 'key_numbers' in files else ['parts file or key numbers'])
+                   + ([] if sheet else ['R&D sheet name']))
         out.append(dict(product_id=pid, code=code, files=files, missing=missing))
     return out
 

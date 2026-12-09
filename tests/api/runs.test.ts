@@ -18,7 +18,7 @@ describe('runs', () => {
     const id = await product(c);
     let r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: {} });
     expect(r.status).toBe(409);
-    expect(r.data.error).toBe('Upload the drawing (DWG) and the parts file and the views file first.');
+    expect(r.data.error).toBe('Upload the drawing (DWG) and the parts file (or key numbers) and the views file first.');
     await upload(c, id, 'dwg', 'a.dwg', Buffer.alloc(10, 1));
     r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 0 } });
     expect(r.status).toBe(201);

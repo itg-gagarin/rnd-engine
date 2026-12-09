@@ -86,6 +86,16 @@ def check_all():
             if word in txt: errs.append(f'schema uses {word.strip(chr(34))}, which structured outputs do not support (use anyOf)')
         print(('NOT OK ' if errs else 'OK     ') + name + ('' if not errs else ':\n  - ' + '\n  - '.join(errs)))
         bad = bad or bool(errs)
+    # parametric templates (D-14 step 4): formulas compile and use known names
+    from .generate import check_template
+    for f in sorted(glob.glob(os.path.join(std, 'templates', '*.json'))):
+        name = os.path.relpath(f, std)
+        try:
+            errs = check_template(json.load(open(f, encoding='utf-8')))
+        except json.JSONDecodeError as e:
+            errs = [f'not valid JSON at line {e.lineno}, column {e.colno}: {e.msg}']
+        print(('NOT OK ' if errs else 'OK     ') + name + ('' if not errs else ':\n  - ' + '\n  - '.join(errs)))
+        bad = bad or bool(errs)
     return 1 if bad else 0
 
 

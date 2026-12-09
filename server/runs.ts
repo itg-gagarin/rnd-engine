@@ -50,7 +50,7 @@ export async function startRun(actor: User, productId: number, body: Record<stri
         WHERE product_id = $1 AND deleted_at IS NULL AND status = 'ready' AND kind NOT IN ('other', 'output')
         ORDER BY kind, id DESC`, [productId]);
     const files: Record<string, number> = Object.fromEntries(cur.rows.map((x) => [x.kind, x.id]));
-    const missing = [!files.dwg && 'the drawing (DWG)', until > 0 && !files.parts && 'the parts file', until >= 4 && !files.views && 'the views file'].filter(Boolean);
+    const missing = [!files.dwg && 'the drawing (DWG)', until > 0 && !files.parts && !files.key_numbers && 'the parts file (or key numbers)', until >= 4 && !files.views && 'the views file'].filter(Boolean);
     if (missing.length) throw new HttpError(409, `Upload ${missing.join(' and ')} first.`);
     if (files.rnd_workbook && until === 5) {
       const sheet = (await c.query('SELECT rnd_sheet FROM product WHERE id = $1', [productId])).rows[0].rnd_sheet;

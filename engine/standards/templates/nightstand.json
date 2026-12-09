@@ -1,0 +1,227 @@
+{
+  "_about": "DRAFT parametric template for nightstands (D-14 step 4). Only slots whose sizes come from rulebook v1 Tier 1 rules or R&D house rules are filled in; everything that needs R&D's construction formula is marked needs_rnd and stops the generator with a list for R&D. Formulas give the DRAWN (net) size and position; the rulebook rules (rung 1) then set the costing size exactly as for a reader's parts file. Change only through a pull request and the holdout gate.",
+  "version": "nightstand-draft-1",
+  "product_type": "nightstand",
+  "status": "draft: carcass formulas missing (R&D)",
+  "slots": [
+    {
+      "role": "drawer_face",
+      "name": "panel muka laci",
+      "asm": "RAKITAN LACI",
+      "foreach": "drawers",
+      "status": "rulebook",
+      "basis": "drawn face size from the key numbers; the face board + 10 rule (N20) is Tier 2: applied only when the buyer table covers it, otherwise flagged",
+      "T": "hr_drawer_face_T",
+      "W": "face_H",
+      "L": "face_W",
+      "qty": "n",
+      "mat": "m",
+      "geo": [
+        [
+          "x0",
+          "x0 + face_W",
+          "0",
+          "hr_drawer_face_T",
+          "z0",
+          "z0 + face_H"
+        ]
+      ]
+    },
+    {
+      "role": "drawer_front",
+      "name": "papan muka - blk laci",
+      "asm": "RAKITAN LACI",
+      "foreach": "drawers",
+      "status": "rulebook",
+      "basis": "Tier 1: box front / back = face - offset, height = face - offset (rule N19, house rules drawer_front_minus, drawer_height_minus)",
+      "T": "12",
+      "W": "face_H - hr_drawer_height_minus",
+      "L": "face_W - hr_drawer_front_minus",
+      "qty": "2 * n",
+      "mat": "l",
+      "geo": [
+        [
+          "x0 + hr_drawer_front_minus / 2",
+          "x0 + face_W - hr_drawer_front_minus / 2",
+          "hr_drawer_face_T",
+          "hr_drawer_face_T + 12",
+          "z0 + hr_drawer_height_minus / 2",
+          "z0 + face_H - hr_drawer_height_minus / 2"
+        ],
+        [
+          "x0 + hr_drawer_front_minus / 2",
+          "x0 + face_W - hr_drawer_front_minus / 2",
+          "hr_drawer_face_T + box_depth - 12",
+          "hr_drawer_face_T + box_depth",
+          "z0 + hr_drawer_height_minus / 2",
+          "z0 + face_H - hr_drawer_height_minus / 2"
+        ]
+      ]
+    },
+    {
+      "role": "drawer_side",
+      "name": "papan samp laci",
+      "asm": "RAKITAN LACI",
+      "foreach": "drawers",
+      "status": "rulebook",
+      "basis": "Tier 1: box sides run the full box depth (rule N19)",
+      "T": "12",
+      "W": "face_H - hr_drawer_height_minus",
+      "L": "box_depth",
+      "qty": "2 * n",
+      "mat": "l",
+      "geo": [
+        [
+          "x0 + hr_drawer_front_minus / 2",
+          "x0 + hr_drawer_front_minus / 2 + 12",
+          "hr_drawer_face_T",
+          "hr_drawer_face_T + box_depth",
+          "z0 + hr_drawer_height_minus / 2",
+          "z0 + face_H - hr_drawer_height_minus / 2"
+        ],
+        [
+          "x0 + face_W - hr_drawer_front_minus / 2 - 12",
+          "x0 + face_W - hr_drawer_front_minus / 2",
+          "hr_drawer_face_T",
+          "hr_drawer_face_T + box_depth",
+          "z0 + hr_drawer_height_minus / 2",
+          "z0 + face_H - hr_drawer_height_minus / 2"
+        ]
+      ]
+    },
+    {
+      "role": "drawer_bottom",
+      "name": "papan dasar laci",
+      "asm": "RAKITAN LACI",
+      "foreach": "drawers",
+      "status": "rulebook",
+      "basis": "Tier 1: bottom = box - 12 on both sides, MDF 3 (rule N19, house rule drawer_bottom_minus)",
+      "T": "3",
+      "W": "box_depth - hr_drawer_bottom_minus",
+      "L": "face_W - hr_drawer_front_minus - hr_drawer_bottom_minus",
+      "qty": "n",
+      "mat": "m"
+    },
+    {
+      "role": "drawer_klos150",
+      "name": "klos 150 laci",
+      "asm": "RAKITAN LACI",
+      "foreach": "drawers",
+      "status": "rulebook",
+      "basis": "Tier 1: 4 klos 150 per drawer, 6 when wider than 650 (rule S12); section = house rule small_klos_section",
+      "T": "hr_small_klos_section",
+      "W": "hr_small_klos_section",
+      "L": "150",
+      "qty": "hr_drawer_klos150_per_drawer * n",
+      "mat": "MX"
+    },
+    {
+      "role": "drawer_klos",
+      "name": "klos segitiga laci",
+      "status": "needs_rnd",
+      "needs": "corner klos section and length (count is Tier 1: 8 per drawer, rule S11)"
+    },
+    {
+      "role": "drawer_support",
+      "name": "frame support tengah laci",
+      "status": "needs_rnd",
+      "needs": "support section (length and count are Tier 1, rule S13; width is a buyer value)"
+    },
+    {
+      "role": "top_skin",
+      "name": "skin top",
+      "asm": "RAKITAN PANEL TOP",
+      "status": "rulebook",
+      "basis": "rule N18: top skin MDF 6 + 10, two skins",
+      "T": "hr_top_skin_T",
+      "W": "D",
+      "L": "W",
+      "qty": "2",
+      "mat": "m",
+      "geo": [
+        [
+          "0",
+          "W",
+          "0",
+          "D",
+          "H - hr_top_skin_T",
+          "H"
+        ],
+        [
+          "0",
+          "W",
+          "0",
+          "D",
+          "H - top_T",
+          "H - top_T + hr_top_skin_T"
+        ]
+      ]
+    },
+    {
+      "role": "top_core_long",
+      "name": "penebal top (panjang)",
+      "status": "needs_rnd",
+      "needs": "core strip width and layout (2 x 15 layers is rule N18)"
+    },
+    {
+      "role": "top_core_cross",
+      "name": "penebal top (lebar)",
+      "status": "needs_rnd",
+      "needs": "cross strip width and count"
+    },
+    {
+      "role": "side_skin",
+      "name": "skin samping",
+      "status": "needs_rnd",
+      "needs": "side panel build: skin, frame members, which height (carcass or full)"
+    },
+    {
+      "role": "side_frame_long",
+      "name": "frame samping (tegak)",
+      "status": "needs_rnd",
+      "needs": "side frame member widths and joints"
+    },
+    {
+      "role": "back_panel",
+      "name": "panel belakang",
+      "status": "needs_rnd",
+      "needs": "back build: framed or panel, frame +10 or equal (Tier 2 per buyer)"
+    },
+    {
+      "role": "front_rail_top",
+      "name": "rel depan atas",
+      "status": "needs_rnd",
+      "needs": "front frame: rail and stile sections"
+    },
+    {
+      "role": "runner_holder",
+      "name": "frame peluncur laci",
+      "status": "needs_rnd",
+      "needs": "runner frame section and position"
+    },
+    {
+      "role": "dust_panel",
+      "name": "panel debu",
+      "status": "needs_rnd",
+      "needs": "dust panel: present or not, board"
+    },
+    {
+      "role": "base_front",
+      "name": "base / plint",
+      "status": "needs_rnd",
+      "needs": "base build: frame or plinth, members"
+    },
+    {
+      "role": "foot",
+      "name": "kaki",
+      "status": "needs_rnd",
+      "needs": "foot type: turned, square, K/D; blank sizes"
+    },
+    {
+      "role": "skid_long",
+      "name": "skid",
+      "status": "needs_rnd",
+      "needs": "skid width (15 thick x carton size is Tier 1, rule S04; width is a buyer value)"
+    }
+  ]
+}

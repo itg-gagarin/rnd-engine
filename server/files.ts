@@ -23,6 +23,7 @@ export const KINDS = {
   resolutions: { label: 'Resolutions for unexplained lines (JSON)', ext: ['.json'], json: true },
   conv_resolutions: { label: 'Resolutions for hatched sections (JSON)', ext: ['.json'], json: true },
   rnd_workbook: { label: 'R&D costing workbook (Excel)', ext: ['.xlsx', '.xlsm'], json: false },
+  key_numbers: { label: 'Key numbers (JSON, for the parts generator)', ext: ['.json'], json: true },
   other: { label: 'Other', ext: [] as string[], json: false },
 } as const;
 export type Kind = keyof typeof KINDS;
@@ -44,6 +45,7 @@ export function checkJson(kind: Kind, text: string): string | null {
   }
   if (kind === 'views' && (!j || typeof j !== 'object' || Array.isArray(j))) return 'a views file must be a JSON object';
   if ((kind === 'resolutions' || kind === 'conv_resolutions') && !Array.isArray(j)) return 'a resolutions file must be a JSON list [ ... ]';
+  if (kind === 'key_numbers' && (!j || typeof j !== 'object' || !j.size || !j.product_type)) return 'a key-numbers file needs "product_type" and "size"';
   return null;
 }
 

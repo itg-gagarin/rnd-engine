@@ -22,7 +22,8 @@ PART_SIZE = 3 * 1024 * 1024          # same as server/files.ts
 KEEP_RUNS_WITH_OUTPUTS = 3           # D-12
 CONTENT_TYPES = {'.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.png': 'image/png', '.json': 'application/json',
                  '.md': 'text/markdown', '.dxf': 'image/vnd.dxf', '.csv': 'text/csv'}
-INPUT_NAMES = {'parts': 'parts.json', 'views': 'views.json', 'resolutions': 'resolutions.json', 'conv_resolutions': 'conv_resolutions.json'}
+INPUT_NAMES = {'parts': 'parts.json', 'views': 'views.json', 'resolutions': 'resolutions.json', 'conv_resolutions': 'conv_resolutions.json',
+               'key_numbers': 'key_numbers.json'}
 
 
 def connect():

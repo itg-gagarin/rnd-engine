@@ -145,7 +145,31 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
             open(os.path.join(out, 'notes_to_read.md'), 'w', encoding='utf-8').write(notes_md(inv))
             S['outputs'] = ['notes_to_read.md', 'work/inventory.json', 'work/img/']
         return finish()
-    if bom is None: raise SystemExit('product.json has no "bom" (parts file): write it first (docs/engine/READER_GUIDE.md), or run with --until 0 to list the notes.')
+    # ---------------- steps 3-4 (D-14): no parts file, but key numbers -> parts from the template; rules size them below
+    if bom is None and J.get('key_numbers'):
+        from . import generate as GEN
+        try:
+            g = GEN.generate(_load(_rel(base, J['key_numbers'])))
+        except GEN.TemplateError as e:
+            S['blocked'] = f'key numbers / template: {e}'; return finish()
+        json.dump(g, open(os.path.join(out, 'generated_parts.json'), 'w'), indent=1, default=str)
+        done('3-4 generate', template=g['bom']['generated_from']['template'], generated=g['generated'], missing=len(g['missing']))
+        if g['missing']:
+            S['blocked'] = ("R&D formulas missing in the template for: " + '; '.join(f"{m['role']} ({m['why']})" for m in g['missing'])[:900] +
+                            ' - add them to standards/templates (pull request + holdout gate), or upload a parts file')
+            return finish()
+        bom = g['bom']
+    if bom is None and gw is not None and inv:
+        from . import generate as GEN
+        try:
+            k3 = GEN.suggest(inv, gw, dwg_sha)
+        except BudgetExceeded as e:
+            S['blocked'] = f'Claude: {e}'; return finish()
+        json.dump(k3, open(os.path.join(out, 'key_numbers_suggestion.json'), 'w'), indent=1, default=str)
+        done('3 key numbers (Claude)', status=k3['status'])
+        S['blocked'] = 'no parts file and no key numbers: confirm the key numbers on the Product page (Claude suggestion in key_numbers_suggestion.json) or upload a parts file'
+        return finish()
+    if bom is None: raise SystemExit('product.json has no "bom" (parts file) and no "key_numbers": write one first (docs/engine/READER_GUIDE.md), or run with --until 0 to list the notes.')
     rungs = [0, 1, 2]
     if not inv and allow_no_dwg:
         rungs = [1, 2]

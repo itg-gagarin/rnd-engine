@@ -1,0 +1,29 @@
+# Checks that the ANTHROPIC_API_KEY secret works: one short call ("Reply with the single word OK").
+# Sends no drawing content and prints only ok / model / the one-word reply, never the key.
+# Start it from GitHub > Actions > claude-check > Run workflow, after adding the secret
+# (Settings > Secrets and variables > Actions > New repository secret, name ANTHROPIC_API_KEY).
+name: claude-check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the Claude client
+        run: pip install -q "anthropic>=2.18"
+      - name: Is the secret set?
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: '[ -n "$ANTHROPIC_API_KEY" ] || { echo "ANTHROPIC_API_KEY is not set: add it in Settings > Secrets and variables > Actions"; exit 1; }'
+      - name: One short call to Claude
+        working-directory: engine
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m ladder.llm ping

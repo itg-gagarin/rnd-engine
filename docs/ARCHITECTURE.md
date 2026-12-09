@@ -160,3 +160,29 @@ R&D's 8-10 holdout products; DX lead approval of D-02 (with the amendment for dr
 4. **Cost controls before the first real run:** set `llm.budget_usd_per_run` (0 = no cap today) and `gate.max_cost_usd_per_run` on the Tuning screen. `llm.max_tokens_per_run` is 200,000 by default. Check `engine/standards/llm_prices.json` against the live pricing page.
 5. **First live trial:** start one synthetic run with "Ask Claude" and compare the Claude card's tokens and cost with the estimate (frozen prefix about 7,700 tokens: about 0.03 USD uncached, 0.0015 USD from the prompt cache, per call on Claude Opus 5.5).
 6. **Refusals:** server-side fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) re-runs a declined request on another model; if the whole chain declines, the question goes to a person. Switch off with `llm.use_fallbacks`.
+
+## 10. Multi-agent run (owner's diagram, 9 Dec 2026; proposed as D-20, waiting for approval)
+Input: the buyer DWG only (plus the files in `engine/standards/`). Six steps in the worker; Claude only in steps 2, 3 and 5, always through the gateway (9.1); every Claude answer is checked by code before it is used.
+
+| Step | Diagram | What exists | What is new | Blocked by |
+|---|---|---|---|---|
+| 1 Extract (code) | lines, dimensions, text from DWG + DXF -> `entities.json` | `inventory.py` (texts, pictures, counts), DWG lines for the redraw; views come from a hand-written views file | one `entities.json`: texts, **dimension values**, lines, split **per sheet** (layout or title-block frame); views found from the sheets where possible, else the views file is still asked for | none |
+| 2 Reader agents | one per sheet, in parallel; each fact must quote a DWG text -> `facts.json` | `notes_reader.py`: one call per file, suggestions only | per-sheet calls (parallel, Batch for regression); **citation check in code**: a fact whose quote is not in `entities.json` is dropped and listed | D-02 amendment (drawing content) |
+| 3 Planner agent | 10-15 key numbers with evidence; each must equal a DWG dimension -> `plan.json` | `generate.suggest` (suggestion only) + key numbers form | **dimension check in code** (equal to a dimension value within 0.5 mm, or the sum of a chain shown in the evidence); checked numbers go to step 4, unchecked ones become questions | D-02 amendment |
+| 4 Generate + redraw (code) | parts from R&D formulas, redraw over the DWG -> `parts.json` + exceptions | `generate.py`, stage 4 reconcile | nothing new in code | **R&D's carcass formulas** (template draft) |
+| 5 Resolve loop | one resolver per exception; geometry gate keeps or undoes; at most 2 rounds; leftovers -> questions | `exceptions.py`: crops + proposals, a person accepts | the loop and the **geometry gate**: each proposed change is tried on a copy, stage 4 is run again, and the change is kept only if unexplained items fall and none are added | D-02 amendment; who accepts (D-20 question 2) |
+| 6 Cost (code) | R&D formulas, price book, LibreOffice -> `MBF.xlsx`, price marked unvalidated | stage 5 | nothing new | none |
+| Web | upload DWG, Start run; blocked panel (person answers -> run again); run page | Costing studio (D-19), review panel (P4), run page | studio accepts a **DWG alone** (parts and views files become optional); run page shows the six steps; questions from steps 3 and 5 in the blocked panel | step 4 formulas for a priced result |
+| Shared | Neon, Anthropic API, Langfuse, GitHub | Neon (`llm_call` log: tokens, cost per step), GitHub settings PRs + CI | score per run beside its cost on the Admin screen | **Langfuse is a new vendor** (D-15 kept it out; DX lead approval needed, and it would receive prompt text that holds drawing content) |
+| Offline evaluation | holdout 8-10 blind products, `ladder.score`, regress each prompt / settings PR | `holdout.py`, `holdout-gate.yml` (D-16) | nothing new | R&D's holdout products; private repository |
+
+### 10.1 Where the Claude API key goes
+- **Hosted runs:** GitHub > repository Settings > Secrets and variables > Actions > New repository secret, name `ANTHROPIC_API_KEY`. Check it with GitHub > Actions > `claude-check` > Run workflow (one short call, no drawing content; the log shows `"ok": true` and the model, never the key).
+- **A computer:** `python -m ladder.setkey` (hidden prompt, saved in the gitignored `.env`), then `python -m ladder.llm ping`.
+- **Not** in Vercel (the platform's API never calls Claude), the Tuning screen, any file in the repository, or chat.
+
+### 10.2 Risks
+- Without R&D's construction formulas, step 4 stops every DWG-only run: the agents in steps 2-3 then produce facts and key numbers but no price. Runs with a parts file keep working as today.
+- Steps 2, 3 and 5 all send drawing content; until the DX lead approves the D-02 amendment, `llm.send_drawing_content` stays false and these steps are skipped (the run falls back to the parts and views files).
+- Per-sheet vision calls are the largest token cost; set `llm.budget_usd_per_run` before the first live run and measure on synthetic files first.
+- The geometry gate checks that lines are explained, not that sizes match R&D: a kept change can still be wrong. Results stay marked unvalidated until the holdout gate (D-06) is passed.

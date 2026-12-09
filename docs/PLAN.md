@@ -46,6 +46,16 @@ Approved 9 Dec 2026 and built the same day. What remains is input, not code: the
 | E5 | Step 6: only the step-5 exceptions, with crops, go to Claude; answers become proposals on the run page | fewer, targeted questions per run | E1, E3, E4 | **built; off until the D-02 amendment** |
 | E6 | Cost trial: Claude Opus 5.5 at lower effort, then Claude Haiku 5.5, for simple flags, kept only if the development set shows no drop | lower cost per run | E1, E2 | **built (`ladder.holdout compare`); needs the key and the holdout set** |
 
+## Multi-agent slices (D-20, proposed 9 Dec 2026; architecture in `docs/ARCHITECTURE.md` section 10) - waiting for owner approval
+| # | Slice | What a user can try | Needs | Status |
+|---|---|---|---|---|
+| M0 | Claude key: GitHub secret + `claude-check` workflow | Actions > claude-check shows "ok" | owner adds the secret | workflow built |
+| M1 | Step 1 `entities.json`: texts, dimension values, lines per sheet; views found from sheets where possible | the run page lists sheets and dimensions found | none | planned |
+| M2 | Step 2 reader agents per sheet with citation check -> `facts.json` | notes pre-filled with the DWG text each fact quotes | M1, D-02 amendment | planned |
+| M3 | Step 3 planner with dimension check -> `plan.json`; unchecked numbers become questions | key numbers filled from the drawing, each with its dimension | M1, D-02 amendment | planned |
+| M4 | Step 5 resolve loop with geometry gate (2 rounds, leftovers -> questions) | fewer questions in the blocked panel; each kept change shows its before / after check | D-02 amendment; D-20 question 2 | planned |
+| M5 | Studio: DWG alone; six steps on the run page; questions in the blocked panel | drop one DWG and press Start | M1-M4; R&D formulas for a price | planned |
+
 ## Platform risks
 - The repository is public today (D-07): the engine job cannot run safely in GitHub Actions until it is private.
 - Without slice P8, someone still writes the parts file outside the platform; the platform speeds up review and costing, not the reading of the drawing.

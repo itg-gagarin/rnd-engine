@@ -1,7 +1,7 @@
 # Platform setup (screens + API)
 For the builder. Claude Code never connects to production and never sees secret values (CLAUDE.md section 5).
 
-## 1. Run it on your computer
+## 1. Run it on your computer (optional; developers)
 Needs Node.js 22 and PostgreSQL 16 (or a Neon **branch**, never the production branch).
 ```
 npm ci
@@ -14,17 +14,48 @@ Log in with your email and the `DEV_LOGIN_PASSWORD`.
 
 Checks: `npm run typecheck`, `npm test` (needs `TEST_DATABASE_URL`, a database whose name ends in `_test`: the tests wipe it), `npm run build`.
 
-## 2. Vercel (preview links)
-1. Vercel: Add New > Project > import this GitHub repository. Framework "Vite" is read from `vercel.json`; build `npm run build`, output `dist`.
-2. Neon: create the project in **Singapore**; create a branch `preview` for preview links.
-3. Vercel > Settings > Environment Variables, for **Preview** (and Development):
-   - `DATABASE_URL` = the `preview` branch's pooled connection string
-   - `SESSION_SECRET` = `openssl rand -hex 32`
-   - `AUTH_MODE` = `dummy`
-   - `DEV_LOGIN_PASSWORD` = a long shared password, given to testers in person
-4. On your computer, with `DATABASE_URL` pointing at the same Neon branch: `npm run db:migrate`, then `npm run db:add-admin -- ...`.
-5. Keep Vercel's **Deployment Protection** on for previews, so only people logged in to your Vercel team can open them. This matters while the login is a shared password (D-11).
-6. Open the preview link, check `/api/health` shows `"ok": true`, then log in.
+## 2. Neon and Vercel: a preview link, by clicks only (about 20 minutes)
+Done by the account owner, in your own accounts (CLAUDE.md section 4). No terminal needed: the preview build creates the
+tables and your first admin by itself (`scripts/vercel-build.ts`). Screen names below can differ slightly as Neon and Vercel
+change their sites.
+
+**A. Neon (database)**
+1. Go to neon.tech and sign up with your ITG Google account (two-step login on).
+2. Create a project: name `integra-mbf`, newest PostgreSQL version, region **AWS Asia Pacific (Singapore)**.
+3. Open **Branches** > **Create branch**: name `preview`, from `main`. Previews only ever use this branch.
+4. Open the `preview` branch > **Connect**. Choose **Pooled connection**, copy the connection string (starts with
+   `postgresql://`, ends with `sslmode=require`). Keep the window open; paste it only into Vercel (step B5).
+5. Note the storage your plan allows (Settings / Billing); you need it for `DB_STORAGE_LIMIT_MB`.
+
+**B. Vercel (screens and API)**
+1. Go to vercel.com and sign up **with GitHub**, using the account that holds `itg-gagarin/rnd-engine`.
+2. **Add New** > **Project** > import `rnd-engine` (allow Vercel's GitHub app to see the repository if asked).
+3. Leave framework, build and output as detected (they come from `vercel.json`). Do not deploy yet if the screen lets you
+   add variables first; if it deploys at once, that first deployment is fine to ignore.
+4. **Settings > Git > Production Branch**: type `main` and save. The repository has no `main` yet, so the working branch
+   (`claude/eloquent-heisenberg-qnqrce`) deploys as a **preview**, never as production.
+5. **Settings > Environment Variables**. Add each one with only **Preview** ticked:
+   | Name | Value |
+   |---|---|
+   | `DATABASE_URL` | the Neon `preview` pooled connection string (A4) |
+   | `SESSION_SECRET` | a random text of at least 32 characters (a password manager's generator is fine) |
+   | `AUTH_MODE` | `dummy` |
+   | `DEV_LOGIN_PASSWORD` | the shared test password, at least 12 characters; give it to testers in person |
+   | `BOOTSTRAP_ADMIN_EMAIL` | your work email: the first admin, created on the first preview build |
+   | `BOOTSTRAP_ADMIN_NAME` | your name |
+   | `DB_STORAGE_LIMIT_MB` | your Neon plan's storage in MB (A5) |
+6. **Settings > Deployment Protection**: keep **Vercel Authentication** on for previews (only people in your Vercel team can
+   open them; the test login is a shared password, D-11).
+7. **Deployments**: open the newest deployment of the working branch > **Redeploy** (or ask Claude Code to push a commit).
+   In the build log you should see `applied 001_users_and_audit.sql` ... `006_...` and `first admin created`.
+8. Open the preview link. Check `<preview link>/api/health` shows `"ok": true`, then log in with your email and the test password.
+
+**What works on the preview, and what not yet**
+- Everything on the screens: people, products, uploads, prediction, key numbers, tuning proposals (saved for download), admin.
+- **Engine runs stay "Waiting for the engine"** until a worker takes them: GitHub Actions needs the private repository and the
+  secrets (section 3), or someone runs `python -m ladder.platform_worker --poll` on a computer with `DATABASE_URL` set to the
+  same Neon `preview` branch.
+- **Production** (the `main` branch) is deliberately not set up: the test login refuses to work there until Google login (P1b).
 
 ## 3. Engine runs (slice P3)
 The "Start run" button queues a run. Something must then run the engine:
@@ -53,7 +84,7 @@ Either way the worker prints only the run number and status; the engine's messag
 Without GitHub connected, the Tuning screen saves a proposal and offers the new `engine_settings.json` to download; a person commits it on a branch and opens a pull request.
 To let the screen open the pull request itself: make a second fine-grained GitHub token for this repository only, with **Contents: read and write** and **Pull requests: read and write**, and put it in Vercel as `GITHUB_TUNING_TOKEN` (with `GITHUB_REPOSITORY` and `ENGINE_WORKFLOW_REF` as for engine runs). It is kept apart from `GITHUB_DISPATCH_TOKEN` so each token can do as little as possible. The pull request still needs review, `python -m ladder.regress` and a merge before the engine uses the new values (D-13).
 
-When someone changes the settings list in `engine/ladder/settings.py`, run `python tools/platform/export_settings_schema.py` from `engine/` and commit `server/engine_settings.schema.json` (a test fails until then).
+When someone changes the settings list in `engine/ladder/settings.py`, run `python tools/platform/export_settings_schema.py` from `engine/` and commit `server/engine_settings.schema.ts` (a test fails until then).
 
 **Production:** the test login refuses to work there on purpose. Production waits for Google login (plan slice P1b).
 

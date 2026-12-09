@@ -1,4 +1,4 @@
-"""Write server/engine_settings.schema.json: every tunable setting with its default, safe range and meaning, taken from
+"""Write server/engine_settings.schema.ts: every tunable setting with its default, safe range and meaning, taken from
 ladder/settings.py SPEC. The platform's Tuning screen checks values against this file (it cannot run Python).
 Run from engine/ after changing SPEC:  python tools/platform/export_settings_schema.py
 engine/tests/test_settings_schema.py fails when the file is out of date."""
@@ -6,7 +6,7 @@ import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.abspath(os.path.join(HERE, '..', '..'))
-OUT = os.path.abspath(os.path.join(ENGINE, '..', 'server', 'engine_settings.schema.json'))
+OUT = os.path.abspath(os.path.join(ENGINE, '..', 'server', 'engine_settings.schema.ts'))
 sys.path.insert(0, ENGINE)
 
 
@@ -22,7 +22,9 @@ def schema():
 
 
 def text():
-    return json.dumps(schema(), indent=2) + '\n'
+    # a plain TypeScript module (not a .json import), so every bundler, Vercel's included, can load it
+    return ('// GENERATED from engine/ladder/settings.py by engine/tools/platform/export_settings_schema.py - do not edit by hand.\n'
+            'const schema = ' + json.dumps(schema(), indent=2) + ' as const;\nexport default schema;\n')
 
 
 if __name__ == '__main__':

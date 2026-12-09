@@ -9,7 +9,8 @@
     "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.web.json",
     "test": "vitest run",
     "db:migrate": "tsx scripts/migrate.ts",
-    "db:add-admin": "tsx scripts/add-admin.ts"
+    "db:add-admin": "tsx scripts/add-admin.ts",
+    "vercel-build": "tsx scripts/vercel-build.ts"
   },
   "engines": {
     "node": ">=20"

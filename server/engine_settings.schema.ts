@@ -1,4 +1,5 @@
-{
+// GENERATED from engine/ladder/settings.py by engine/tools/platform/export_settings_schema.py - do not edit by hand.
+const schema = {
   "ladder": {
     "max_passes_per_rung": {
       "type": "number",
@@ -381,4 +382,5 @@
       "meaning": "Merge gate: median cost per run in USD; 0 = not set (cost is reported, not gated)."
     }
   }
-}
+} as const;
+export default schema;

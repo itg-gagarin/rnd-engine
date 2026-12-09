@@ -2,7 +2,6 @@
 engine/
 docs/
 tests/
-scripts/
 .github/
 .claude/
 *.md

@@ -1,4 +1,4 @@
-"""The platform's copy of the settings ranges (server/engine_settings.schema.json) must match ladder/settings.py SPEC.
+"""The platform's copy of the settings ranges (server/engine_settings.schema.ts) must match ladder/settings.py SPEC.
 If this fails: python tools/platform/export_settings_schema.py, and commit the file."""
 import os, sys, unittest
 

@@ -1,10 +1,10 @@
 // The Tuning screen (slice P7, D-13). Rules (tests in tests/api/tuning.test.ts):
-//  - only settings listed in engine_settings.schema.json (exported from the engine's ladder/settings.py) can change
+//  - only settings listed in engine_settings.schema.ts (exported from the engine's ladder/settings.py) can change
 //  - numbers stay inside the safe range, with the same message as `python -m ladder.tune check`
 //  - a change needs a reason of at least 10 characters, and at least one value must really change
 //  - nothing changes the engine directly: a pull request is opened for review (or, without GitHub, the new file is
 //    saved for a person to commit). The reviewer runs `ladder.regress` before merging (docs/engine/TUNING.md).
-import schema from './engine_settings.schema.json' with { type: 'json' };
+import schema from './engine_settings.schema.js';
 import { audit } from './audit.js';
 import { db, tx } from './db.js';
 import { openSettingsPR, readSettings, tuningConfig } from './github.js';

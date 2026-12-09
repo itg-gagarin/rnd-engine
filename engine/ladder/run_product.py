@@ -190,7 +190,12 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
             d = AG.run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=views, res=res, cres=cres, mark=mark)
         except BudgetExceeded as e:
             S['blocked'] = f'Claude: {e}'; return finish()
-        for k, v in d['stages'].items(): done(k, **v)
+        names = list(d['stages'])
+        for k, v in d['stages'].items():
+            if d.get('blocked') and k == names[-1]:
+                S['stages'][k] = v; mark(k, 'stopped', **v)        # the step that stopped the draft
+            else:
+                done(k, **v)
         S['questions'] = d['questions']
         if d.get('blocked'):
             S['blocked'] = d['blocked']; return finish()

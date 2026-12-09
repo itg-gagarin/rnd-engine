@@ -20,7 +20,6 @@ export function Admin() {
   const s = d.storage, pct = Math.round(100 * s.share);
   return (
     <section>
-      <h2>Admin</h2>
       <div className="card">
         <h3>Database space</h3>
         <div className="meter"><span className={s.warn ? 'warn' : ''} style={{ width: `${Math.min(100, pct)}%` }} /></div>
@@ -35,7 +34,7 @@ export function Admin() {
         <p className="muted">{d.counts.products} products · {d.counts.users} people · runs: {Object.entries(d.runs).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}</p>
       </div>
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Claude, last 30 days</h3>
+        <h3 style={{ marginTop: 0 }}>AI tokens, last 30 days</h3>
         <p>{d.claude.calls} questions in {d.claude.runs} runs · {d.claude.cache_hits} from the answer cache · {d.claude.tokens.toLocaleString()} tokens ·{' '}
           <b>{d.claude.cost_usd.toFixed(2)} USD</b> · median per run {d.claude.median_cost_usd_per_run == null ? '-' : `${d.claude.median_cost_usd_per_run.toFixed(4)} USD`}
           {d.claude.problems > 0 && <span className="error"> · {d.claude.problems} declined, invalid or failed</span>}</p>

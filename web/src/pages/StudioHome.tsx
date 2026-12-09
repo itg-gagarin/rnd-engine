@@ -23,12 +23,13 @@ export const STATUS_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'in
 
 // The engine's flow (owner's diagram, D-20): code steps in sage, Claude steps in amber. step: how far a run is.
 const STEPS: [string, string, string, 'code' | 'agent'][] = [
-  ['extract', 'Extract', 'lines, dimensions, texts from DWG + DXF', 'code'],
-  ['readers', 'Reader agents', 'one per sheet; each fact quotes the drawing', 'agent'],
-  ['planner', 'Planner agent', 'views + key numbers, each tied to a dimension', 'agent'],
-  ['draft', 'Draft + redraw', 'parts from known products, redrawn over the DWG', 'agent'],
-  ['resolve', 'Resolve loop', 'fixes kept only if the drawing confirms them', 'agent'],
-  ['cost', 'Cost', 'rules, buyer table, price book, LibreOffice', 'code'],
+  ['extract', 'Extract', 'lines, dimensions and texts from the DWG', 'code'],
+  ['readers', 'Reader agents', 'one per sheet; every fact quotes the drawing', 'agent'],
+  ['planner', 'Planner agent', 'views, size and key numbers, tied to dimensions', 'agent'],
+  ['draft', 'Drafter agent', 'the first breakdown, patterned on known products', 'agent'],
+  ['resolve', 'Redraw & reconcile', 'parts over the drawing; the resolver fixes what does not fit', 'agent'],
+  ['rebreak', 'Re-breakdown', "R&D's rules, buyer habits, final check", 'code'],
+  ['cost', 'Costing', 'price book, MBF recalculated in LibreOffice', 'code'],
 ];
 export function Flow({ step, compact }: { step?: 'queued' | 'running' | 'done' | 'idle'; compact?: boolean }) {
   return (
@@ -40,7 +41,7 @@ export function Flow({ step, compact }: { step?: 'queued' | 'running' | 'done' |
             <span className={cn('mt-0.5 h-9 w-1 shrink-0 rounded-full', kind === 'agent' ? 'bg-[#d9a441]' : 'bg-sage-2', state === '' && step && step !== 'idle' && 'opacity-30')} />
             <span className="min-w-0">
               <span className="flex items-center gap-2 text-[13.5px] font-semibold">{t}
-                <Badge variant={kind === 'agent' ? 'warning' : 'success'} className="!px-1.5 !py-0 text-[10px]">{kind === 'agent' ? 'Claude' : 'code'}</Badge></span>
+                <Badge variant={kind === 'agent' ? 'warning' : 'success'} className="!px-1.5 !py-0 text-[10px]">{kind === 'agent' ? 'AI agent' : 'code'}</Badge></span>
               <span className="block text-xs text-muted-foreground">{d}</span>
             </span>
           </li>
@@ -146,7 +147,7 @@ export function StudioHome({ me }: { me: Me }) {
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Costings this month" value={String(stats.thisMonth)} sub={`${recent.length} in the library`} side={stats.prices.length > 1 ? <Bars values={stats.prices} /> : undefined} />
         <Stat label="Last selling price" value={stats.last ? `$${stats.last.selling!.toFixed(2)}` : '-'} sub={stats.last?.code} icon={<CircleDollarSign className="size-5" />} />
-        {spend ? <Stat label="Claude spend, 30 days" value={`$${spend.cost_usd.toFixed(2)}`} sub={`${spend.tokens.toLocaleString()} tokens · $${spend.all_time.cost_usd.toFixed(2)} since start`} icon={<Bot className="size-5" />} />
+        {spend ? <Stat label="AI spend, 30 days" value={`$${spend.cost_usd.toFixed(2)}`} sub={`${spend.tokens.toLocaleString()} tokens · $${spend.all_time.cost_usd.toFixed(2)} since start`} icon={<Bot className="size-5" />} />
                : <Stat label="Needs a person" value={String(stats.needs)} sub="blocked costings" icon={<Bot className="size-5" />} />}
         <Stat tone="sage" label="Engine" value={stats.active ? `${stats.active} working` : 'Ready'} sub={stats.needs ? `${stats.needs} waiting for a person` : 'GitHub Actions worker'} side={<Wave light />} />
       </div>
@@ -175,7 +176,7 @@ export function StudioHome({ me }: { me: Me }) {
                 </div>
                 <label className="!flex !cursor-pointer items-start gap-3 rounded-xl bg-secondary p-3 !text-sm !text-foreground">
                   <Checkbox checked={useLlm} onCheckedChange={(v) => setUseLlm(v === true)} className="mt-0.5" />
-                  <span><b>Use Claude</b>: draft the breakdown from the drawing alone (or answer open items when you add a parts file). Tokens and USD are shown on the result.</span>
+                  <span><b>Use the AI agents</b>: draft the breakdown from the drawing alone (or answer open items when you add a parts file). Tokens and USD are shown on the result.</span>
                 </label>
                 {files.length > 0 && <p className={cn('!m-0 text-sm', p.ok ? 'text-muted-foreground' : 'text-destructive')}>{busy || p.text}</p>}
                 {pv && (
@@ -207,7 +208,7 @@ export function StudioHome({ me }: { me: Me }) {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>How a costing is made</CardTitle><CardDescription>Code measures and checks; Claude reads and drafts.</CardDescription></CardHeader>
+          <CardHeader><CardTitle>How a costing is made</CardTitle><CardDescription>Code measures and checks; AI agents read, plan, draft and reconcile.</CardDescription></CardHeader>
           <CardContent><Flow /></CardContent>
         </Card>
       </div>
@@ -236,7 +237,7 @@ export function StudioHome({ me }: { me: Me }) {
         <Card className="flex flex-col items-center justify-center gap-3 p-6 text-center">
           <span className="grid size-16 place-items-center rounded-full bg-accent text-primary"><ShieldCheck className="size-8" strokeWidth={1.5} /></span>
           <div className="text-lg font-bold">Checked, not trusted</div>
-          <p className="!m-0 max-w-[260px] text-sm text-muted-foreground">Every costing is a draft for R&amp;D. Compare it with a manual costing to see where the engine went wrong, and accept or edit Claude's drafts.</p>
+          <p className="!m-0 max-w-[260px] text-sm text-muted-foreground">Every costing is a draft for R&amp;D. Compare it with a manual costing to see where the engine went wrong, and accept or edit the AI agents' drafts.</p>
           <Button asChild variant="default"><Link to="/compare" className="!text-white"><Cpu />Compare with manual costings</Link></Button>
         </Card>
       </div>

@@ -1,3 +1,4 @@
+import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
@@ -101,28 +102,26 @@ export function Run({ me }: { me: Me }) {
       {S.score && <ScoreTable score={S.score} prediction={S.prediction} blind={run.blind} />}
 
       {S.stages && (
-        <>
-          <h3>Stages</h3>
+        <CollapsibleCard title="What each step found" description="The engine's own record of every step" meta={`${Object.keys(S.stages).length} steps`} defaultOpen={false}>
           <table>
             <tbody>{Object.entries(S.stages).sort(([a], [b]) => parseFloat(a) - parseFloat(b) || a.localeCompare(b)).map(([k, v]) => <tr key={k}><th className="nowrap">{k}</th><td>{fmt(v)}</td></tr>)}</tbody>
           </table>
-        </>
+        </CollapsibleCard>
       )}
 
-      {pics.length > 0 && (<><h3>Pictures</h3><div className="pics">{pics.map((p) => <Picture key={p.id} file={p} />)}</div></>)}
+      {pics.length > 0 && (<CollapsibleCard title="Pictures" description="The redraw over the drawing, sections and clusters" meta={`${pics.length}`} defaultOpen={false}><div className="pics">{pics.map((p) => <Picture key={p.id} file={p} />)}</div></CollapsibleCard>)}
 
       {outputs.length > 0 && (
-        <>
-          <h3>Files</h3>
+        <CollapsibleCard title="Files" description="Everything the run kept, to download" meta={`${outputs.length} files`} defaultOpen={false}>
           <table>
             <tbody>{outputs.map((o) => (
               <tr key={o.id}><td>{o.file_name}</td><td>{size(o.size_bytes)}</td>
                 <td><button className="link" onClick={() => downloadFile(o).catch((e) => setError(e.message))}>Download</button></td></tr>
             ))}</tbody>
           </table>
-        </>
+        </CollapsibleCard>
       )}
-      {run.log && <details className="log"><summary>Engine messages</summary><pre>{run.log}</pre></details>}
+      {run.log && <CollapsibleCard title="Engine messages" description="The worker's log of this run" defaultOpen={false}><pre className="!m-0">{run.log}</pre></CollapsibleCard>}
     </section>
   );
 }
@@ -133,7 +132,7 @@ function ClaudeCard({ calls, usage }: { calls: LlmCall[]; usage?: { tokens: numb
   const notSent = !calls.length;
   return (
     <div className="card">
-      <h3 style={{ marginTop: 0 }}>Claude</h3>
+      <h3 style={{ marginTop: 0 }}>AI tokens and cost</h3>
       {notSent ? (
         <p className="muted">No call was made. Either nothing needed asking, the API key is not set, or sending drawing content is off
           (setting <code>llm.send_drawing_content</code>, D-02). The stages table says which.</p>
@@ -152,7 +151,7 @@ function ClaudeCard({ calls, usage }: { calls: LlmCall[]; usage?: { tokens: numb
           </details>
         </>
       )}
-      <p className="muted">Claude's answers are suggestions: they never acknowledge a note or resolve a drawing item by themselves.</p>
+      <p className="muted">The AI agents' answers are suggestions: they never acknowledge a note or resolve a drawing item by themselves.</p>
     </div>
   );
 }

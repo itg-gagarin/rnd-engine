@@ -35,14 +35,14 @@ export function Usage() {
   return (
     <div className="grid gap-5">
       <div className="grid gap-5 sm:grid-cols-3">
-        <Card className="p-5"><div className="text-[13px] text-muted-foreground">Spent on Claude, since the start</div><div className="text-[26px] font-bold">{usd(u.total.cost_usd)}</div></Card>
+        <Card className="p-5"><div className="text-[13px] text-muted-foreground">Spent on AI, since the start</div><div className="text-[26px] font-bold">{usd(u.total.cost_usd)}</div></Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Tokens</div><div className="text-[26px] font-bold">{u.total.tokens.toLocaleString()}</div></Card>
-        <Card className="border-transparent bg-gradient-to-br from-[#87a493] to-[#5d8169] p-5 text-white"><div className="text-[13px] text-white/85">Calls to Claude</div>
+        <Card className="border-transparent bg-gradient-to-br from-[#87a493] to-[#5d8169] p-5 text-white"><div className="text-[13px] text-white/85">AI calls</div>
           <div className="text-[26px] font-bold">{u.total.calls}</div><div className="text-xs text-white/75">answers reused from the cache cost nothing</div></Card>
       </div>
 
       <Card>
-        <CardHeader><CardTitle>Per agent</CardTitle><CardDescription>Input is what the agent reads; output includes Claude's thinking. Cache read is the rulebook prefix, billed at 5 %.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Per agent</CardTitle><CardDescription>Input is what the agent reads; output includes the model's thinking. Cache read is the rulebook prefix, billed at 5 %.</CardDescription></CardHeader>
         <CardContent className="pt-0">
           <Table>
             <TableHeader><TableRow><TableHead>Agent</TableHead><TableHead className="text-right">Calls</TableHead><TableHead className="text-right">Input</TableHead><TableHead className="text-right">Cache read</TableHead>
@@ -60,7 +60,7 @@ export function Usage() {
                   <TableCell className="text-right font-mono">{u.total.cost_usd ? `${Math.round((100 * a.cost_usd) / u.total.cost_usd)} %` : '-'}</TableCell>
                 </TableRow>
               ))}
-              {!u.by_agent.length && <TableRow><TableCell colSpan={8} className="text-muted-foreground">No call to Claude yet.</TableCell></TableRow>}
+              {!u.by_agent.length && <TableRow><TableCell colSpan={8} className="text-muted-foreground">No AI call yet.</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
@@ -81,7 +81,7 @@ export function Usage() {
                     <TableCell className="text-right font-mono">{usd(r.cost_usd)}</TableCell>
                   </TableRow>
                 ))}
-                {!u.by_run.length && <TableRow><TableCell colSpan={4} className="text-muted-foreground">No costing has used Claude yet.</TableCell></TableRow>}
+                {!u.by_run.length && <TableRow><TableCell colSpan={4} className="text-muted-foreground">No costing has used the AI agents yet.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </CardContent>

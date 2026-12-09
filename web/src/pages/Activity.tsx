@@ -12,7 +12,6 @@ export function Activity() {
 
   return (
     <section>
-      <h2>Activity</h2>
       <p className="muted">Every change and login, newest first.</p>
       {error && <p className="error">{error}</p>}
       <table>

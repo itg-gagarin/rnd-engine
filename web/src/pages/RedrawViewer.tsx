@@ -1,22 +1,29 @@
 // Interactive redraw: the drawing's lines (grey) with the engine's parts on top, coloured by confidence. Pan with drag,
-// zoom with the wheel, click a part to select it. Drawing coordinates go up; the screen goes down, so y is flipped.
+// zoom with the wheel. Hover a part to see its name; click it to select it (the parts list follows); "Isolate" shows the
+// selected part alone over the drawing. Drawing coordinates go up; the screen goes down, so y is flipped.
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 export interface RView { name: string; box: [number, number, number, number]; lines: number[][]; parts: { id: string; name: string; asm: string; r: number[] }[] }
 type Level = 'high' | 'medium' | 'low' | 'not checked' | null;
 const COLOR: Record<string, string> = { high: '#3f8f5e', medium: '#d09a2c', low: '#c4473a', 'not checked': '#8b938e' };
 
-export function RedrawViewer({ view, levels, selected, onSelect }: { view: RView; levels: Record<string, Level>; selected: string | null; onSelect: (id: string) => void }) {
+export function RedrawViewer({ view, levels, selected, onSelect, isolate, info }: {
+  view: RView; levels: Record<string, Level>; selected: string | null; onSelect: (id: string | null) => void; isolate?: boolean;
+  info?: (id: string) => string;
+}) {
   const [x0, y0, x1, y1] = view.box;
   const pad = 0.04 * Math.max(x1 - x0, y1 - y0);
   const home = useMemo(() => ({ x: x0 - pad, y: -(y1 + pad), w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad }), [x0, y0, x1, y1, pad]);
   const [vb, setVb] = useState(home);
+  const [hover, setHover] = useState<string | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; t: string } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; moved: number } | null>(null);
   useEffect(() => setVb(home), [home]);
 
   const path = useMemo(() => view.lines.map((l) => `M${l[0]} ${-l[1]}L${l[2]} ${-l[3]}`).join(''), [view]);
+  const parts = useMemo(() => [...view.parts].sort((a, b) => Math.abs((b.r[2] - b.r[0]) * (b.r[3] - b.r[1])) - Math.abs((a.r[2] - a.r[0]) * (a.r[3] - a.r[1]))), [view]);   // big first: small parts stay clickable on top
+  const selRects = parts.filter((p) => p.id === selected);
   const toWorld = (cx: number, cy: number) => {
     const b = svg.current!.getBoundingClientRect();
     const s = Math.max(vb.w / b.width, vb.h / b.height);         // preserveAspectRatio meet
@@ -33,7 +40,13 @@ export function RedrawViewer({ view, levels, selected, onSelect }: { view: RView
     el.addEventListener('wheel', stop, { passive: false });
     return () => el.removeEventListener('wheel', stop);
   }, []);
-  const stroke = vb.w / 1400;
+  const zoomTo = () => {     // frame the selected part
+    if (!selRects.length) return;
+    const xs = selRects.flatMap((p) => [p.r[0], p.r[2]]), ys = selRects.flatMap((p) => [p.r[1], p.r[3]]);
+    const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), m = Math.max(w, h, 40) * 0.6;
+    setVb({ x: Math.min(...xs) - m, y: -(Math.max(...ys) + m), w: w + 2 * m, h: h + 2 * m });
+  };
+  const label = (id: string, name: string) => (info ? info(id) : name);
 
   return (
     <div className="canvas">
@@ -47,16 +60,23 @@ export function RedrawViewer({ view, levels, selected, onSelect }: { view: RView
             setVb((v) => ({ ...v, x: v.x - dx * s, y: v.y - dy * s }));
           }
         }}
-        onPointerUp={() => { drag.current = null; }}>
-        <path d={path} fill="none" stroke="#9aa39e" strokeWidth={stroke} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 0.8 }} />
-        {[...view.parts].sort((a, b) => Math.abs((b.r[2] - b.r[0]) * (b.r[3] - b.r[1])) - Math.abs((a.r[2] - a.r[0]) * (a.r[3] - a.r[1]))).map((p, i) => {   // big first: small parts stay clickable on top
-          const [a, b, c, d] = p.r, lv = levels[p.id], on = p.id === selected;
+        onPointerUp={(e) => {
+          const moved = drag.current?.moved ?? 0; drag.current = null;
+          if (moved < 5 && e.target === svg.current) onSelect(null);          // a click on empty space clears the selection
+        }}>
+        <path d={path} fill="none" stroke="#9aa39e" strokeOpacity={isolate && selected ? 0.35 : 1} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 0.8 }} />
+        {parts.map((p, i) => {
+          const [a, b, c, d] = p.r, lv = levels[p.id], on = p.id === selected, hv = p.id === hover;
+          if (isolate && selected && !on) return null;
+          const dim = !!selected && !on && !hv;
           return (
             <rect key={i} x={Math.min(a, c)} y={-Math.max(b, d)} width={Math.abs(c - a)} height={Math.abs(d - b)}
-              fill={on ? 'rgba(79,122,96,.25)' : (COLOR[lv || 'not checked'] + '1f')} stroke={on ? '#1c2420' : COLOR[lv || 'not checked']}
-              vectorEffect="non-scaling-stroke" style={{ strokeWidth: on ? 2.2 : 1, cursor: 'pointer' }}
-              onPointerEnter={(e) => setTip({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: `${p.id} ${p.name}` })}
-              onPointerLeave={() => setTip(null)}
+              fill={on ? 'rgba(79,122,96,.32)' : hv ? 'rgba(28,36,32,.10)' : (COLOR[lv || 'not checked'] + (dim ? '0d' : '1f'))}
+              stroke={on ? '#1c2420' : hv ? '#1c2420' : COLOR[lv || 'not checked']} strokeOpacity={dim ? 0.35 : 1}
+              vectorEffect="non-scaling-stroke" style={{ strokeWidth: on ? 2.4 : hv ? 1.8 : 1, cursor: 'pointer' }}
+              onPointerEnter={(e) => { setHover(p.id); setTip({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: label(p.id, p.name) }); }}
+              onPointerMove={(e) => setTip({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: label(p.id, p.name) })}
+              onPointerLeave={() => { setHover(null); setTip(null); }}
               onClick={() => { if (!drag.current || drag.current.moved < 5) onSelect(p.id); }} />
           );
         })}
@@ -66,7 +86,9 @@ export function RedrawViewer({ view, levels, selected, onSelect }: { view: RView
         <span><i className="sw" style={{ background: '#9aa39e' }} />drawing lines</span>
       </div>
       {tip && <div className="tip" style={{ left: tip.x, top: tip.y }}>{tip.t}</div>}
-      <div className="hint">Drag to move, scroll to zoom, click a part. <button className="link" onClick={() => setVb(home)}>Fit</button></div>
+      <div className="hint">Hover for the name, click to select, drag to move, scroll to zoom.
+        <button className="link" onClick={() => setVb(home)}>Fit</button>{selected && selRects.length > 0 && <button className="link" onClick={zoomTo}>Zoom to part</button>}
+        {selected && !selRects.length && <span> · the selected part is not drawn in this view</span>}</div>
     </div>
   );
 }

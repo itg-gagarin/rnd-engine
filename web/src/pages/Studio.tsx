@@ -5,7 +5,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, fetchBlob, type StoredFile } from '../files';
 import { RedrawViewer, type RView } from './RedrawViewer';
-import { Flow, STATUS_BADGE } from './StudioHome';
+import { STATUS_BADGE } from './StudioHome';
+import { RunProgress } from '../components/RunProgress';
 import { Bot, Check, CircleCheck, CircleDashed, CircleX, Download, GitCompareArrows, Loader2, Pencil, RotateCcw, Save } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { uploadFile } from '../files';
@@ -36,7 +37,7 @@ function Spend({ calls }: { calls: LlmCall[] }) {
   const total = Object.values(by).reduce((a, x) => ({ n: a.n + x.n, t: a.t + x.t, usd: a.usd + x.usd }), { n: 0, t: 0, usd: 0 });
   return (
     <div>
-      <h5><span>Claude spend</span><span>{total.usd.toFixed(3)} USD</span></h5>
+      <h5><span>AI tokens and cost</span><span>{total.usd.toFixed(3)} USD</span></h5>
       <div className="spend">
         <span className="h">Step</span><span className="h n">Calls</span><span className="h n">Tokens</span><span className="h n">USD</span>
         {Object.entries(by).map(([k, x]) => <span key={k} style={{ display: 'contents' }}><span>{k}</span><span className="n">{x.n}</span><span className="n">{x.t.toLocaleString()}</span><span className="n">{x.usd.toFixed(4)}</span></span>)}
@@ -66,6 +67,7 @@ export function Studio({ me }: { me: Me }) {
   const [error, setError] = useState('');
   const [edits, setEdits] = useState<Record<string, Partial<Record<'T' | 'W' | 'L' | 'qty' | 'mat', string>>>>({});
   const [busy, setBusy] = useState('');
+  const [isolate, setIsolate] = useState(false);
   const [sheet, setSheet] = useState('Tgl - Ket');
   const [compares, setCompares] = useState<{ id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[]>([]);
   const nav = useNavigate();
@@ -82,6 +84,13 @@ export function Studio({ me }: { me: Me }) {
     } catch (e) { setError((e as Error).message); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {          // a part picked in the list: show a view that draws it, and scroll the list to it
+    if (!sel) { setIsolate(false); return; }
+    if (rd?.views && !rd.views[view]?.parts.some((x) => x.id === sel)) {
+      const i = rd.views.findIndex((v) => v.parts.some((x) => x.id === sel)); if (i >= 0) setView(i);
+    }
+    document.getElementById(`prow-${sel}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [sel]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setD(null); setSel(null); setEdits({}); setBd(null); setCost(null); setRd(null); }, [id]);   // another run: start clean
   const active = d && ['queued', 'running'].includes(d.run.status);
   useEffect(() => { if (!active) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [active, load]);
@@ -153,11 +162,11 @@ export function Studio({ me }: { me: Me }) {
           <span className="text-xs text-muted-foreground">buyer table {run.summary?.buyer_table || 'none'} · price book {run.summary?.price_book || 'form month'}</span>
         </Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Direct material</div><div className="text-[22px] font-bold tracking-tight">{totals ? `$${usd(totals.dm)}` : '-'}</div><div className="text-xs text-muted-foreground">per piece</div></Card>
-        <Card className="p-5"><div className="text-[13px] text-muted-foreground">Claude spend</div><div className="text-[22px] font-bold tracking-tight">{spendUsd ? `$${spendUsd.toFixed(3)}` : '-'}</div><div className="text-xs text-muted-foreground">{spendTok ? `${spendTok.toLocaleString()} tokens` : run.use_llm ? 'no call recorded' : 'Claude not used'}</div></Card>
+        <Card className="p-5"><div className="text-[13px] text-muted-foreground">AI spend</div><div className="text-[22px] font-bold tracking-tight">{spendUsd ? `$${spendUsd.toFixed(3)}` : '-'}</div><div className="text-xs text-muted-foreground">{spendTok ? `${spendTok.toLocaleString()} tokens` : run.use_llm ? 'no call recorded' : 'AI agents not used'}</div></Card>
         <Card className="border-transparent bg-gradient-to-br from-[#87a493] to-[#5d8169] p-5 text-white"><div className="text-[13px] text-white/85">Factory selling price</div>
           <div className="text-[26px] font-bold tracking-tight">{totals ? `$${usd(totals.selling)}` : '-'}</div><div className="text-xs text-white/75">USD per piece · unvalidated</div></Card>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      {!active && <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => dl('MBF_costing.xlsx')} disabled={!out('MBF_costing.xlsx')}><Download />Costing (MBF .xlsx)</Button>
         <Button variant="outline" onClick={() => dl('redraw.dwg')} disabled={!out('redraw.dwg')}><Download />Redraw (.dwg)</Button>
         <Button variant="outline" onClick={() => dl('redraw.dxf')} disabled={!out('redraw.dxf')}>Redraw (.dxf)</Button>
@@ -167,49 +176,23 @@ export function Studio({ me }: { me: Me }) {
         {nEdits > 0 && <Button onClick={recost} disabled={!!busy}><Save />Save {nEdits} edit{nEdits === 1 ? '' : 's'} and cost again</Button>}
         {['done', 'blocked', 'failed'].includes(run.status) && me.permissions.includes('runs.start') && <Button variant="outline" onClick={rerun} disabled={!!busy}><RotateCcw />Run again</Button>}
         <Button asChild variant="ghost"><Link to={`/runs/${run.id}`} className="!text-foreground">Run details →</Link></Button>
-      </div>
+      </div>}
       {error && <div className="blockbar failed !mb-0"><span>{error}</span></div>}
       {draft && (
         <Card className="flex flex-wrap items-center gap-3 border-[#ead9b3] bg-[#fbf6ea] p-4">
           <span className="grid size-10 place-items-center rounded-full bg-[#f3e4c2] text-[#94650f]"><Bot className="size-5" /></span>
-          <span className="min-w-0 flex-1 text-sm"><b>Claude draft.</b> {draft.parts} parts drafted from the drawing, patterned on {draft.patterns.join(', ') || 'no known product'};
+          <span className="min-w-0 flex-1 text-sm"><b>AI draft.</b> {draft.parts} parts drafted from the drawing, patterned on {draft.patterns.join(', ') || 'no known product'};
             the drawing check kept {draft.resolve_kept} fixes and undid {draft.resolve_undone}; {draft.unexplained_left} drawn item{draft.unexplained_left === 1 ? '' : 's'} still unexplained.</span>
           {draft.accepted ? <Badge variant="success">Accepted{draft.accepted_by ? ` by ${draft.accepted_by}` : ''}</Badge>
             : canAccept && <Button onClick={accept}><Check />Accept as this product's parts file</Button>}
         </Card>
       )}
-      {steps.length > 0 && (
-        <Card className="p-4">
-          <div className="mb-2 flex items-center justify-between text-sm"><b>Steps</b><span className="text-xs text-muted-foreground">{active ? 'live' : run.status === 'done' ? 'all steps finished' : 'stopped where marked'}</span></div>
-          <ol className="!m-0 flex !list-none flex-wrap gap-2 !p-0">
-            {steps.map((st, i) => {
-              const last = i === steps.length - 1;
-              const failedHere = last && run.status === 'failed';
-              const state = failedHere ? 'failed' : st.status;
-              return (
-                <li key={i} title={Object.entries(st.info || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}
-                  className={cn('flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs', state === 'done' && 'border-[#cfe0d5] bg-[#eef5f0] text-[#2f6b45]',
-                    state === 'running' && 'border-[#cbd8ea] bg-[#eef2f8] text-[#3f659c]', (state === 'stopped' || state === 'failed') && 'border-[#ecc4bd] bg-[#fbefec] text-[#a8392d]')}>
-                  {state === 'done' ? <CircleCheck className="size-3.5" /> : state === 'running' ? <Loader2 className="size-3.5 animate-spin" /> : state === 'stopped' || state === 'failed' ? <CircleX className="size-3.5" /> : <CircleDashed className="size-3.5" />}
-                  {st.step}<span className="text-[10px] opacity-60">{st.at}</span>
-                </li>
-              );
-            })}
-          </ol>
-        </Card>
-      )}
-      {run.status === 'blocked' && <div className="blockbar !mb-0"><span><b>Needs a person.</b> {run.blocked_reason}</span><Button asChild size="sm"><Link to={`/runs/${run.id}`} className="!text-white">Resolve</Link></Button></div>}
-      {run.status === 'failed' && <div className="blockbar failed !mb-0"><span><b>Failed.</b> {run.error}</span><Link to={`/runs/${run.id}`}>Details</Link></div>}
+      <RunProgress events={steps} runStatus={run.status} agent={run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers}
+        startedAt={(run as any).started_at || run.created_at} note={run.status === 'queued' ? run.dispatch_note : run.status === 'blocked' ? run.blocked_reason : run.status === 'failed' ? run.error : null} />
+      {run.status === 'blocked' && <div className="blockbar !mb-0"><span><b>Needs a person:</b> open the run to answer the questions or write a resolution, then run again.</span><Button asChild size="sm"><Link to={`/runs/${run.id}`} className="!text-white">Resolve</Link></Button></div>}
 
       {active ? (
-        <Card className="p-6">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-full bg-accent text-primary"><Loader2 className="size-5 animate-spin" /></span>
-            <div><div className="text-lg font-bold">{run.status === 'queued' ? 'Waiting for the engine' : 'The engine is working'}</div>
-              <div className="text-sm text-muted-foreground">{run.status === 'queued' ? run.dispatch_note : run.use_llm ? 'With Claude drafting, usually 5-10 minutes. This page updates by itself.' : 'Usually 1-3 minutes. This page updates by itself.'}</div></div>
-          </div>
-          <Flow step={step} compact />
-        </Card>
+        null
       ) : (
         <div className="wb">
           <aside className="pane left">
@@ -230,7 +213,7 @@ export function Studio({ me }: { me: Me }) {
                   {shown.filter((p) => (p.asm || 'Loose parts') === a).map((p) => {
                     const c = lineCost(p.id);
                     return (
-                      <button key={p.id} className={`prow ${sel === p.id ? 'sel' : ''}`} onClick={() => setSel(p.id)}>
+                      <button key={p.id} id={`prow-${p.id}`} className={`prow ${sel === p.id ? 'sel' : ''}`} onClick={() => setSel(sel === p.id ? null : p.id)}>
                         <span className={`dot ${lvKey(p.confidence)}`} title={p.confidence || ''} />
                         <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}</span>
                         <span className="c">{c != null ? usd(c) : ''}</span>
@@ -271,10 +254,17 @@ export function Studio({ me }: { me: Me }) {
           <section className="stage">
             <div className="tools">
               {rd?.views?.length ? (
-                <div className="seg">{rd.views.map((v, i) => <button key={v.name} className={view === i ? 'on' : ''} onClick={() => setView(i)}>{v.name.replace(/_/g, ' ')}</button>)}</div>
+                <>
+                  <div className="seg">{rd.views.map((v, i) => <button key={v.name} className={view === i ? 'on' : ''} onClick={() => setView(i)}>{v.name.replace(/_/g, ' ')}</button>)}</div>
+                  <span className="flex-1" />
+                  {sel && <span className="max-w-[40%] truncate text-xs text-muted-foreground">Selected: <b className="text-foreground">{bd?.parts.find((x) => x.id === sel)?.name || sel}</b></span>}
+                  <div className="seg"><button className={!isolate ? 'on' : ''} onClick={() => setIsolate(false)}>All parts</button><button className={isolate ? 'on' : ''} disabled={!sel} onClick={() => setIsolate(true)} title="Show the selected part alone">Isolate</button></div>
+                  {sel && <button className="link" onClick={() => { setSel(null); setIsolate(false); }}>Clear</button>}
+                </>
               ) : <span className="muted" style={{ fontSize: 12.5 }}>No redraw: {run.until_stage < 4 ? 'the run did not include the drawing check (add the views file)' : 'no views file or drawing lines'}.</span>}
             </div>
-            {rd?.views?.[view] ? <RedrawViewer view={rd.views[view]} levels={levels} selected={sel} onSelect={setSel} />
+            {rd?.views?.[view] ? <RedrawViewer view={rd.views[view]} levels={levels} selected={sel} onSelect={setSel} isolate={isolate}
+                info={(pid) => { const q = bd?.parts.find((x) => x.id === pid); return q ? `${q.name} · ${q.T} × ${q.W} × ${q.L}${q.qty > 1 ? ` ×${q.qty}` : ''}` : pid; }} />
               : <div className="canvas" />}
           </section>
 

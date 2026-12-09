@@ -9,6 +9,7 @@ import { STATUS_BADGE } from './StudioHome';
 import { STATUS_TEXT } from './Run';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
@@ -40,7 +41,7 @@ export function CompareList() {
               {(rows || []).map((r) => (
                 <TableRow key={r.id}>
                   <TableCell><Link to={`/compare/${r.id}`} className="!text-foreground hover:!text-primary font-medium">{r.code}</Link>
-                    <div className="text-xs text-muted-foreground">costing run {r.source_run_id}{r.source_used_claude ? ' · Claude draft' : ' · parts file'}</div></TableCell>
+                    <div className="text-xs text-muted-foreground">costing run {r.source_run_id}{r.source_used_claude ? ' · AI draft' : ' · parts file'}</div></TableCell>
                   <TableCell><Badge variant={STATUS_BADGE[r.status] || 'secondary'}>{STATUS_TEXT[r.status] || r.status}</Badge></TableCell>
                   <TableCell className="text-right font-mono">{money(r.engine_selling)}</TableCell>
                   <TableCell className="text-right font-mono">{money(r.manual_selling)}</TableCell>
@@ -99,9 +100,8 @@ export function Compare() {
           <div className="text-[24px] font-bold">{pct(c.score.identified)} · {pct(c.score.part)}</div><div className="text-xs text-white/75">{c.score.n_rd} manual lines, {c.score.n_mine} engine parts</div></Card>
       </div>
 
-      <Card>
-        <CardHeader><CardTitle>Where it went wrong, costliest first</CardTitle><CardDescription>Red = the field that differs. Cost = material + finishing USD of the line in each MBF.</CardDescription></CardHeader>
-        <CardContent className="pt-0">
+      <CollapsibleCard title="Where it went wrong, costliest first" description="Red = the field that differs. Cost = material + finishing USD of the line in each MBF." meta={`${c.biggest.length} differences`}>
+        <div>
           <Table>
             <TableHeader><TableRow><TableHead>Part</TableHead><TableHead>Manual (mat T W L qty)</TableHead><TableHead>Engine</TableHead><TableHead>What differs</TableHead><TableHead className="text-right">Cost effect</TableHead></TableRow></TableHeader>
             <TableBody>
@@ -116,13 +116,12 @@ export function Compare() {
               ))}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
+        </div>
+      </CollapsibleCard>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader><CardTitle>All manual lines</CardTitle></CardHeader>
-          <CardContent className="pt-0">
+        <CollapsibleCard className="lg:col-span-2" title="All manual lines" description="Every line of the manual costing with the engine part paired to it" meta={`${c.parts.length} lines · ${c.missing.length} missing`} defaultOpen={false}>
+          <div>
             <Table>
               <TableHeader><TableRow><TableHead>Manual line</TableHead><TableHead>Manual</TableHead><TableHead>Engine part</TableHead><TableHead>Engine</TableHead></TableRow></TableHeader>
               <TableBody>
@@ -134,23 +133,21 @@ export function Compare() {
                 ))}
               </TableBody>
             </Table>
-          </CardContent>
-        </Card>
+          </div>
+        </CollapsibleCard>
         <div className="grid content-start gap-5">
-          <Card>
-            <CardHeader><CardTitle>Cost lines</CardTitle><CardDescription>Engine vs manual, USD</CardDescription></CardHeader>
-            <CardContent className="grid gap-1.5 text-sm">
+          <CollapsibleCard title="Cost lines" description="Engine / manual, USD">
+            <div className="grid gap-1.5 text-sm">
               {Object.entries(c.summary).filter(([, v]) => v.engine || v.manual).map(([k, v]) => (
                 <div key={k} className="grid grid-cols-[1fr_auto_auto] gap-3"><span className="truncate text-muted-foreground">{v.label}</span>
                   <span className="font-mono">{v.engine?.toFixed(2) ?? '-'} / {v.manual?.toFixed(2) ?? '-'}</span>
                   <span className={cn('w-14 text-right font-mono', (v.diff || 0) < 0 ? 'text-[#a8392d]' : 'text-[#2f6b45]')}>{signed(v.diff)}</span></div>
               ))}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader><CardTitle>Only in the engine</CardTitle><CardDescription>Parts the manual costing does not have</CardDescription></CardHeader>
-            <CardContent className="grid gap-1 text-sm">{c.extra.length ? c.extra.map((x, i) => <div key={i}>{x.engine}</div>) : <span className="text-muted-foreground">none</span>}</CardContent>
-          </Card>
+            </div>
+          </CollapsibleCard>
+          <CollapsibleCard title="Only in the engine" description="Parts the manual costing does not have" meta={String(c.extra.length)} defaultOpen={c.extra.length > 0}>
+            <div className="grid gap-1 text-sm">{c.extra.length ? c.extra.map((x, i) => <div key={i}>{x.engine}</div>) : <span className="text-muted-foreground">none</span>}</div>
+          </CollapsibleCard>
         </div>
       </div>
     </div>

@@ -61,3 +61,12 @@
 @layer base {
   * { border-color: var(--color-border); }
 }
+
+/* progress bar stripes and the fading status words (RunProgress) */
+@keyframes stripes { from { background-position: 0 0; } to { background-position: 28px 0; } }
+.progress-stripes { background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%, transparent); background-size: 28px 28px; animation: stripes 1s linear infinite; }
+@keyframes fadein { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* loader bar (reference: progress loader shot), in the sage palette: deep green -> mint -> lime, shimmering while it works */
+.progress-glow { background: linear-gradient(90deg, #26302b 0%, #5f8a72 35%, #a9dcc0 62%, #e6f58a 100%); background-size: 200% 100%; animation: glow 2.4s ease-in-out infinite alternate; }
+@keyframes glow { from { background-position: 0% 0; } to { background-position: 100% 0; } }

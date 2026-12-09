@@ -1,11 +1,25 @@
 // Tuning (slice P7, D-13): change the engine's thresholds within their safe ranges. Nothing changes the engine directly:
 // a pull request is opened for review (or the new file is offered for download when GitHub is not connected).
+import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 
 interface Spec { type: 'number' | 'boolean' | 'text'; default: unknown; min: number | null; max: number | null; meaning: string }
 interface Proposal { id: number; changes: Record<string, { old: unknown; new: unknown }>; reason: string; status: string; pr_url: string | null; note: string | null; created_at: string; by: string }
 interface Data { schema: Record<string, Record<string, Spec>>; values: Record<string, Record<string, unknown>>; source: string; proposals: Proposal[] }
+
+// plain names for the settings groups
+const GROUP: Record<string, [string, string]> = {
+  ladder: ['Rule passes', 'How often the rules run again while they still find fixes'],
+  checks: ['Checks', 'When a drawn size is trusted or flagged'],
+  reconcile: ['Redraw and reconcile', 'When drawing lines count as explained, and what blocks costing'],
+  hardware: ['Hardware on the drawing', 'Finding bolts and fasteners in the drawing'],
+  conventions: ['Sections and X-boxes', 'Hatched sections and boxes that must be covered by a part'],
+  habits: ['Buyer habits', 'When a buyer layout habit is applied'],
+  score: ['Comparison scoring', 'How engine lines are matched and scored against a manual costing'],
+  llm: ['AI agents', 'Model, effort, token and cost limits, drawing content, resolve rounds'],
+  gate: ['Merge gate', 'How much a change may lower the scores before it is refused'],
+};
 
 export function Tuning() {
   const [d, setD] = useState<Data | null>(null);
@@ -37,15 +51,13 @@ export function Tuning() {
 
   return (
     <section>
-      <h2>Tuning</h2>
       <p className="muted">Current values from {d.source}. A change becomes a pull request with the new <code>engine/standards/engine_settings.json</code>;
         it takes effect only after review, the regression check (<code>python -m ladder.regress</code>) and merge.</p>
       {error && <p className="error">{error}</p>}
       {msg && <p className="ok">{msg.text} {msg.url && <a href={msg.url} target="_blank" rel="noreferrer">Open the pull request</a>}
         {msg.id && <button className="link" onClick={() => download(msg.id!)}>Download engine_settings.json</button>}</p>}
       {Object.entries(d.schema).map(([sec, keys]) => (
-        <div key={sec}>
-          <h3>{sec}</h3>
+        <CollapsibleCard key={sec} title={GROUP[sec]?.[0] || sec} description={GROUP[sec]?.[1]} meta={`${Object.keys(keys).length} settings${changed.some(([c]) => c.startsWith(sec + '.')) ? ' · changed' : ''}`} defaultOpen={false}>
           <table>
             <thead><tr><th>Setting</th><th>Meaning</th><th>Safe range</th><th>Value</th></tr></thead>
             <tbody>
@@ -66,7 +78,7 @@ export function Tuning() {
               })}
             </tbody>
           </table>
-        </div>
+        </CollapsibleCard>
       ))}
       <div className="card row sticky">
         <strong>{changed.length} change{changed.length === 1 ? '' : 's'}</strong>

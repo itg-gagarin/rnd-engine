@@ -114,7 +114,7 @@ export function Review({ productId, runId, until, useLlm, outputs, canEdit }: { 
               <div key={key} className="note">
                 <div><b>Lines</b> in view <b>{c.view}</b> at {where(c.at)} · {c.length} mm long</div>
                 <ClaudeSays p={props.find((x) => x.kind === 'cluster' && x.view === c.view && sameAt(x.at, c.at))}
-                  onUse={(p) => { setKinds({ ...kinds, [key]: KIND_FOR[p.verdict] || 'other' }); setText({ ...text, [key]: `${p.reason} (Claude, checked by me)` }); }} />
+                  onUse={(p) => { setKinds({ ...kinds, [key]: KIND_FOR[p.verdict] || 'other' }); setText({ ...text, [key]: `${p.reason} (AI agent, checked by me)` }); }} />
                 {done[key] ? <div className="ok">Resolution saved</div> : canEdit && (
                   <div className="row tight">
                     <select value={kinds[key] || 'detail'} onChange={(e) => setKinds({ ...kinds, [key]: e.target.value })}>
@@ -134,7 +134,7 @@ export function Review({ productId, runId, until, useLlm, outputs, canEdit }: { 
               <div key={key} className="note">
                 <div><b>{s.kind === 'hatch' ? 'Hatched section' : 'X-box (solid block)'}</b> {s.size?.join(' x ')} in view <b>{s.view}</b> at {where(s.at)} · best cover {Math.round(100 * s.covered)}%</div>
                 <ClaudeSays p={props.find((x) => x.kind === 'section' && x.view === s.view && sameAt(x.at, s.at))}
-                  onUse={(p) => setText({ ...text, [key]: `${p.reason} (Claude, checked by me)` })} />
+                  onUse={(p) => setText({ ...text, [key]: `${p.reason} (AI agent, checked by me)` })} />
                 {done[key] ? <div className="ok">Resolution saved</div> : canEdit && (
                   <div className="row tight">
                     <input placeholder="Why is no part drawn here? (e.g. a detail drawn beside the view)" value={text[key] || ''} onChange={(e) => setText({ ...text, [key]: e.target.value })} />
@@ -155,7 +155,7 @@ export function Review({ productId, runId, until, useLlm, outputs, canEdit }: { 
 function Suggestion({ fact, onUse }: { fact: NoteFact; onUse: () => void }) {
   return (
     <div className="suggest">
-      <span className="tag">Claude read</span> {fact.summary}
+      <span className="tag">AI read</span> {fact.summary}
       {fact.items.length > 0 && <ul>{fact.items.slice(0, 12).map((it, i) => <li key={i}>{it.name}: {it.value}</li>)}</ul>}
       <div>Suggested: <i>{fact.suggested_ack}</i> <button className="link" onClick={onUse}>Use this text</button> <span className="muted">(you still save it)</span></div>
     </div>
@@ -167,7 +167,7 @@ function ClaudeSays({ p, onUse }: { p?: Proposal; onUse: (p: Proposal) => void }
   if (p.verdict === 'missing_part') {
     return (
       <div className="suggest warn-box">
-        <span className="tag">Claude</span> This looks like a <b>missing part</b>{p.part ? `: ${p.part.name} ${[p.part.T, p.part.W, p.part.L].map((x) => x ?? '?').join(' x ')}` : ''}. {p.reason}
+        <span className="tag">AI agent</span> This looks like a <b>missing part</b>{p.part ? `: ${p.part.name} ${[p.part.T, p.part.W, p.part.L].map((x) => x ?? '?').join(' x ')}` : ''}. {p.reason}
         {p.question_for_rnd && <div>Question for R&amp;D: {p.question_for_rnd}</div>}
         <div>Add the part to the parts file and upload it again. Do not write a resolution for it.</div>
       </div>
@@ -175,7 +175,7 @@ function ClaudeSays({ p, onUse }: { p?: Proposal; onUse: (p: Proposal) => void }
   }
   return (
     <div className="suggest">
-      <span className="tag">Claude</span> {p.verdict}: {p.reason}
+      <span className="tag">AI agent</span> {p.verdict}: {p.reason}
       {p.verdict !== 'unsure' && <> <button className="link" onClick={() => onUse(p)}>Use this</button> <span className="muted">(check the crop first; you still save it)</span></>}
     </div>
   );

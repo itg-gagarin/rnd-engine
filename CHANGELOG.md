@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.6, 9 Dec 2026: clearer flow, live progress, new login
+- The steps now follow the AI agent flow: Extract, Reader agents, Planner, Drafter, Redraw & reconcile, Re-breakdown, Costing. While a costing runs you see a progress bar, each step ticking off and short status lines; when it stops you see exactly which step stopped and why.
+- The drawing: hover a part to see its name and size, click it (or its name in the list) to highlight it, Isolate to see it alone, Zoom to part.
+- Long pages fold by section (comparison, run details, engine settings); the product page lists only its input files.
+- "Claude usage" is now **Token usage** (any AI provider); the screens say "AI agents".
+- New sign-in page. The engine worker runs around the clock.
+
 ## 1.5, 9 Dec 2026: working showcase on rnd-engine.vercel.app
 - The main link works for coworkers (test login). The engine worker runs on weekdays 08:00-19:45 WIB, or when started by hand.
 - Result page: see each step as it runs and where a run stopped; **Run again**; download the costing (Excel) and the redraw as **DWG** or DXF; click a part to see its size and cost, **edit** its size, quantity or material and **cost again**.

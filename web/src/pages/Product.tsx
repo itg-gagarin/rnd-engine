@@ -96,11 +96,11 @@ export function Product({ me }: { me: Me }) {
       </div>
 
 
-      <h3>Files</h3>
+      <h3>Input files <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>· the files each run made are on its result page</span></h3>
       <table>
         <thead><tr><th>Kind</th><th>File</th><th>Size</th><th>Uploaded</th><th /></tr></thead>
         <tbody>
-          {d.files.map((f) => (
+          {d.files.filter((f) => f.kind !== 'output').map((f) => (
             <tr key={f.id} className={f.current ? '' : 'old'}>
               <td>{label(f.kind)}{!f.current && <span className="tag">older</span>}</td>
               <td title={`sha256 ${f.sha256}`}>{f.file_name}</td>
@@ -155,7 +155,7 @@ export function Product({ me }: { me: Me }) {
           </select>
           <button onClick={() => run(async () => { const r = await api<{ run: { id: number } }>(`/products/${id}/runs`, { method: 'POST', body: { until, use_llm: useLlm } }); nav(`/runs/${r.run.id}`); })}>Start run</button>
           <label className="check"><input type="checkbox" checked={useLlm} onChange={(e) => setUseLlm(e.target.checked)} />
-            Ask Claude about the notes and open items (suggestions only; needs the API key)</label>
+            Ask the AI agents about the notes and open items (suggestions only)</label>
         </div>
       )}
     </section>

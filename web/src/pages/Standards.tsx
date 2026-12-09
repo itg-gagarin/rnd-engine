@@ -18,7 +18,7 @@ const HOW: Record<string, string> = {
   buyer_table: 'JSON named buyer_<NAME>.json. A buyer\'s habits (Tier 2 rules) and prices. Appears in the buyer list on the studio.',
   price_book: 'JSON. Material and labour prices of a month. Appears in the price-book list on the studio.',
   rulebook: 'JSON named rulebook_v<number>.json. The highest version is used. Change rules with care: every costing changes.',
-  known_product: 'JSON parts file of a product R&D has already costed. Claude\'s drafter uses known products as patterns: the more good ones, the better its drafts.',
+  known_product: 'JSON parts file of a product R&D has already costed. The drafter agent uses known products as patterns: the more good ones, the better its drafts.',
   reference: 'Any file (PDF, Excel, text): costing standards, master data. Kept here for people; the engine does not read it.',
 };
 

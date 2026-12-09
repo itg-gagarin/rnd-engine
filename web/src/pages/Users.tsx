@@ -31,7 +31,6 @@ export function Users({ me }: { me: Me }) {
 
   return (
     <section>
-      <h2>People</h2>
       {error && <p className="error">{error}</p>}
       <table>
         <thead><tr><th>Name</th><th>Email</th><th>Role</th>{manage && <th />}</tr></thead>

@@ -53,13 +53,21 @@ export function App() {
     ['/library', 'Costings', 'Every costing and its files', FolderOpen, true],
     ['/compare', 'Compare', 'Engine result vs a manual costing: where it went wrong', GitCompareArrows, true],
     ['/standards', 'Standards', 'Upload buyer tables, price books, rules and known products', BookOpen, true],
-    ['/usage', 'Claude usage', 'Tokens and USD per agent, run and day', Bot, can('usage.view')],
+    ['/usage', 'Token usage', 'AI tokens and USD per agent, costing and day', Bot, can('usage.view')],
     ['/tuning', 'Engine settings', "Thresholds that decide when the engine trusts, flags or blocks", SlidersHorizontal, can('tuning.edit')],
     ['/people', 'People', 'Who can log in, and their role', UsersIcon, can('users.view')],
     ['/activity', 'Activity', 'Who changed what, and when', ActivityIcon, can('audit.view')],
     ['/admin', 'Admin', 'Database space, worker, stuck runs', ShieldCheck, can('admin.view')],
   ];
   const shown = nav.filter((n) => n[4]);
+  // the header names the page; the greeting is for the home page
+  const path = location.pathname;
+  const deep: [RegExp, string, string][] = [[/^\/studio\//, 'Costing', 'The breakdown, the redraw and the costing of one run'], [/^\/products\//, 'Product', 'Its files and every run'],
+    [/^\/runs\//, 'Run details', 'Everything the engine wrote for one run'], [/^\/compare\/\d/, 'Comparison', 'Engine costing against the manual costing']];
+  const hit = deep.find(([re]) => re.test(path));
+  const item = nav.find(([to]) => to !== '/' && path.startsWith(to));
+  const page = path === '/' ? { title: `Hello, ${first}!`, sub: 'Cost buyer drawings and check every part against the drawing' }
+    : hit ? { title: hit[1], sub: hit[2] } : item ? { title: item[1], sub: item[2] } : { title: 'Integra', sub: '' };
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6">
@@ -97,8 +105,8 @@ export function App() {
         <div className="min-w-0 flex-1">
           <header className="mb-5 flex flex-wrap items-center gap-4">
             <div className="min-w-0 flex-1">
-              <h1 className="!m-0 !text-[26px] !font-semibold !tracking-tight">Hello, {first}!</h1>
-              <p className="!m-0 text-sm text-muted-foreground">Cost buyer drawings and check every part against the drawing</p>
+              <h1 className="!m-0 !text-[26px] !font-semibold !tracking-tight">{page.title}</h1>
+              <p className="!m-0 text-sm text-muted-foreground">{page.sub}</p>
             </div>
             <SearchBox />
             {can('audit.view') && (

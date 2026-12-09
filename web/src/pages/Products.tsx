@@ -44,7 +44,6 @@ export function Products({ me }: { me: Me }) {
   return (
     <section>
       <div className="headline">
-        <h2>Products</h2>
         <input placeholder="Search code, name or buyer" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       {error && <p className="error">{error}</p>}

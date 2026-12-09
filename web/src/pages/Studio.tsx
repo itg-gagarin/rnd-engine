@@ -5,9 +5,12 @@ import { Link, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, fetchBlob, type StoredFile } from '../files';
 import { RedrawViewer, type RView } from './RedrawViewer';
-import { Flow } from './StudioHome';
+import { Flow, STATUS_BADGE } from './StudioHome';
+import { Bot, Check, Download, Loader2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { STATUS_TEXT } from './Run';
-import '../studio.css';
 
 type Level = 'high' | 'medium' | 'low' | 'not checked';
 interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string;
@@ -102,44 +105,51 @@ export function Studio({ me }: { me: Me }) {
     try { await api(`/runs/${run.id}/accept-draft`, { method: 'POST' }); await load(); } catch (e) { setError((e as Error).message); }
   };
 
+  const spendUsd = (d.llm_calls || []).reduce((n, c) => n + (c.cost_usd || 0), 0);
+  const spendTok = (d.llm_calls || []).reduce((n, c) => n + c.input_tokens + c.cache_read_tokens + c.cache_write_tokens + c.output_tokens, 0);
   return (
-    <div>
-      <div className="wb-head">
-        <div className="title"><span className="muted" style={{ fontSize: 12 }}><Link to="/">Studio</Link> / run {run.id}</span><b title={product.code}>{product.code}</b>
-          <span className="faint" style={{ fontSize: 11.5 }}>buyer table {run.summary?.buyer_table || 'none'} · price book {run.summary?.price_book || 'form month'}</span></div>
-        <span className={`pill ${run.status}`}>{STATUS_TEXT[run.status] || run.status}</span>
-        <div className="price">
-          <div><span className="l">Direct material</span><span className="v">{totals ? `${usd(totals.dm)}` : '-'}</span></div>
-          <div><span className="l">Factory selling price, USD per piece</span><span className="v big">{totals ? usd(totals.selling) : '-'}</span></div>
-        </div>
+    <div className="grid gap-5">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
+        <Card className="flex min-w-0 flex-col justify-center gap-1 p-5">
+          <span className="text-xs text-muted-foreground"><Link to="/" className="!text-muted-foreground hover:!text-primary">Studio</Link> / run {run.id}</span>
+          <div className="flex min-w-0 items-center gap-2"><b className="truncate text-lg tracking-tight" title={product.code}>{product.code}</b>
+            <Badge variant={STATUS_BADGE[run.status] || 'secondary'}>{STATUS_TEXT[run.status] || run.status}</Badge></div>
+          <span className="text-xs text-muted-foreground">buyer table {run.summary?.buyer_table || 'none'} · price book {run.summary?.price_book || 'form month'}</span>
+        </Card>
+        <Card className="p-5"><div className="text-[13px] text-muted-foreground">Direct material</div><div className="text-[22px] font-bold tracking-tight">{totals ? `$${usd(totals.dm)}` : '-'}</div><div className="text-xs text-muted-foreground">per piece</div></Card>
+        <Card className="p-5"><div className="text-[13px] text-muted-foreground">Claude spend</div><div className="text-[22px] font-bold tracking-tight">{spendUsd ? `$${spendUsd.toFixed(3)}` : '-'}</div><div className="text-xs text-muted-foreground">{spendTok ? `${spendTok.toLocaleString()} tokens` : run.use_llm ? 'no call recorded' : 'Claude not used'}</div></Card>
+        <Card className="border-transparent bg-gradient-to-br from-[#87a493] to-[#5d8169] p-5 text-white"><div className="text-[13px] text-white/85">Factory selling price</div>
+          <div className="text-[26px] font-bold tracking-tight">{totals ? `$${usd(totals.selling)}` : '-'}</div><div className="text-xs text-white/75">USD per piece · unvalidated</div></Card>
       </div>
-      <div className="wb-actions">
-        <button onClick={() => dl('MBF_costing.xlsx')} disabled={!out('MBF_costing.xlsx')}>Download costing (MBF .xlsx)</button>
-        <button className="ghost" onClick={() => dl('redraw.dxf')} disabled={!out('redraw.dxf')}>Redraw (.dxf)</button>
-        <button className="ghost" onClick={() => dl('redraw_vs_dwg.png')} disabled={!out('redraw_vs_dwg.png')}>Redraw picture (.png)</button>
-        <span className="sp" />
-        <span className="muted" style={{ fontSize: 12 }}>Unvalidated draft for R&amp;D to check</span>
-        <Link to={`/runs/${run.id}`} className="muted" style={{ fontSize: 12.5 }}>Run details →</Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => dl('MBF_costing.xlsx')} disabled={!out('MBF_costing.xlsx')}><Download />Costing (MBF .xlsx)</Button>
+        <Button variant="outline" onClick={() => dl('redraw.dxf')} disabled={!out('redraw.dxf')}>Redraw (.dxf)</Button>
+        <Button variant="outline" onClick={() => dl('redraw_vs_dwg.png')} disabled={!out('redraw_vs_dwg.png')}>Redraw picture (.png)</Button>
+        <span className="flex-1" />
+        <Button asChild variant="ghost"><Link to={`/runs/${run.id}`} className="!text-foreground">Run details →</Link></Button>
       </div>
-      {error && <div className="blockbar failed"><span>{error}</span></div>}
+      {error && <div className="blockbar failed !mb-0"><span>{error}</span></div>}
       {draft && (
-        <div className="draftbar">
-          <span><b>Claude draft.</b> {draft.parts} parts drafted from the drawing, patterned on {draft.patterns.join(', ') || 'no known product'};
+        <Card className="flex flex-wrap items-center gap-3 border-[#ead9b3] bg-[#fbf6ea] p-4">
+          <span className="grid size-10 place-items-center rounded-full bg-[#f3e4c2] text-[#94650f]"><Bot className="size-5" /></span>
+          <span className="min-w-0 flex-1 text-sm"><b>Claude draft.</b> {draft.parts} parts drafted from the drawing, patterned on {draft.patterns.join(', ') || 'no known product'};
             the drawing check kept {draft.resolve_kept} fixes and undid {draft.resolve_undone}; {draft.unexplained_left} drawn item{draft.unexplained_left === 1 ? '' : 's'} still unexplained.</span>
-          <span className="sp" />
-          {draft.accepted ? <span className="muted">Accepted{draft.accepted_by ? ` by ${draft.accepted_by}` : ''}: it is now this product's parts file.</span>
-            : canAccept && <button onClick={accept}>Accept as this product's parts file</button>}
-        </div>
+          {draft.accepted ? <Badge variant="success">Accepted{draft.accepted_by ? ` by ${draft.accepted_by}` : ''}</Badge>
+            : canAccept && <Button onClick={accept}><Check />Accept as this product's parts file</Button>}
+        </Card>
       )}
-      {run.status === 'blocked' && <div className="blockbar"><span><b>Needs a person.</b> {run.blocked_reason}</span><Link to={`/runs/${run.id}`}><button>Resolve</button></Link></div>}
-      {run.status === 'failed' && <div className="blockbar failed"><span><b>Failed.</b> {run.error}</span><Link to={`/runs/${run.id}`}>Details</Link></div>}
+      {run.status === 'blocked' && <div className="blockbar !mb-0"><span><b>Needs a person.</b> {run.blocked_reason}</span><Button asChild size="sm"><Link to={`/runs/${run.id}`} className="!text-white">Resolve</Link></Button></div>}
+      {run.status === 'failed' && <div className="blockbar failed !mb-0"><span><b>Failed.</b> {run.error}</span><Link to={`/runs/${run.id}`}>Details</Link></div>}
 
       {active ? (
-        <div className="state">
-          <h2>{run.status === 'queued' ? 'Waiting for the engine' : 'The engine is working'}</h2>
-          <p className="muted">{run.status === 'queued' ? run.dispatch_note : run.use_llm ? 'With Claude drafting, usually 5-10 minutes. This page updates by itself.' : 'Usually 1-3 minutes. This page updates by itself.'}</p>
-          <Flow step={step} />
-        </div>
+        <Card className="p-6">
+          <div className="mb-4 flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-full bg-accent text-primary"><Loader2 className="size-5 animate-spin" /></span>
+            <div><div className="text-lg font-bold">{run.status === 'queued' ? 'Waiting for the engine' : 'The engine is working'}</div>
+              <div className="text-sm text-muted-foreground">{run.status === 'queued' ? run.dispatch_note : run.use_llm ? 'With Claude drafting, usually 5-10 minutes. This page updates by itself.' : 'Usually 1-3 minutes. This page updates by itself.'}</div></div>
+          </div>
+          <Flow step={step} compact />
+        </Card>
       ) : (
         <div className="wb">
           <aside className="pane left">

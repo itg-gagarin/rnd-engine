@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 export interface RView { name: string; box: [number, number, number, number]; lines: number[][]; parts: { id: string; name: string; asm: string; r: number[] }[] }
 type Level = 'high' | 'medium' | 'low' | 'not checked' | null;
-const COLOR: Record<string, string> = { high: '#1fd46b', medium: '#f2b33d', low: '#ff6b5e', 'not checked': '#6f7d75' };
+const COLOR: Record<string, string> = { high: '#3f8f5e', medium: '#d09a2c', low: '#c4473a', 'not checked': '#8b938e' };
 
 export function RedrawViewer({ view, levels, selected, onSelect }: { view: RView; levels: Record<string, Level>; selected: string | null; onSelect: (id: string) => void }) {
   const [x0, y0, x1, y1] = view.box;
@@ -48,12 +48,12 @@ export function RedrawViewer({ view, levels, selected, onSelect }: { view: RView
           }
         }}
         onPointerUp={() => { drag.current = null; }}>
-        <path d={path} fill="none" stroke="#4d5d55" strokeWidth={stroke} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 0.8 }} />
+        <path d={path} fill="none" stroke="#9aa39e" strokeWidth={stroke} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 0.8 }} />
         {[...view.parts].sort((a, b) => Math.abs((b.r[2] - b.r[0]) * (b.r[3] - b.r[1])) - Math.abs((a.r[2] - a.r[0]) * (a.r[3] - a.r[1]))).map((p, i) => {   // big first: small parts stay clickable on top
           const [a, b, c, d] = p.r, lv = levels[p.id], on = p.id === selected;
           return (
             <rect key={i} x={Math.min(a, c)} y={-Math.max(b, d)} width={Math.abs(c - a)} height={Math.abs(d - b)}
-              fill={on ? 'rgba(236,255,235,.22)' : (COLOR[lv || 'not checked'] + '1f')} stroke={on ? '#ecffeb' : COLOR[lv || 'not checked']}
+              fill={on ? 'rgba(79,122,96,.25)' : (COLOR[lv || 'not checked'] + '1f')} stroke={on ? '#1c2420' : COLOR[lv || 'not checked']}
               vectorEffect="non-scaling-stroke" style={{ strokeWidth: on ? 2.2 : 1, cursor: 'pointer' }}
               onPointerEnter={(e) => setTip({ x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY, t: `${p.id} ${p.name}` })}
               onPointerLeave={() => setTip(null)}
@@ -63,7 +63,7 @@ export function RedrawViewer({ view, levels, selected, onSelect }: { view: RView
       </svg>
       <div className="legend">
         <span><i className="sw high" />high confidence</span><span><i className="sw medium" />medium</span><span><i className="sw low" />low</span>
-        <span><i className="sw" style={{ background: '#4d5d55' }} />drawing lines</span>
+        <span><i className="sw" style={{ background: '#9aa39e' }} />drawing lines</span>
       </div>
       {tip && <div className="tip" style={{ left: tip.x, top: tip.y }}>{tip.t}</div>}
       <div className="hint">Drag to move, scroll to zoom, click a part. <button className="link" onClick={() => setVb(home)}>Fit</button></div>

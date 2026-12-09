@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type Me } from '../api';
 
@@ -15,7 +16,9 @@ export function Products({ me }: { me: Me }) {
   const [books, setBooks] = useState<string[]>([]);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState('');
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState(params.get('q') || '');
+  useEffect(() => { setFilter(params.get('q') || ''); }, [params]);
   const edit = me.permissions.includes('products.edit');
   const nav = useNavigate();
 

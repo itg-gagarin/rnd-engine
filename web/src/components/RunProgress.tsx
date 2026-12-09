@@ -19,7 +19,7 @@ const STEP: Record<Key, { label: string; sub: string; kind: 'agent' | 'code' }> 
   extract: { label: 'Extract', sub: 'lines, dimensions and texts from the DWG', kind: 'code' },
   readers: { label: 'Reader agents', sub: 'one per sheet; every fact quotes the drawing', kind: 'agent' },
   planner: { label: 'Planner agent', sub: 'views, size and key numbers, tied to dimensions', kind: 'agent' },
-  drafter: { label: 'Drafter agent', sub: 'the first breakdown, patterned on known products', kind: 'agent' },
+  drafter: { label: 'Drafter agent', sub: 'the first breakdown, patterned on known products; then code measures each part on the drawing', kind: 'agent' },
   reconcile: { label: 'Redraw & reconcile', sub: 'parts over the drawing; the resolver fixes what does not fit', kind: 'agent' },
   rebreakdown: { label: 'Re-breakdown', sub: "R&D's rules, buyer habits, final check on the drawing", kind: 'code' },
   breakdown: { label: 'Breakdown', sub: "R&D's rules on the parts file", kind: 'code' },
@@ -43,7 +43,7 @@ function keyOf(step: string, agent: boolean): Key | null {
   if (step.startsWith('0 read') || step.startsWith('1 extract')) return 'extract';
   if (step.startsWith('2 readers') || (agent && step.startsWith('0b notes'))) return 'readers';
   if (step.startsWith('3 planner')) return 'planner';
-  if (step.startsWith('4 drafter')) return 'drafter';
+  if (step.startsWith('4 drafter') || step.startsWith('4b measure')) return 'drafter';
   if (step.startsWith('5 resolve') || step.startsWith('6 exceptions')) return 'reconcile';
   if (step.startsWith('1-2')) return agent ? 'rebreakdown' : 'breakdown';
   if (step.startsWith('3 redraw') || step.startsWith('4 reconcile') || step.startsWith('3-4')) return agent ? 'rebreakdown' : 'reconcile';

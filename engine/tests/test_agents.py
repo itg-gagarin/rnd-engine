@@ -75,6 +75,23 @@ class OnTheSyntheticDrawing(unittest.TestCase):
         for v in ('front', 'side'):
             self.assertEqual([round(x, 1) for x in views[v]['origin']], person[v]['origin'])
 
+    def test_measuring_moves_nothing_on_a_correct_breakdown_and_brings_a_pushed_part_back(self):
+        from ladder import run_product as RP, measure as MS
+        tmp = tempfile.mkdtemp()
+        inv, segs, dj = RP.convert(os.path.join(SYN, 'synthetic_NI1.dwg'), tmp, lambda m: None)
+        views = json.load(open(os.path.join(SYN, 'views.json')))['views']
+        hand = json.load(open(os.path.join(SYN, 'bom_reader_p3.json')))
+        _, rep = MS.measure(hand, views, segs)
+        self.assertEqual(rep['parts_moved'], 0)                           # grooved panels and correct parts stay put
+        bad = json.loads(json.dumps(hand))
+        p = next(q for q in bad['parts'] if q['id'] == 'P08')             # frame depan datar atas, drawn 47-563 x 570-610
+        p['geo'][0][0] += 6; p['geo'][0][5] -= 5; p['L'] -= 6; p['W'] -= 5
+        m, rep = MS.measure(bad, views, segs)
+        q = next(x for x in m['parts'] if x['id'] == 'P08')
+        # within 1 mm: the top panel's face (609) and the frame's top (610) are both drawn, 1 mm apart
+        for got, want in zip([q['geo'][0][0], q['geo'][0][5]] + sorted([q['T'], q['W'], q['L']]), [47, 610, 18, 40, 516]):
+            self.assertLessEqual(abs(got - want), 1)
+
     def test_a_whole_draft_with_a_scripted_claude(self):
         r = AT.run_variant('same-buyer', live=False)
         self.assertIsNone(r['blocked'])

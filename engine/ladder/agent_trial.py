@@ -155,9 +155,11 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT):
         os.remove(jp)
     return dict(variant=variant, mode='live' if live else 'estimate', minutes=round((time.time() - t0) / 60, 2), blocked=S.get('blocked'), timing=S.get('timing'),
                 vs_hand=compare_parts(os.path.join(out, 'parts_resolved.json'), os.path.join(base, J['bom'])),
+                by_box={k: compare_geo(os.path.join(out, f), os.path.join(base, J['bom']))
+                        for k, f in (('draft', 'parts_draft.json'), ('measured', 'parts_measured.json'), ('resolved', 'parts_resolved.json'))},
                 planner=_brief(os.path.join(out, 'plan.json')), readers=_brief_facts(os.path.join(out, 'facts.json')),
                 usage=gw.summary(), score=S.get('score'), draft=S.get('draft'), questions=len(S.get('questions') or []),
-                stages={k: v for k, v in S['stages'].items() if k.startswith(('1 ', '2 ', '3 ', '4 ', '5 '))})
+                stages={k: v for k, v in S['stages'].items() if k.startswith(('1 ', '2 ', '3 ', '4 ', '4b ', '5 '))})
 
 
 def _brief(path):
@@ -193,6 +195,42 @@ def compare_parts(draft_path, ref_path, tol=5):
                 missing=[p['name'] for p in r if id(p) not in paired][:15], extra=[q['name'] for q in left][:15])
 
 
+def _iou(a, b):
+    v = 1.0
+    for i in (0, 2, 4):
+        o = min(a[i + 1], b[i + 1]) - max(a[i], b[i])
+        if o <= 0: return 0.0
+        v *= o
+    va = (a[1] - a[0]) * (a[3] - a[2]) * (a[5] - a[4]); vb = (b[1] - b[0]) * (b[3] - b[2]) * (b[5] - b[4])
+    return v / (va + vb - v)
+
+
+def compare_geo(draft_path, ref_path, tol=5):
+    """Sizing apart from naming: each hand-written part is paired with the draft part whose first box overlaps it most
+    (3-D intersection over union). Counts how many are found (overlap >= 0.5), how many drawn boxes and costing sizes are
+    within tol mm, and whether the draft's own costing size agrees with its own box (sorted extents, spare <= 20 mm).
+    Also lists the paired parts with the worst size error, so a log shows where sizing goes wrong."""
+    if not os.path.exists(draft_path): return None
+    d = [p for p in json.load(open(draft_path, encoding='utf-8'))['parts'] if p.get('role') != 'assembly' and p.get('geo')]
+    r = [p for p in json.load(open(ref_path, encoding='utf-8'))['parts'] if p.get('role') != 'assembly' and p.get('geo')]
+    net = lambda g: sorted([g[1] - g[0], g[3] - g[2], g[5] - g[4]])
+    rows = []
+    for p in r:
+        q = max(d, key=lambda q: _iou(p['geo'][0], q['geo'][0]), default=None)
+        if q is None or _iou(p['geo'][0], q['geo'][0]) < 0.5: rows.append(dict(hand=p['name'], found=False)); continue
+        nh, nd = net(p['geo'][0]), net(q['geo'][0])
+        ch, cd = sorted([p['T'], p['W'], p['L']]), sorted([q['T'], q['W'], q['L']])
+        rows.append(dict(hand=p['name'], draft=q['name'], found=True, iou=round(_iou(p['geo'][0], q['geo'][0]), 2),
+                         box_ok=all(abs(a - b) <= tol for a, b in zip(nh, nd)), cost_ok=all(abs(a - b) <= tol for a, b in zip(ch, cd)),
+                         self_ok=all(-1.5 <= c - n <= 21.5 for c, n in zip(cd, nd)),
+                         err=round(max(abs(a - b) for a, b in zip(ch, cd)), 1), hand_size=ch, draft_size=cd, draft_box=[round(x, 1) for x in nd]))
+    f = [x for x in rows if x['found']]
+    return dict(hand=len(r), found=len(f), box_within_5mm=sum(x['box_ok'] for x in f), cost_within_5mm=sum(x['cost_ok'] for x in f),
+                draft_size_agrees_with_its_box=sum(x['self_ok'] for x in f),
+                not_found=[x['hand'] for x in rows if not x['found']][:20],
+                worst=[{k: x[k] for k in ('hand', 'draft', 'iou', 'hand_size', 'draft_size', 'draft_box')} for x in sorted(f, key=lambda x: -x['err'])[:15] if not x['cost_ok']])
+
+
 def baseline(product=PRODUCT):
     """The hand-written parts file's own score (no Claude): the bar the draft is compared with."""
     p = os.path.join(os.path.dirname(product), 'out', 'run_summary.json')
@@ -220,6 +258,10 @@ def table(rep):
         if r.get('readers'): L.append(f"   readers: {json.dumps(r['readers'])[:400]}")
         if r.get('planner'): L.append(f"   planner: {json.dumps(r['planner'])[:700]}")
         if r.get('vs_hand'): L.append(f"   draft vs hand-written parts file: {json.dumps(r['vs_hand'])[:900]}")
+        for k, v in (r.get('by_box') or {}).items():
+            if v: L.append(f"   by box, {k}: {json.dumps({x: y for x, y in v.items() if x != 'worst'})}")
+        w = ((r.get('by_box') or {}).get('draft') or {}).get('worst') or []
+        for x in w: L.append(f"      worst: {json.dumps(x)}")
         if a: L.append(f"   score vs R&D: part {a.get('part')}, size {a.get('size')}, identified {a.get('identified')}, precision {a.get('precision')}; selling price vs R&D {pr.get('diff_pct')} %")
     return '\n'.join(L)
 

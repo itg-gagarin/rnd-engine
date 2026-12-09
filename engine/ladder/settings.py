@@ -69,6 +69,18 @@ SPEC = {
         'qty_half_pct': (0.50, 0, 1, 'Quantity gets half a point within this share.'),
         'match_min': (0.45, 0, 1, 'An engine line and an R&D line are paired only above this similarity.'),
     },
+    'measure': {
+        'on': (True, None, None, 'Step 4b: move each AI-drafted part onto the lines the drawing draws, and size it from them (D-25).'),
+        'search_mm': (30.0, 1, 200, 'A part face looks for a drawn line at most this far away.'),
+        'max_share': (0.4, 0.05, 0.9, 'and less than this share of the part\'s own extent on that axis (a face never jumps across the board).'),
+        'accept': (0.6, 0, 1, 'A drawn line must carry at least this share of the face\'s edge before the face moves to it.'),
+        'min_gain': (0.25, 0, 1, 'and carry this much more of it than where the agent put the face.'),
+        'board_tol_mm': (1.6, 0, 10, 'The agent\'s thickness is kept when within this of the drawn thickness (nominal board drawn with veneer).'),
+        'groove_max_T_mm': (8, 0, 30, 'A board at most this thick whose edge lies inside another part is let into a groove: that edge keeps its place.'),
+        'edge_trim': (0.25, 0, 0.45, 'A face is judged on its edge without this share at each end (the agent may have the ends wrong too).'),
+        'passes': (3, 1, 10, 'Measuring looks again this many times (a moved face changes its neighbours\' edges).'),
+        'skin_plus_mm': (10, 0, 50, 'The known spare a costing size may add to a drawn size (0, this, or twice this).'),
+    },
     'llm': {
         'model': ('claude-opus-5-5', None, None, 'Claude model used by the reviser (API model string).'),
         'max_tokens': (4000, 256, 32000, 'Longest answer the reviser may return.'),

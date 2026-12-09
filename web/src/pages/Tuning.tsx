@@ -18,6 +18,7 @@ const GROUP: Record<string, [string, string]> = {
   conventions: ['Sections and X-boxes', 'Hatched sections and boxes that must be covered by a part'],
   habits: ['Buyer habits', 'When a buyer layout habit is applied'],
   score: ['Comparison scoring', 'How engine lines are matched and scored against a manual costing'],
+  measure: ['Measure the AI draft', 'How code moves each drafted part onto the drawn lines and sizes it from them (step 4b)'],
   llm: ['AI agents', 'Model, effort, token and cost limits, drawing content, resolve rounds'],
   gate: ['Merge gate', 'How much a change may lower the scores before it is refused'],
 };

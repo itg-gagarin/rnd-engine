@@ -273,6 +273,78 @@ const schema = {
       "meaning": "An engine line and an R&D line are paired only above this similarity."
     }
   },
+  "measure": {
+    "on": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "Step 4b: move each AI-drafted part onto the lines the drawing draws, and size it from them (D-25)."
+    },
+    "search_mm": {
+      "type": "number",
+      "default": 30.0,
+      "min": 1,
+      "max": 200,
+      "meaning": "A part face looks for a drawn line at most this far away."
+    },
+    "max_share": {
+      "type": "number",
+      "default": 0.4,
+      "min": 0.05,
+      "max": 0.9,
+      "meaning": "and less than this share of the part's own extent on that axis (a face never jumps across the board)."
+    },
+    "accept": {
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "meaning": "A drawn line must carry at least this share of the face's edge before the face moves to it."
+    },
+    "min_gain": {
+      "type": "number",
+      "default": 0.25,
+      "min": 0,
+      "max": 1,
+      "meaning": "and carry this much more of it than where the agent put the face."
+    },
+    "board_tol_mm": {
+      "type": "number",
+      "default": 1.6,
+      "min": 0,
+      "max": 10,
+      "meaning": "The agent's thickness is kept when within this of the drawn thickness (nominal board drawn with veneer)."
+    },
+    "groove_max_T_mm": {
+      "type": "number",
+      "default": 8,
+      "min": 0,
+      "max": 30,
+      "meaning": "A board at most this thick whose edge lies inside another part is let into a groove: that edge keeps its place."
+    },
+    "edge_trim": {
+      "type": "number",
+      "default": 0.25,
+      "min": 0,
+      "max": 0.45,
+      "meaning": "A face is judged on its edge without this share at each end (the agent may have the ends wrong too)."
+    },
+    "passes": {
+      "type": "number",
+      "default": 3,
+      "min": 1,
+      "max": 10,
+      "meaning": "Measuring looks again this many times (a moved face changes its neighbours' edges)."
+    },
+    "skin_plus_mm": {
+      "type": "number",
+      "default": 10,
+      "min": 0,
+      "max": 50,
+      "meaning": "The known spare a costing size may add to a drawn size (0, this, or twice this)."
+    }
+  },
   "llm": {
     "model": {
       "type": "text",

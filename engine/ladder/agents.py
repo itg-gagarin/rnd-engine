@@ -455,6 +455,15 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
     json.dump(bom, open(os.path.join(out, 'parts_draft.json'), 'w'), indent=1, default=str)
     stages['4 drafter (Claude)']['parts'] = len(bom['parts'])
     mark('4 drafter (Claude)', 'done', parts=len(bom['parts']))
+    if ST.get('measure', 'on'):
+        # step 4b (code, D-25): every drafted part onto the lines the drawing draws; sizes from the drawing, not the agent
+        from . import measure as MS
+        mark('4b measure (code)')
+        bom, mrep = MS.measure(bom, views, segs)
+        json.dump(mrep, open(os.path.join(out, 'measure.json'), 'w'), indent=1, default=str)
+        json.dump(bom, open(os.path.join(out, 'parts_measured.json'), 'w'), indent=1, default=str)
+        stages['4b measure (code)'] = dict(parts_moved=mrep['parts_moved'], faces_moved=mrep['faces_moved'], unsupported=len(mrep['unsupported']))
+        mark('4b measure (code)', 'done', parts_moved=mrep['parts_moved'])
     mark('5 resolve (Claude + geometry gate)')
     geo = Geometry(views, segs, dwg_json, rules, std, inv, res, cres)
     bom, rs = resolve(bom, geo, ent, segs, views, gw, dwg_sha, int(ST.get('llm', 'resolve_rounds')))

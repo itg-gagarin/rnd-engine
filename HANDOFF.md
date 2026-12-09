@@ -19,11 +19,12 @@ The platform (login, products, uploads, engine runs, block clearing, blind tests
 - **Hosted runs do not run yet**: no worker for the hosted database (GitHub Actions needs the private repository + secrets + a dispatch token).
 
 ## Not finished
-- No live Claude call yet (no key). No Vercel preview. Holdout gate and engine workflow never run on GitHub (need secrets and a private repository).
+- No live Claude call yet (no key). Holdout gate and engine workflow never run on GitHub (need secrets and a private repository), so hosted studio runs stay queued.
+- Vercel production branch is the working branch (`main` does not exist); previews are started through the Vercel API.
 - Nightstand template: carcass formulas missing (R&D). Google login (P1b) not built.
 
 ## Next steps (in order)
-1. Owner: make the repository private; connect Vercel + Neon preview branch (`docs/platform/SETUP.md`); run `npm run db:migrate` (now 6 migrations).
+1. Owner: make the repository private; then add GitHub secret `ENGINE_DATABASE_URL` (hosted Neon) and Vercel env `GITHUB_DISPATCH_TOKEN`, `GITHUB_REPOSITORY`, `ENGINE_WORKFLOW_REF` so hosted runs start. Decide whether to create `main`.
 2. When the key arrives: follow `docs/ARCHITECTURE.md` section 9.7 (GitHub secret, `python -m ladder.llm ping`, set `llm.budget_usd_per_run`, one synthetic "Ask Claude" run, compare cost with the estimate).
 3. DX lead: decide the D-02 amendment; if yes, set `llm.send_drawing_content` = true on the Tuning screen.
 4. R&D: the 8-10 holdout products (mark them on the product pages: about 6 development, at least 3 sealed) and the nightstand construction formulas (the list from a generated run).

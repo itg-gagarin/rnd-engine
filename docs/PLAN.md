@@ -55,6 +55,7 @@ Approved 9 Dec 2026 and built the same day. What remains is input, not code: the
 | M3 | Step 3 planner with dimension / extent check -> `plan.json`; views computed in code | size and key numbers, each tied to the drawing | M1, D-02 amendment | **built**, tested with a scripted Claude |
 | M4 | Step 4 drafter (patterns from known products) + step 5 resolve loop with geometry gate (2 rounds, leftovers -> questions) | a breakdown and a costing from a DWG alone; each kept change shows its before / after check | D-02 amendment | **built**, tested with a scripted Claude (22 -> 2 unexplained, 2 kept, 8 undone) |
 | M5 | Studio: DWG alone with "Use Claude"; six-step flow; draft banner with Accept; questions for R&D; Claude spend per step; Admin spend since the start and per step | drop one DWG and press Start | M1-M4 | **built**, API tests pass |
+| M6 | Drafter accuracy without new information (D-25..D-27): costing sizes with the rulebook's spares (drafter-7), measure step (off), cost cap no longer blocks costing | live trial: costing size within 5 mm of the hand-written file | live trials on the synthetic product | **in progress**: sizes 20/39 -> 31/37 parts; price not yet measured (trial 3 hit the token cap before costing; fixed by D-27) |
 
 ## Platform risks
 - The repository is public today (D-07): the engine job cannot run safely in GitHub Actions until it is private.

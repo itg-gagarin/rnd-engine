@@ -4,7 +4,11 @@ Written: 9 Dec 2026 (evening) · Branch: claude/eloquent-heisenberg-qnqrce · St
 ## Where we are
 The owner's multi-agent design (D-20) is built and approved: drop a DWG alone and tick "Use Claude". Claude's reader agents, planner and drafter produce a draft breakdown, and the resolve loop fixes it against the drawing. The engine then costs it, and a person accepts the draft. Every Claude answer is checked in code first. Everything is tested with a scripted Claude only: **no real Claude call has been made yet**. The owner has the key; it has to go into the GitHub secret `ANTHROPIC_API_KEY`, never chat. Estimated cost is 0.34-0.80 USD per run on the synthetic nightstand.
 
-## Latest (9 Dec, night): working showcase on production
+## Latest (9 Dec, late night): design pass 2
+- Agent-flow progress (loader card + vertical stepper with status words while running; dot stepper when finished), drawing hover/isolate/zoom, collapsible sections, split-screen login, "Token usage", page headers; worker always on (cron every 30 min, Neon compute stays awake: watch the free-plan allowance). All 84 API tests pass; screenshots of every page taken locally.
+- Open: the drafter's accuracy (live trial: price -43 %) is the next real work; the owner's reference designs came as pictures (Dribbble pages are blocked from the cloud session).
+
+## Earlier (9 Dec, night): working showcase on production
 - Production https://rnd-engine.vercel.app is the demo (D-23): same Neon database as previews, test login, no Vercel login needed. Worker: `engine-poller.yml` (secret `ENGINE_DATABASE_URL` set by the owner), weekdays 08:00-19:45 WIB or Run workflow by hand.
 - D-24 built and tested (84 API tests, engine tests, a browser run locally: upload -> cost -> edit + recost -> compare -> standards upload): live steps, Run again, DWG redraw, editable parts, Compare, Standards (uploads replace repository files at run time), Claude usage page, expandable sidebar; forecast / holdout / key-number forms removed.
 - Not checked from here: the production site itself (this session's network cannot open it); the owner tests it.

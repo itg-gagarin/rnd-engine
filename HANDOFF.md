@@ -13,6 +13,11 @@ The platform (login, products, uploads, engine runs, block clearing, blind tests
 - Fixed: a passed but unmerged pull request no longer becomes the gate's reference.
 - Tests: 70 API, 52 engine (incl. real engine runs); CI green on GitHub.
 
+## Added 9 Dec 2026 (later): hosting and the Costing studio
+- Hosted preview (Vercel team `gagarin`, project `rnd-engine`; Neon `integra-mbf` via Vercel, Singapore; Preview only), whole API in one function (Hobby limit). Admin: the owner; test password in Vercel env (eye icon).
+- Costing studio is the home screen (D-19): drop DWG + parts/views files, named after the drawing, buyer detected from the file name; workbench with confidence per part, cost lines, interactive redraw, downloads (MBF, DXF, PNG). Latest preview: rnd-engine-3v6aiqfo5-gagarin.vercel.app.
+- **Hosted runs do not run yet**: no worker for the hosted database (GitHub Actions needs the private repository + secrets + a dispatch token).
+
 ## Not finished
 - No live Claude call yet (no key). No Vercel preview. Holdout gate and engine workflow never run on GitHub (need secrets and a private repository).
 - Nightstand template: carcass formulas missing (R&D). Google login (P1b) not built.

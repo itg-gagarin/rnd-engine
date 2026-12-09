@@ -4,6 +4,13 @@ Written: 9 Dec 2026 (evening) · Branch: claude/eloquent-heisenberg-qnqrce · St
 ## Where we are
 The owner's multi-agent design (D-20) is built and approved: drop a DWG alone and tick "Use Claude". Claude's reader agents, planner and drafter produce a draft breakdown, and the resolve loop fixes it against the drawing. The engine then costs it, and a person accepts the draft. Every Claude answer is checked in code first. Everything is tested with a scripted Claude only: **no real Claude call has been made yet**. The owner has the key; it has to go into the GitHub secret `ANTHROPIC_API_KEY`, never chat. Estimated cost is 0.34-0.80 USD per run on the synthetic nightstand.
 
+## Latest (9 Dec, evening, showcase)
+- Live trial with the real key: reading and planning work; the drafted breakdown does NOT (part score 0.41, price -43 % vs R&D; hand-written file 0.93, -6.5 %); 1.48 USD and 6.5 min per run. Details: docs/TEST.md A-04, ARCHITECTURE 10.2.
+- Fixed from the live runs: the drafter's schema was too large for structured outputs (now JSON by instruction, checked in code); optional part fields no longer reject an answer.
+- Hosted worker without a dispatch token: `engine-poller.yml` (D-21); waits for the GitHub secret `ENGINE_DATABASE_URL`. The synthetic test drawing may go to Claude on the platform; buyer drawings may not (D-21).
+- New look (D-22): icon sidebar, greeting header with search, shadcn/ui cards on Tailwind v4, light sage theme. Preview: rnd-engine-gw75ws58b-gagarin.vercel.app.
+- Next: owner adds `ENGINE_DATABASE_URL` (hosted Neon, unpooled), then Actions > engine-poller > Run workflow (or wait for the schedule); improve the drafter against the trial (it misses and mis-sizes parts the geometry gate does not catch).
+
 ## Done this session (9 Dec, later)
 - Step 1 `engine/ladder/entities.py` collects texts, dimensions and drawn groups per sheet, plus sheet pictures. On the synthetic DWG it finds exactly the 4 views at the hand-written origins.
 - `engine/ladder/agents.py`:
@@ -60,5 +67,5 @@ The owner's multi-agent design (D-20) is built and approved: drop a DWG alone an
 - none
 
 ## Links
-- Preview: https://rnd-engine-ei88i5j50-gagarin.vercel.app · Pull request: none (branch above)
+- Preview: https://rnd-engine-gw75ws58b-gagarin.vercel.app · Pull request: none (branch above)
 - Trial workflow: GitHub > Actions > agent-trial

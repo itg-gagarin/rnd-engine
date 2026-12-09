@@ -68,3 +68,8 @@ The last line and `out/run_summary.md` say why.
 
 ## 8. Before and after changing anything
 `python -m ladder.tune check-all` and `python -m ladder.regress`; see `TUNING.md`.
+
+## 9. Target engine commands (D-14)
+- `python -m ladder.run_product products/<name>/product.json --llm` asks Claude through the gateway (needs the key; drawing content only with `llm.send_drawing_content`). Command-line answers are cached in `engine/.llm_cache/` (not committed); each call is listed in `out/llm_calls.json`.
+- A product folder may give `"key_numbers": "key_numbers.json"` instead of `"bom"`: the parts are generated from `standards/templates/<product_type>.json` (see `engine/ladder/generate.py` for the format).
+- Holdout gate (needs `DATABASE_URL` of the platform): `python -m ladder.holdout run --set development`, `python -m ladder.holdout run --set sealed --milestone "why now"`, `python -m ladder.holdout compare --variant llm.effort=low`, `python -m ladder.holdout list`.

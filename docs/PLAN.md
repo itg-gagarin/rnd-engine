@@ -35,16 +35,16 @@ Plan approved by the owner on 8 Dec 2026 (answers to Q1-Q4 and the request to bu
 - Two blind tests so far (NI1, DR1): every accuracy figure is roughly ±10 points until the holdout set is run.
 
 ## Target engine slices (D-14, proposed 9 Dec 2026; architecture in `docs/ARCHITECTURE.md` section 9)
-Not started: waiting for the owner to approve D-14 / D-15. E1 can be built and tested without the API key (fake Claude); the rest need the listed inputs.
+Approved 9 Dec 2026 and built the same day. What remains is input, not code: the API key, the DX lead's decision on drawing content, R&D's holdout products and construction formulas.
 
 | # | Slice | What a user can try | Needs | Status |
 |---|---|---|---|---|
-| E1 | LLM gateway: answer cache in Neon, frozen prompt prefix with cache breakpoint, schema check, token cap per run (run blocked with reason), `llm_call` usage log, cost per run on the Admin and Run screens | today's reviser (`--llm`) through the gateway; "Run again" does not pay twice | owner approval of D-14/D-15; the API key only for a live check | proposed |
-| E2 | Holdout and merge gate: development / sealed split, worker runs `ladder.regress` on the development set from Neon (Batch API for model steps), gate result on the pull request | a tuning pull request shows "score holds / falls" and cost per run | R&D's 8-10 holdout products; private repository; gate thresholds approved | proposed |
-| E3 | Step 2: read notes and embedded pictures once with vision; facts cached by file hash and shown for acknowledgement | the review panel pre-fills what each note says | E1; API key; D-02 amendment | proposed |
-| E4 | Steps 3-4 for nightstands: 10-15 key numbers from the drawing + collection standard -> parts from R&D's formulas | a nightstand without a hand-written parts file | R&D formulas and collection standards; E2 to measure | proposed |
-| E5 | Step 6: only the step-5 exceptions, with crops, go to Claude; answers become proposals on the run page | fewer, targeted questions per run | E1, E3, E4 | proposed |
-| E6 | Cost trial: Claude Opus 5.5 at lower effort, then Claude Haiku 5.5, for simple flags, kept only if the development set shows no drop | lower cost per run | E1, E2 | proposed |
+| E1 | LLM gateway: answer cache in Neon, frozen prompt prefix with cache breakpoint, schema check, token cap per run (run blocked with reason), `llm_call` usage log, cost per run on the Admin and Run screens | today's reviser (`--llm`) through the gateway; "Run again" does not pay twice | owner approval of D-14/D-15; the API key only for a live check | **built, tested with a fake Claude (live check needs the key)** |
+| E2 | Holdout and merge gate: development / sealed split, worker runs `ladder.regress` on the development set from Neon (Batch API for model steps), gate result on the pull request | a tuning pull request shows "score holds / falls" and cost per run | R&D's 8-10 holdout products; private repository; gate thresholds approved | **built; needs R&D's 8-10 holdout products and the private repository** |
+| E3 | Step 2: read notes and embedded pictures once with vision; facts cached by file hash and shown for acknowledgement | the review panel pre-fills what each note says | E1; API key; D-02 amendment | **built; off until the DX lead approves the D-02 amendment** |
+| E4 | Steps 3-4 for nightstands: 10-15 key numbers from the drawing + collection standard -> parts from R&D's formulas | a nightstand without a hand-written parts file | R&D formulas and collection standards; E2 to measure | **built; nightstand template is a draft (carcass formulas from R&D)** |
+| E5 | Step 6: only the step-5 exceptions, with crops, go to Claude; answers become proposals on the run page | fewer, targeted questions per run | E1, E3, E4 | **built; off until the D-02 amendment** |
+| E6 | Cost trial: Claude Opus 5.5 at lower effort, then Claude Haiku 5.5, for simple flags, kept only if the development set shows no drop | lower cost per run | E1, E2 | **built (`ladder.holdout compare`); needs the key and the holdout set** |
 
 ## Platform risks
 - The repository is public today (D-07): the engine job cannot run safely in GitHub Actions until it is private.

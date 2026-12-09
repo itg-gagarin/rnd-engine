@@ -9,7 +9,10 @@
 - Decision D-02 (new paid vendor) needs the DX lead's approval before regular use.
 
 ## What is sent
-> Proposed change (D-14, D-02 amendment, not in effect): the target engine would also send the drawing's notes, embedded pictures and small crops around flagged spots. Until the owner and the DX lead approve, nothing below changes.
+Every call goes through one gateway, `engine/ladder/gateway.py` (D-14): answer cache, prompt caching, schema check, token and cost caps, usage log. Architecture: `docs/ARCHITECTURE.md` sections 9.1 and 9.7.
+
+- **Always allowed (D-02):** the reviser's parts list and open flags.
+- **Only when `llm.send_drawing_content` is true** (D-02 amendment: owner approved, **DX lead pending**, so it is false): the drawing's notes and embedded pictures (step 2), labelled sizes (key-number suggestion, step 3), small crops around unexplained drawing items (step 6).
 
 The product name, overall size, layout numbers, the parts list (id, name, role, T / W / L, qty, material, evidence, which fields are locked) and the open flags. **No drawing files or pictures are sent**, and no price lists (a flag message may mention a price, e.g. "no price for a hardware item").
 
@@ -30,7 +33,12 @@ python -m ladder.run_product products/<name>/product.json --llm
 python -m ladder.llm review products/<name>/out/bom_final.json products/<name>/out/changes.json [--apply]
 ```
 
+## Prompts and prices
+Prompts are versioned files in `engine/standards/prompts/` (reviser, notes, exceptions, key_numbers); prices per model in `engine/standards/llm_prices.json`. Both change only through a pull request and the holdout gate; the prompt version is part of the cache key.
+
 ## Settings (`engine_settings.json`, section `llm`)
+Also: `effort` (medium), `simple_model` / `simple_effort` (for simple flags; change only after `ladder.holdout compare`), `max_tokens_per_run` (200,000), `budget_usd_per_run` (0 = not set), `send_drawing_content` (false), `cache_answers` (true), `use_fallbacks` (true).
+
 `model` (default `claude-opus-5-5`; or set `MBF_MODEL` in `.env`), `max_tokens` (4000), `timeout_s` (120), `auto_apply` (false).
 
 ## Cost

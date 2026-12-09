@@ -7,5 +7,5 @@ ezdxf
 olefile
 pillow
 defusedxml
-anthropic
+anthropic>=2.18
 psycopg[binary]

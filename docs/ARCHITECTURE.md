@@ -77,7 +77,7 @@ The engine reads `engine/standards/*.json`. On the platform, the engine owner ed
 - **Stage 1 needs a parts file.** Today a person or a Claude Code session writes it from the drawing (`docs/engine/READER_GUIDE.md`), and the platform asks for it as an upload. The target engine (section 9) replaces this with steps 1-5.
 - **Accuracy is unproven** (2 blind tests, about ±10 points). Every result screen shows "unvalidated: R&D signs off" until the decision gate in `docs/engine/RULEBOOK_AND_TEST_PROTOCOL.md` is passed.
 
-## 9. Target engine architecture (proposal of 9 Dec 2026, D-14; NOT built)
+## 9. Target engine architecture (D-14: approved 9 Dec 2026; built as slices E1-E6, not yet live: no API key, drawing content switched off)
 Source: "Optimized costing engine architecture (proposal)", 9 Dec 2026, adjusted by Claude Code (section 9.5).
 Idea: the engine does all measuring and checking in code and sends only the cases code cannot settle to Claude.
 Every change to prompts, settings or the rulebook is accepted only if the holdout set shows the score holds and the cost per run stays in budget.
@@ -100,7 +100,7 @@ The platform around the engine (sections 1-8) stays as built.
 
 Steps 1-5 replace the parts file a person writes today. Only steps 2 and 6 use tokens.
 
-### 9.1 LLM gateway (`ladder/llm.py`, the only place that calls Claude)
+### 9.1 LLM gateway (`engine/ladder/gateway.py`, the only place that calls Claude)
 Controls, in this order:
 1. **Answer cache** in Neon. Key = sha256 of the input file(s) or crop + finding + prompt version + rulebook version + settings version + model + engine version. A hit means no call. Today "Run again" on a blocked product would pay for the same questions twice.
 2. **Prompt caching.** The rulebook and standards form a frozen prefix with one cache breakpoint; the per-product question comes after it. On Claude Opus 5.5 a cache read costs $0.20 per million tokens against $4.00 standard input, i.e. 5% [Medium-High confidence: Claude API reference cached 2026-11-03; check the live pricing page before budgeting]. A 5-minute cache write costs 1.25x. The prefix must not contain dates or run ids, or it never hits.
@@ -141,3 +141,22 @@ R&D's 8-10 holdout products; DX lead approval of D-02 (with the amendment for dr
 | "Run stops and asks a person" at the token cap | Run ends as `blocked` with the reason, questions listed on the run page | Uses the existing block-and-review flow (slice P4) |
 | Step 2 and 6 send notes, pictures and crops | Same, but only after D-02 is amended | D-02 says no drawing content is sent today |
 | Regression on every PR via `ladder.regress` | Same, run by a worker that reads the holdout from Neon | Confidential inputs cannot be in GitHub |
+
+### 9.6 What is built (9 Dec 2026)
+| Step / part | Code | Status |
+|---|---|---|
+| Gateway (cache, prompt caching, schema, caps, fallback, batch, usage log) | `engine/ladder/gateway.py`; prompts `engine/standards/prompts/*.json`; prices `engine/standards/llm_prices.json`; tables `llm_answer`, `llm_call` (migration 006) | built, tested with a fake Claude |
+| Step 2 notes and pictures | `engine/ladder/notes_reader.py` | built; suggestions in the review panel |
+| Step 3 key numbers | Product page form, `key_numbers` file; Claude suggestion via `generate.suggest` | built |
+| Step 4 parts from formulas | `engine/ladder/generate.py`, `engine/standards/templates/nightstand.json` | built; **template is a draft: carcass formulas missing (R&D)**, runs stop with the list |
+| Step 5 verify | existing redraw / reconcile | unchanged |
+| Step 6 exceptions with crops | `engine/ladder/exceptions.py` | built; suggestions in the review panel |
+| Evaluation loop | `engine/ladder/holdout.py` (`run`, `compare`, `list`), `.github/workflows/holdout-gate.yml`, table `gate_run` | built; needs R&D's holdout products and the private repository |
+
+### 9.7 Switching on the Claude API (when the key arrives)
+1. **Key:** GitHub > Settings > Secrets > Actions: `ANTHROPIC_API_KEY` (used by `engine-run.yml` and `holdout-gate.yml`). On a computer: `python -m ladder.setkey` (hidden prompt, `.env`). Never in Vercel: the platform's API never calls Claude, only the engine worker does.
+2. **Check:** `python -m ladder.llm ping` prints `"ok": true` and the model (`claude-opus-5-5`).
+3. **What is sent without further approval:** the reviser's parts list and open flags (D-02 as approved). Steps 2, 3 and 6 send drawing content (notes, labels, crops) and stay off until the DX lead approves the D-02 amendment; then the engine owner sets `llm.send_drawing_content` to `true` on the Tuning screen (a pull request, so it is reviewed and gated).
+4. **Cost controls before the first real run:** set `llm.budget_usd_per_run` (0 = no cap today) and `gate.max_cost_usd_per_run` on the Tuning screen. `llm.max_tokens_per_run` is 200,000 by default. Check `engine/standards/llm_prices.json` against the live pricing page.
+5. **First live trial:** start one synthetic run with "Ask Claude" and compare the Claude card's tokens and cost with the estimate (frozen prefix about 7,700 tokens: about 0.03 USD uncached, 0.0015 USD from the prompt cache, per call on Claude Opus 5.5).
+6. **Refusals:** server-side fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) re-runs a declined request on another model; if the whole chain declines, the question goes to a person. Switch off with `llm.use_fallbacks`.

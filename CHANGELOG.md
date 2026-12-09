@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.2, 9 Dec 2026 (not released yet): target engine (D-14)
+- "Ask Claude" on a run: Claude reads the drawing's notes once and looks only at the drawing items the engine could not explain, with a small picture of each. Its answers appear as suggestions in the review panel; you still decide and save. Answers are reused when nothing changed, so "Run again" does not pay twice.
+- The run page shows Claude's questions, tokens and cost; the Admin page shows Claude's cost for the last 30 days.
+- Holdout sets: mark R&D's test products as development or sealed. Every change to settings, prompts or rules is checked on the development set before it can merge (mean score may fall at most 2 points, one product at most 5); results on the Blind tests page.
+- Key numbers: enter the 10-15 numbers from the drawing instead of writing a parts file. Today the nightstand template is a draft, so the run stops with the list of formulas R&D still has to give.
+- Nothing is sent to Claude until the API key is set, and nothing from the drawing until the DX lead approves (setting `llm.send_drawing_content`).
+
 ## 1.0.1, 8 Dec 2026 (not released yet)
 - New: `python -m ladder.setkey` puts your Claude API key into `.env` at a hidden prompt (nothing shows while you type), keeps it readable by you only, and checks it with one short call. `--remove` takes it out.
 - New: `python -m unittest discover -s tests` checks the key command and the Claude reviser's safety rules without calling Claude.

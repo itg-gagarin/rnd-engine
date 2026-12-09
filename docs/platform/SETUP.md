@@ -43,6 +43,12 @@ It takes queued runs one by one until you stop it (Ctrl+C). Needs the engine set
 
 Either way the worker prints only the run number and status; the engine's messages are stored with the run (Run page > Engine messages).
 
+## 3a. Claude and the holdout gate (D-14)
+- `ANTHROPIC_API_KEY` as a GitHub Actions secret (not in Vercel): used by `engine-run.yml` for runs started with "Ask Claude", and by `holdout-gate.yml`. Without it those questions go to a person.
+- `holdout-gate.yml` runs on every pull request that changes `engine/`, and on `main` after a merge (that run becomes the baseline). It needs `ENGINE_DATABASE_URL`; without it the job says so and stops.
+- Steps that send drawing content stay off until the DX lead approves; then set `llm.send_drawing_content` to true on the Tuning screen.
+- Full checklist: `docs/ARCHITECTURE.md` section 9.7.
+
 ## 3b. Tuning screen (slice P7)
 Without GitHub connected, the Tuning screen saves a proposal and offers the new `engine_settings.json` to download; a person commits it on a branch and opens a pull request.
 To let the screen open the pull request itself: make a second fine-grained GitHub token for this repository only, with **Contents: read and write** and **Pull requests: read and write**, and put it in Vercel as `GITHUB_TUNING_TOKEN` (with `GITHUB_REPOSITORY` and `ENGINE_WORKFLOW_REF` as for engine runs). It is kept apart from `GITHUB_DISPATCH_TOKEN` so each token can do as little as possible. The pull request still needs review, `python -m ladder.regress` and a merge before the engine uses the new values (D-13).

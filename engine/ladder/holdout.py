@@ -3,6 +3,7 @@
   python -m ladder.holdout run --set development [--label "pull request 12"] [--settings file] [--llm] [--batch] [--baseline]
   python -m ladder.holdout run --set sealed --milestone "before the decision gate" [--llm]
   python -m ladder.holdout list [--set development]
+  python -m ladder.holdout compare --set development --variant llm.effort=low [--variant llm.simple_model=claude-haiku-5-5 ...] [--batch]
 
 Development set: every change to prompts, settings or the rulebook is run on these products and compared with the last
 accepted run (the baseline). It passes when (settings section "gate"):
@@ -107,7 +108,9 @@ def verdict(results, baseline, gate=None):
 
 
 def baseline_of(conn, holdout_set):
-    r = conn.execute("""SELECT id, results FROM gate_run WHERE holdout_set = %s AND status IN ('passed', 'baseline') AND deleted_at IS NULL
+    # Only runs marked 'baseline' are references: the first run of a set, and main after each merge (--baseline).
+    # A pull request that passed but was not merged must never become the reference.
+    r = conn.execute("""SELECT id, results FROM gate_run WHERE holdout_set = %s AND status = 'baseline' AND deleted_at IS NULL
                          ORDER BY id DESC LIMIT 1""", (holdout_set,)).fetchone()
     return (r[0], r[1]['products']) if r else (None, None)
 
@@ -154,6 +157,40 @@ def run_gate(conn, holdout_set, label, settings_path=None, use_llm=False, batch=
     return dict(id=gid, status=status, lines=lines, summary=s)
 
 
+def trial_settings(base_path, assignments):
+    """A temporary settings file: the base file with section.key=value overrides, checked like any settings file."""
+    with open(base_path, encoding='utf-8') as f: d = json.load(f)
+    for a in assignments:
+        if '=' not in a or '.' not in a.split('=', 1)[0]: raise ValueError(f'variant {a!r} must look like section.key=value')
+        name, raw = a.split('=', 1); sec, key = name.split('.', 1)
+        try: val = json.loads(raw)
+        except json.JSONDecodeError: val = raw
+        d.setdefault(sec, {})[key] = val
+    errs = ST.validate(d)
+    if errs: raise ValueError('; '.join(errs))
+    fd, path = tempfile.mkstemp(prefix='mbf_trial_', suffix='.json')
+    with os.fdopen(fd, 'w', encoding='utf-8') as f: json.dump(d, f)
+    return path
+
+
+def compare(conn, holdout_set, variants, base_settings=None, batch=False, client=None, poll_s=60):
+    """Slice E6: run each variant (one or more comma-separated overrides) on the set with Claude switched on, and report score and
+    cost against the baseline. Trial runs are labelled 'trial: ...' and never become the baseline."""
+    base_settings = base_settings or ST.DEFAULT_PATH
+    rows = []
+    for v in variants:
+        path = trial_settings(base_settings, [x.strip() for x in v.split(',') if x.strip()])
+        try:
+            r = run_gate(conn, holdout_set, f'trial: {v}', path, use_llm=True, batch=batch, client=client, poll_s=poll_s)
+        finally:
+            os.remove(path)
+        if r['status'] == 'baseline':      # no baseline existed: a trial must not become one
+            conn.execute("UPDATE gate_run SET status = 'passed', note = 'trial run with no baseline to compare with' WHERE id = %s", (r['id'],))
+            r['status'] = 'no baseline'
+        rows.append(dict(variant=v, **r))
+    return rows
+
+
 def report(r, holdout_set):
     """Counts and means only: safe for a public log."""
     s = r['summary']
@@ -173,12 +210,23 @@ def main(argv=None):
     r.add_argument('--label', default='manual run'); r.add_argument('--settings'); r.add_argument('--milestone')
     r.add_argument('--llm', action='store_true'); r.add_argument('--batch', action='store_true'); r.add_argument('--baseline', action='store_true')
     l = sub.add_parser('list'); l.add_argument('--set', choices=['development', 'sealed'])
+    c = sub.add_parser('compare')
+    c.add_argument('--set', default='development', choices=['development'])
+    c.add_argument('--variant', action='append', required=True, help='section.key=value[,section.key=value]; repeat for more variants')
+    c.add_argument('--settings'); c.add_argument('--batch', action='store_true')
     a = ap.parse_args(argv)
     conn = W.connect()
     if a.cmd == 'list':
         q = 'SELECT id, holdout_set, label, status, mean_part, mean_size, median_cost_usd, created_at FROM gate_run WHERE deleted_at IS NULL'
         rows = conn.execute(q + (' AND holdout_set = %s' if a.set else '') + ' ORDER BY id DESC LIMIT 30', ((a.set,) if a.set else ())).fetchall()
         for row in rows: print(' | '.join(str(x) for x in row))
+        return 0
+    if a.cmd == 'compare':
+        rows = compare(conn, a.set, a.variant, a.settings, batch=a.batch)
+        print('variant | result | mean part | mean size | median Claude cost per product (USD)')
+        for r in rows:
+            s = r['summary']; print(f"{r['variant']} | {r['status']} | {s['mean_part']} | {s['mean_size']} | {s['median_cost_usd']}")
+            for line in r['lines']: print('   ' + line)
         return 0
     if a.set == 'sealed' and not a.milestone:
         print('The sealed set runs only at milestones: give --milestone "why now" (it is never used to accept one change).')

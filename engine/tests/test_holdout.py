@@ -54,8 +54,7 @@ def usable():
         return False
 
 
-@unittest.skipUnless(usable(), 'needs TEST_DATABASE_URL')
-class GateDbTest(unittest.TestCase):
+class GateDbBase(unittest.TestCase):
     def setUp(self):
         import psycopg
         self.c = psycopg.connect(URL, autocommit=True)
@@ -77,6 +76,9 @@ class GateDbTest(unittest.TestCase):
             for i in range(n): self.c.execute('INSERT INTO file_part (file_id, idx, content) VALUES (%s, %s, %s)', (fid, i, data[i * PART:(i + 1) * PART]))
         return pid
 
+
+@unittest.skipUnless(usable(), 'needs TEST_DATABASE_URL')
+class GateDbTest(GateDbBase):
     def test_missing_rnd_workbook_is_an_error_not_a_pass(self):
         self.product(with_rnd=False)
         res = H.run_gate(self.c, 'development', 'test')
@@ -116,3 +118,37 @@ class GateDbTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(usable(), 'needs TEST_DATABASE_URL')
+class CompareTest(GateDbBase):
+    """Slice E6 with a stand-in for the engine run: checks which settings each variant ran with, and the bookkeeping."""
+    def test_variants_run_with_their_settings_and_never_become_the_baseline(self):
+        from unittest import mock
+        self.product()
+        seen = []
+
+        def fake_run_one(conn, p, settings_path, gateway):
+            seen.append((ST.get('llm', 'effort'), ST.get('llm', 'simple_model'), gateway is not None))
+            return dict(product_id=p['product_id'], code=p['code'], part=90.0 if ST.get('llm', 'effort') == 'low' else 93.0, size=89.0, cost_usd=0.01)
+        with mock.patch.object(H, 'run_one', fake_run_one):
+            H.run_gate(self.c, 'development', 'main', make_baseline=True)
+            rows = H.compare(self.c, 'development', ['llm.effort=low', 'llm.simple_model=claude-haiku-5-5,llm.simple_effort=low'])
+        self.assertEqual(seen[1:], [('low', 'same', True), ('medium', 'claude-haiku-5-5', True)])
+        self.assertEqual([r['status'] for r in rows], ['failed', 'passed'])        # effort low lost 3 points on this stand-in
+        self.assertEqual(H.baseline_of(self.c, 'development')[0], 1)              # trials never replace the baseline
+        with self.assertRaises(ValueError):
+            H.trial_settings(ST.DEFAULT_PATH, ['llm.max_tokens_per_run=5'])       # outside the safe range
+
+    def test_a_passed_pull_request_is_not_the_reference(self):
+        from unittest import mock
+        self.product()
+        score = {'v': 93.0}
+        fake = lambda conn, p, sp, gw: dict(product_id=p['product_id'], code=p['code'], part=score['v'], size=89.0, cost_usd=0)
+        with mock.patch.object(H, 'run_one', fake):
+            base = H.run_gate(self.c, 'development', 'main', make_baseline=True)['id']
+            score['v'] = 91.5; self.assertEqual(H.run_gate(self.c, 'development', 'PR 1')['status'], 'passed')
+            score['v'] = 90.0                                                      # 3 points below main, 1.5 below PR 1
+            r = H.run_gate(self.c, 'development', 'PR 2')
+        self.assertEqual(r['status'], 'failed', r['lines'])
+        self.assertEqual(H.baseline_of(self.c, 'development')[0], base)

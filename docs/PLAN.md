@@ -8,8 +8,8 @@ Written by Claude Code · Approved by: [owner] on [date]
 | 2 | Colleague run: a second person sets up WSL from `HOW_TO_RUN.md` and runs NI1 and DR1 with their DWGs; saves full baselines (`ladder.regress --save`) | none | `products/*/baseline/` | SPEC 5: colleague run | planned |
 | 3 | Claude API live check: `ladder.llm ping`, then `--llm` on DR1's open flags; review proposals; record cost per run | none | `llm_proposals.json` | reviser answers are reviewed, never silently applied | key entry ready (`ladder.setkey`, T-08); live ping not done: no key yet; needs D-02 approval |
 | 4 | Blind holdout set: 8-10 products from R&D (DWG + MBF of the same revision, mixed buyers); 3 for development, the rest blind one at a time with predictions written first | none | `products/<name>/`, `learning/evidence.json` | decision gate: out-of-sample size >= 75% on known collections | planned (needs R&D samples) |
-| 5 | Reader assistant: Claude drafts the parts file and views file from the reader pack (notes, labels, dimensions, view pictures); a person reviews; the stage-4 gate checks it | none | `products/<name>/bom_reader_draft.json` | reader draft passes stage 4 with fewer than 5 written resolutions on 2 products | idea |
-| 6 | R&D formula generator: 10-15 key numbers from the drawing + R&D's sheet formulas + buyer table -> parts list, verified by the redraw | none | `standards/templates/<product type>.json` | size score on the holdout set improves vs slice 4 | idea |
+| 5 | (replaced by E3-E5, D-14) Reader assistant: Claude drafts the parts file and views file from the reader pack (notes, labels, dimensions, view pictures); a person reviews; the stage-4 gate checks it | none | `products/<name>/bom_reader_draft.json` | reader draft passes stage 4 with fewer than 5 written resolutions on 2 products | idea |
+| 6 | (replaced by E4, D-14) R&D formula generator: 10-15 key numbers from the drawing + R&D's sheet formulas + buyer table -> parts list, verified by the redraw | none | `standards/templates/<product type>.json` | size score on the holdout set improves vs slice 4 | idea |
 | 7 | Platform (Level 2): see the P slices below and `docs/ARCHITECTURE.md` | 8 screens | Neon tables in ARCHITECTURE section 3 | SPEC section 7 | hold lifted (D-08); **plan waiting for owner approval** |
 
 ## Platform slices (D-08; architecture in `docs/ARCHITECTURE.md`)
@@ -26,13 +26,25 @@ Plan approved by the owner on 8 Dec 2026 (answers to Q1-Q4 and the request to bu
 | P5 | Outputs and admin: MBF download, pictures, "unvalidated" banner (built with P3); old run outputs cleared after the newest 3 (worker); Admin screen with database space (warning at 70%), stuck and failed runs | Run, Admin | - | P-08, P-09 | **built**, tested locally |
 | P6 | Blind test: prediction locked by the R&D workbook upload; the first scored run is the blind test, then the product is in-sample; scores beside the prediction; Blind tests log. Causes per line: still `python -m ladder.learn causes` (not on screen yet) | Product, Run, Blind tests | `prediction` (+ `run.blind`, `product.rnd_sheet`); scores stay in the run summary | P-10 | **built**, tested locally (causes screen not built) |
 | P7 | Tuning: edit engine settings within their safe ranges; each proposal opens a pull request (or is saved for download without GitHub). Regression result and rule-tier approvals stay on the command line for now (`ladder.regress`, `ladder.learn`) | Tuning | `tuning_proposal` | P-11 | **built** (settings only), tested locally with a fake GitHub |
-| P8 | Claude in the platform: reviser answers on the run screen; then Claude drafts the parts file from the drawing (slice 5) | Run | - | P-12 | later: needs the API key and D-02 |
+| P8 | (replaced by E1-E5, D-14) Claude in the platform: reviser answers on the run screen; then Claude drafts the parts file from the drawing (slice 5) | Run | - | P-12 | later: needs the API key and D-02 |
 
 ## Risks and free-plan limits
 - The engine needs LibreOffice and LibreDWG and runs for 20-120 s per product: it cannot run as a Vercel Function. Today it runs on the builder's computer (WSL); later as a GitHub Actions job or a small server (decision needed before slice 7).
 - LibreDWG can drop entities or truncate long text on some DWGs; the engine reads the DXF as a second source and blocks on unread notes, but a person should open the DWG in CAD when a block looks wrong.
 - Claude API cost per run is not yet measured (slice 3).
 - Two blind tests so far (NI1, DR1): every accuracy figure is roughly ±10 points until the holdout set is run.
+
+## Target engine slices (D-14, proposed 9 Dec 2026; architecture in `docs/ARCHITECTURE.md` section 9)
+Not started: waiting for the owner to approve D-14 / D-15. E1 can be built and tested without the API key (fake Claude); the rest need the listed inputs.
+
+| # | Slice | What a user can try | Needs | Status |
+|---|---|---|---|---|
+| E1 | LLM gateway: answer cache in Neon, frozen prompt prefix with cache breakpoint, schema check, token cap per run (run blocked with reason), `llm_call` usage log, cost per run on the Admin and Run screens | today's reviser (`--llm`) through the gateway; "Run again" does not pay twice | owner approval of D-14/D-15; the API key only for a live check | proposed |
+| E2 | Holdout and merge gate: development / sealed split, worker runs `ladder.regress` on the development set from Neon (Batch API for model steps), gate result on the pull request | a tuning pull request shows "score holds / falls" and cost per run | R&D's 8-10 holdout products; private repository; gate thresholds approved | proposed |
+| E3 | Step 2: read notes and embedded pictures once with vision; facts cached by file hash and shown for acknowledgement | the review panel pre-fills what each note says | E1; API key; D-02 amendment | proposed |
+| E4 | Steps 3-4 for nightstands: 10-15 key numbers from the drawing + collection standard -> parts from R&D's formulas | a nightstand without a hand-written parts file | R&D formulas and collection standards; E2 to measure | proposed |
+| E5 | Step 6: only the step-5 exceptions, with crops, go to Claude; answers become proposals on the run page | fewer, targeted questions per run | E1, E3, E4 | proposed |
+| E6 | Cost trial: Claude Opus 5.5 at lower effort, then Claude Haiku 5.5, for simple flags, kept only if the development set shows no drop | lower cost per run | E1, E2 | proposed |
 
 ## Platform risks
 - The repository is public today (D-07): the engine job cannot run safely in GitHub Actions until it is private.

@@ -139,6 +139,10 @@ Tables in `docs/ARCHITECTURE.md` section 3. Personal data: users' work email and
 - Q4 Drawings and R&D workbooks are **kept until someone deletes them** (D-12).
 
 ## Open questions
+- Target engine (D-14): approve the design? Approve D-15 (cost tracking in Neon, no Langfuse for now)?
+- May drawing notes, embedded pictures and small crops be sent to Anthropic (D-02 amendment)? Needs the DX lead too.
+- Merge gate numbers: development-set mean part and size may fall at most 2 points, any single product at most 5 points? Budget per run in USD, and the token cap per run?
+- Which holdout products go to the sealed test set (at least 3)?
 - Who are the owner and the named reviewer?
 - MBF columns D / E / F: should they show the size as drawn or as cut (drawn + 10, R&D practice)? (open since v0.9)
 - Does the DX lead approve the stack exception (Python engine, LibreOffice, LibreDWG, run locally or in WSL) and the Anthropic API as a paid vendor? (`docs/DECISIONS.md` D-01, D-02)

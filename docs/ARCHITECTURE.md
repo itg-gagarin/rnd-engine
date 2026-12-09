@@ -66,7 +66,7 @@ The engine reads `engine/standards/*.json`. On the platform, the engine owner ed
 | `DATABASE_URL` | Vercel, GitHub Actions | API, engine job (a separate database role with access to runs and files only) |
 | `GITHUB_DISPATCH_TOKEN` | Vercel | API, to start the workflow (fine-grained token: this repository, Actions write only) |
 | login secrets (depend on Q1) | Vercel | API |
-| `ANTHROPIC_API_KEY` | GitHub Actions | engine reviser and later the reader assistant (slice P8; added later by the owner) |
+| `ANTHROPIC_API_KEY` | GitHub Actions (engine worker) | the LLM gateway, steps 2 and 6 of the target engine (section 9); added later by the owner |
 
 ## 7. Free-plan limits to design around
 - **GitHub Actions:** private repositories on a free account get a monthly allowance of minutes [Medium confidence: about 2,000 minutes; check GitHub's billing page]. A run is about 2-4 minutes with LibreDWG cached and LibreOffice installed each time, i.e. roughly 500-1,000 runs a month.
@@ -74,5 +74,70 @@ The engine reads `engine/standards/*.json`. On the platform, the engine owner ed
 - **Neon:** 1 GB and limited compute hours; the database sleeps when idle, so the first request after a pause is slower.
 
 ## 8. What the platform cannot do yet
-- **Stage 1 needs a parts file.** Today a person or a Claude Code session writes it from the drawing (`docs/engine/READER_GUIDE.md`). Until slice P8 (Claude drafts it, needs the API key), the platform asks for the parts file and views file as uploads.
+- **Stage 1 needs a parts file.** Today a person or a Claude Code session writes it from the drawing (`docs/engine/READER_GUIDE.md`), and the platform asks for it as an upload. The target engine (section 9) replaces this with steps 1-5.
 - **Accuracy is unproven** (2 blind tests, about ±10 points). Every result screen shows "unvalidated: R&D signs off" until the decision gate in `docs/engine/RULEBOOK_AND_TEST_PROTOCOL.md` is passed.
+
+## 9. Target engine architecture (proposal of 9 Dec 2026, D-14; NOT built)
+Source: "Optimized costing engine architecture (proposal)", 9 Dec 2026, adjusted by Claude Code (section 9.5).
+Idea: the engine does all measuring and checking in code and sends only the cases code cannot settle to Claude.
+Every change to prompts, settings or the rulebook is accepted only if the holdout set shows the score holds and the cost per run stays in budget.
+The platform around the engine (sections 1-8) stays as built.
+
+```
+ worker (GitHub Actions or poll worker; receives the run number only)
+   1 Extract       DWG + DXF -> lines, dimensions, text                     code, 0 tokens   (exists: inventory, dtxt)
+   2 Read notes    notes + embedded pictures, once, with vision              TOKENS, cached by file hash
+   3 Key numbers   10-15 numbers from the drawing + collection standard     code, 0 tokens   (partly: rnd_layout habits)
+   4 Generate      parts from R&D's parametric formulas                     code, 0 tokens   (NEW: formulas needed from R&D)
+   5 Verify        redraw over the DWG -> missed / extra parts, size and count gaps
+                                                                            code, 0 tokens   (exists: redraw, reconcile R1/R2/R6)
+   6 Exceptions    only step-5 findings + small crops -> LLM gateway        TOKENS
+   7 Cost          rules, MBF, LibreOffice recalculation, results to Neon   code, 0 tokens   (exists)
+        │
+        └── every model call: ladder/llm.py gateway ──► answer cache (Neon) ──► Claude API
+                                                    └─► llm_call usage log (Neon) ──► Admin screen
+```
+
+Steps 1-5 replace the parts file a person writes today. Only steps 2 and 6 use tokens.
+
+### 9.1 LLM gateway (`ladder/llm.py`, the only place that calls Claude)
+Controls, in this order:
+1. **Answer cache** in Neon. Key = sha256 of the input file(s) or crop + finding + prompt version + rulebook version + settings version + model + engine version. A hit means no call. Today "Run again" on a blocked product would pay for the same questions twice.
+2. **Prompt caching.** The rulebook and standards form a frozen prefix with one cache breakpoint; the per-product question comes after it. On Claude Opus 5.5 a cache read costs $0.20 per million tokens against $4.00 standard input, i.e. 5% [Medium-High confidence: Claude API reference cached 2026-11-03; check the live pricing page before budgeting]. A 5-minute cache write costs 1.25x. The prefix must not contain dates or run ids, or it never hits.
+3. **Lower effort before a smaller model.** First measure Claude Opus 5.5 at `low` effort on simple flags against the holdout. Move to Claude Haiku 5.5 only if that is not enough and a holdout run shows no score drop (each model has its own cache, so splitting models loses cache hits).
+4. **JSON schema check** on every reply (today's `validate()`, extended to step-2 facts and step-6 answers). Unsafe or malformed answers are rejected and saved for review; locked drawing sizes are never changed.
+5. **Token cap per run** (setting `llm.max_tokens_per_run`). Above the cap the run stops as **blocked** with the reason "token budget reached" and the questions go to a person.
+
+Live runs use the standard API. Regression runs use the **Batch API**: 50% off every token, cache reads and writes included, so the discounts stack [same source]. A batch can take up to 24 hours, so the merge gate can take hours, not minutes.
+
+**Usage log:** table `llm_call` (run, stage, prompt version, model, input / cached / output tokens, cost, cache hit, duration). It stores no prompt or reply text, so drawings and prices stay out of it. The Admin screen shows cost per run and per stage. Langfuse (proposal) stays an option for later; it is a new outside service and needs the DX lead's approval (D-15).
+
+### 9.2 Evaluation loop (what raises accuracy; the gateway only lowers cost)
+1. **Two sets from R&D's 8-10 holdout products** (same revision of DWG and MBF, mixed buyers):
+   - **development set** (about 6): runs on every pull request that changes prompts, settings or the rulebook;
+   - **sealed test set** (at least 3, or every product that arrives later): run only at milestones and for the decision gate (out-of-sample size >= 75% on known collections). Never used to accept or reject a single change.
+2. **Merge gate** (thresholds to be approved by the owner): the development set's mean part score and mean size score do not fall by more than 2 points; no single product falls by more than 5 points; the median cost per run stays within budget.
+3. **Where it runs:** a worker reads the holdout inputs from Neon, because drawings and R&D sheets never go into GitHub. It needs the private repository and the database secret, like engine runs (D-07, D-09).
+4. New runs use the merged values; each run records the prompt, rulebook and settings versions it used.
+
+### 9.3 Risks and limits
+- **No architecture guarantees accuracy.** Until the holdout set exists, this design lowers cost but cannot show an accuracy gain. Expected size accuracy about 75-85% on collections R&D has standardised, about 60-70% on a new collection without R&D's answers to the 5 build questions [Medium-Low confidence: 2 blind tests].
+- **Step 5 matching is the hard part.** Drawings mix sections, hidden lines and view scales. If matching misses parts, the exceptions list is incomplete and the model never sees what it most needs. The existing reconcile (87-90% of lines explained on NI1) is the starting point, not a solved problem.
+- **Steps 3-4 depend on R&D formulas** that do not exist yet; R&D sheets have also been older layouts than the drawing (DR1: 12 of 53 lines).
+- **The answer cache can hide a fix** if its key misses a version; hence the full key in 9.1.
+- **Sending drawing content to Anthropic** (step 2 notes and pictures, step 6 crops) changes D-02, which today promises that no drawing files or pictures are sent. Needs the owner's and DX lead's decision.
+
+### 9.4 Prerequisites
+R&D's 8-10 holdout products; DX lead approval of D-02 (with the amendment for drawing content); the API key; the private repository; R&D's parametric formulas and collection standards for steps 3-4 (start with nightstands).
+
+### 9.5 What was adjusted from the proposal, and why
+| Proposal | Adjusted to | Why |
+|---|---|---|
+| Holdout set, never used to tune, AND the merge gate for every change | Development set gates changes; sealed test set only at milestones | Using one set to accept every change makes it training data (the overfitting the rulebook re-test found) |
+| "Score holds" | Numeric gate (2 / 5 points, cost budget), owner approves the numbers | With 8-10 products and about ±10 points of noise, an undefined gate passes or fails by chance |
+| Langfuse for tokens and cost | `llm_call` table in Neon + Admin screen first; Langfuse later if needed (D-15) | No new vendor (CLAUDE.md section 10); same numbers |
+| Cache key: file hash + finding + prompt, rulebook and settings versions | Adds model and engine version | A model or code change must not serve an old answer |
+| Smaller model for simple flags | Lower effort on the same model first, then a smaller model | Each model has its own prompt cache; lower effort often holds quality |
+| "Run stops and asks a person" at the token cap | Run ends as `blocked` with the reason, questions listed on the run page | Uses the existing block-and-review flow (slice P4) |
+| Step 2 and 6 send notes, pictures and crops | Same, but only after D-02 is amended | D-02 says no drawing content is sent today |
+| Regression on every PR via `ladder.regress` | Same, run by a worker that reads the holdout from Neon | Confidential inputs cannot be in GitHub |

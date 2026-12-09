@@ -9,6 +9,8 @@
 - Decision D-02 (new paid vendor) needs the DX lead's approval before regular use.
 
 ## What is sent
+> Proposed change (D-14, D-02 amendment, not in effect): the target engine would also send the drawing's notes, embedded pictures and small crops around flagged spots. Until the owner and the DX lead approve, nothing below changes.
+
 The product name, overall size, layout numbers, the parts list (id, name, role, T / W / L, qty, material, evidence, which fields are locked) and the open flags. **No drawing files or pictures are sent**, and no price lists (a flag message may mention a price, e.g. "no price for a hardware item").
 
 ## What comes back, and what happens to it

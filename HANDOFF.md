@@ -17,6 +17,9 @@ The platform runs end to end on a development computer. People log in (test logi
 - Checks: 61 API tests, 10 engine unit + 7 worker tests + 1 schema test; GitHub CI runs them on every push.
 - Cloud workspace `rnd-engine` (personal) installs the DWG reader and Python packages for new sessions.
 
+## Added 9 Dec 2026: target engine architecture (proposal)
+- The owner's proposal (code does the measuring, Claude only for notes/pictures and exceptions, holdout-gated changes) is written into `docs/ARCHITECTURE.md` section 9 with adjustments (section 9.5), decisions D-14, D-15 and a D-02 amendment (all pending), and plan slices E1-E6. Nothing of it is built.
+
 ## Not finished
 - No Vercel preview yet: the Vercel project and Neon branch are not connected (docs/platform/SETUP.md section 2).
 - GitHub Actions engine runs and tuning pull requests are tested only with a poll worker and a fake GitHub.
@@ -25,6 +28,7 @@ The platform runs end to end on a development computer. People log in (test logi
 - Claude API: no key yet (owner: later); slice P8 waits for it.
 
 ## Next steps (in order)
+0. Owner: approve or change D-14 / D-15 and the gate numbers (SPEC open questions); if approved, build slice E1 (LLM gateway; testable without the API key).
 1. Owner: make the repository private (D-07); then connect Vercel + Neon `preview` branch and set the variables (SETUP.md sections 2-3).
 2. Run `npm run db:migrate` and `npm run db:add-admin` against the Neon preview branch; open the preview, check `/api/health`, log in.
 3. Add `ENGINE_DATABASE_URL` to GitHub secrets and the dispatch token to Vercel; start the synthetic product from the preview (check P-05 through GitHub Actions; the first run builds the DWG reader, about 8 minutes).

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api, ApiError, type Me } from './api';
 import { Login } from './pages/Login';
+import { StudioHome } from './pages/StudioHome';
+import { Studio } from './pages/Studio';
 import { Products } from './pages/Products';
 import { Product } from './pages/Product';
 import { Run } from './pages/Run';
@@ -12,6 +14,7 @@ import { Users } from './pages/Users';
 import { Activity } from './pages/Activity';
 
 export function App() {
+  const location = useLocation();
   const [me, setMe] = useState<Me | null>(null);
   const [state, setState] = useState<'loading' | 'out' | 'in' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -33,18 +36,20 @@ export function App() {
   if (state === 'out' || !me) return <Login onDone={load} />;
 
   const can = (p: string) => me.permissions.includes(p);
+  const wide = location.pathname.startsWith('/studio/');
   const logout = async () => { await api('/auth/logout', { method: 'POST' }).catch(() => {}); setMe(null); setState('out'); };
 
   return (
     <div className="shell">
       <header className="top">
-        <span className="brand">Integra MBF costing</span>
+        <Link to="/" className="brand"><span className="mark"><i /><i /><i /><i /></span>Integra Group<small>Costing studio</small></Link>
         <nav>
-          <NavLink to="/" end>Products</NavLink>
+          <NavLink to="/" end>Studio</NavLink>
+          <NavLink to="/library">Library</NavLink>
           <NavLink to="/tests">Blind tests</NavLink>
+          {can('tuning.edit') && <NavLink to="/tuning">Tuning</NavLink>}
           {can('users.view') && <NavLink to="/people">People</NavLink>}
           {can('audit.view') && <NavLink to="/activity">Activity</NavLink>}
-          {can('tuning.edit') && <NavLink to="/tuning">Tuning</NavLink>}
           {can('admin.view') && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <span className="who">
@@ -55,9 +60,11 @@ export function App() {
       {me.authMode === 'dummy' && (
         <div className="banner">Test login: do not upload real buyer drawings or R&amp;D workbooks until Google login is on (D-11).</div>
       )}
-      <main>
+      <main className={wide ? 'wide' : ''}>
         <Routes>
-          <Route path="/" element={<Products me={me} />} />
+          <Route path="/" element={<StudioHome me={me} />} />
+          <Route path="/studio/:id" element={<Studio me={me} />} />
+          <Route path="/library" element={<Products me={me} />} />
           <Route path="/products/:id" element={<Product me={me} />} />
           <Route path="/runs/:id" element={<Run me={me} />} />
           <Route path="/people" element={can('users.view') ? <Users me={me} /> : <Navigate to="/" />} />

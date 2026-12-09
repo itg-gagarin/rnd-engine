@@ -1,0 +1,233 @@
+// Costing studio workbench for one run: parts with confidence and cost (left), the redraw over the drawing (centre),
+// the selected part (right). Downloads: the MBF costing (Excel), the redraw (DXF) and the redraw picture (PNG).
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api, type Me } from '../api';
+import { downloadFile, fetchBlob, type StoredFile } from '../files';
+import { RedrawViewer, type RView } from './RedrawViewer';
+import { Flow } from './StudioHome';
+import { STATUS_TEXT } from './Run';
+import '../studio.css';
+
+type Level = 'high' | 'medium' | 'low' | 'not checked';
+interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string;
+  drawn: number[][]; support: number | null; confidence: Level | null; reasons: string[]; changes: { rule: string; field: string; old: unknown; new: unknown }[]; note: string }
+interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
+interface CLine { kind: string; name: string; asm?: string | null; material_usd: number | null; finishing_usd: number | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
+interface Costing { lines: CLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
+interface Detail { run: { id: number; status: string; until_stage: number; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
+  outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string } }
+
+const usd = (v: number | null | undefined, d = 2) => (v == null ? '-' : `${v.toFixed(d)}`);
+const lvKey = (l: Level | null) => (l === 'not checked' ? 'nc' : l || 'nc');
+
+async function readJson<T>(outputs: StoredFile[], name: string): Promise<T | null> {
+  const f = outputs.find((o) => o.file_name === name);
+  return f ? JSON.parse(await (await fetchBlob(f)).text()) : null;
+}
+
+export function Studio({ me }: { me: Me }) {
+  const { id } = useParams();
+  const [d, setD] = useState<Detail | null>(null);
+  const [bd, setBd] = useState<Breakdown | null>(null);
+  const [cost, setCost] = useState<Costing | null>(null);
+  const [rd, setRd] = useState<{ views: RView[] } | null>(null);
+  const [view, setView] = useState(0);
+  const [sel, setSel] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Level | 'all'>('all');
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const x = await api<Detail>(`/runs/${id}`);
+      setD(x);
+      if (!['queued', 'running'].includes(x.run.status)) {
+        const [b, c, r] = await Promise.all([readJson<Breakdown>(x.outputs, 'breakdown.json'), readJson<Costing>(x.outputs, 'costing.json'), readJson<{ views: RView[] }>(x.outputs, 'redraw.json')]);
+        setBd(b); setCost(c); setRd(r);
+      }
+    } catch (e) { setError((e as Error).message); }
+  }, [id]);
+  useEffect(() => { load(); }, [load]);
+  const active = d && ['queued', 'running'].includes(d.run.status);
+  useEffect(() => { if (!active) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [active, load]);
+
+  // cost per part: the MBF lines are in the parts' order within each assembly, matched by name
+  const partCost = useMemo(() => {
+    const m: Record<string, CLine> = {};
+    if (!cost?.lines || !bd?.parts) return m;
+    const queue: Record<string, CLine[]> = {};
+    for (const l of cost.lines) if (l.kind === 'part') (queue[`${l.asm}|${l.name}`] ||= []).push(l);
+    for (const p of bd.parts) { const q = queue[`${p.asm}|${p.name}`]; if (q?.length) m[p.id] = q.shift()!; }
+    return m;
+  }, [cost, bd]);
+  const levels = useMemo(() => Object.fromEntries((bd?.parts || []).map((p) => [p.id, p.confidence])), [bd]);
+
+  if (!d) return <section style={{ padding: '2rem' }}>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
+  const { run, outputs, product } = d;
+  const totals = run.summary?.stages?.['5 cost']?.totals;
+  const out = (n: string) => outputs.find((o) => o.file_name === n);
+  const dl = (n: string) => { const f = out(n); if (f) downloadFile(f).catch((e) => setError(e.message)); };
+  const parts = (bd?.parts || []).filter((p) => p.role !== 'assembly');
+  const shown = parts.filter((p) => filter === 'all' || p.confidence === filter);
+  const asms = [...new Set(shown.map((p) => p.asm || 'Loose parts'))];
+  const sp = bd?.parts.find((p) => p.id === sel) || null;
+  const lineCost = (pid: string) => { const l = partCost[pid]; return l ? (l.material_usd || 0) + (l.finishing_usd || 0) : null; };
+  const step: 'read' | 'rules' | 'redraw' | 'done' = run.status === 'queued' ? 'read' : run.status === 'running' ? 'rules' : 'done';
+
+  return (
+    <div>
+      <div className="wb-head">
+        <div className="title"><span className="muted" style={{ fontSize: 12 }}><Link to="/">Studio</Link> / run {run.id}</span><b title={product.code}>{product.code}</b>
+          <span className="faint" style={{ fontSize: 11.5 }}>buyer table {run.summary?.buyer_table || 'none'} · price book {run.summary?.price_book || 'form month'}</span></div>
+        <span className={`pill ${run.status}`}>{STATUS_TEXT[run.status] || run.status}</span>
+        <div className="price">
+          <div><span className="l">Direct material</span><span className="v">{totals ? `${usd(totals.dm)}` : '-'}</span></div>
+          <div><span className="l">Factory selling price, USD per piece</span><span className="v big">{totals ? usd(totals.selling) : '-'}</span></div>
+        </div>
+      </div>
+      <div className="wb-actions">
+        <button onClick={() => dl('MBF_costing.xlsx')} disabled={!out('MBF_costing.xlsx')}>Download costing (MBF .xlsx)</button>
+        <button className="ghost" onClick={() => dl('redraw.dxf')} disabled={!out('redraw.dxf')}>Redraw (.dxf)</button>
+        <button className="ghost" onClick={() => dl('redraw_vs_dwg.png')} disabled={!out('redraw_vs_dwg.png')}>Redraw picture (.png)</button>
+        <span className="sp" />
+        <span className="muted" style={{ fontSize: 12 }}>Unvalidated draft for R&amp;D to check</span>
+        <Link to={`/runs/${run.id}`} className="muted" style={{ fontSize: 12.5 }}>Run details →</Link>
+      </div>
+      {error && <div className="blockbar failed"><span>{error}</span></div>}
+      {run.status === 'blocked' && <div className="blockbar"><span><b>Needs a person.</b> {run.blocked_reason}</span><Link to={`/runs/${run.id}`}><button>Resolve</button></Link></div>}
+      {run.status === 'failed' && <div className="blockbar failed"><span><b>Failed.</b> {run.error}</span><Link to={`/runs/${run.id}`}>Details</Link></div>}
+
+      {active ? (
+        <div className="state">
+          <h2>{run.status === 'queued' ? 'Waiting for the engine' : 'The engine is working'}</h2>
+          <p className="muted">{run.status === 'queued' ? run.dispatch_note : 'Usually 1-3 minutes. This page updates by itself.'}</p>
+          <Flow step={step} />
+        </div>
+      ) : (
+        <div className="wb">
+          <aside className="pane left">
+            <div>
+              <h5><span>Parts</span><span>{parts.length}</span></h5>
+              {bd?.error && <p className="error">{bd.error}</p>}
+              {!bd && <p className="empty">No breakdown: the run stopped before the parts were sized{run.until_stage === 0 ? ' (drawing only: add the parts file)' : ''}.</p>}
+              {bd && (
+                <div className="chips">
+                  {(['all', 'high', 'medium', 'low', 'not checked'] as const).filter((k) => k === 'all' || bd.counts[k]).map((k) => (
+                    <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{k} {k === 'all' ? parts.length : bd.counts[k]}</button>
+                  ))}
+                </div>
+              )}
+              {asms.map((a) => (
+                <div key={a}>
+                  <div className="asm">{a}</div>
+                  {shown.filter((p) => (p.asm || 'Loose parts') === a).map((p) => {
+                    const c = lineCost(p.id);
+                    return (
+                      <button key={p.id} className={`prow ${sel === p.id ? 'sel' : ''}`} onClick={() => setSel(p.id)}>
+                        <span className={`dot ${lvKey(p.confidence)}`} title={p.confidence || ''} />
+                        <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}</span>
+                        <span className="c">{c != null ? usd(c) : ''}</span>
+                        <span className="sub">{p.T} × {p.W} × {p.L} · {p.mat}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            {cost && !cost.error && (
+              <div>
+                <h5><span>Cost summary</span><span>USD</span></h5>
+                <table className="sum"><tbody>
+                  {cost.summary.filter((s) => s.usd || ['dm', 'selling'].includes(s.key)).map((s) => (
+                    <tr key={s.key} className={s.key === 'dm' ? 'tot' : s.key === 'selling' ? 'tot big' : ''}>
+                      <td>{s.label}{s.factor ? <span className="muted"> {Math.round(s.factor * 1000) / 10}%</span> : null}</td><td>{usd(s.usd)}</td>
+                    </tr>
+                  ))}
+                </tbody></table>
+              </div>
+            )}
+            {cost && !cost.error && (
+              <details>
+                <summary className="muted" style={{ font: '500 11px var(--mono)', letterSpacing: '.08em', textTransform: 'uppercase' }}>Rates</summary>
+                <div className="kv" style={{ marginTop: '.5rem' }}>
+                  <span>IDR per USD</span><span>{cost.fx_idr_per_usd?.toLocaleString()}</span>
+                  <span>Direct material share</span><span>{cost.dm_share}</span>
+                  <span>Price book</span><span>{run.summary?.price_book || 'form month'}</span>
+                  <span>Buyer table</span><span>{run.summary?.buyer_table || 'none'}</span>
+                  <span>Rulebook</span><span>{run.summary?.rulebook?.version}</span>
+                </div>
+                <p className="muted" style={{ fontSize: 12 }}>Read-only here: rates come from the price book and the buyer table; thresholds change on the Tuning page.</p>
+              </details>
+            )}
+          </aside>
+
+          <section className="stage">
+            <div className="tools">
+              {rd?.views?.length ? (
+                <div className="seg">{rd.views.map((v, i) => <button key={v.name} className={view === i ? 'on' : ''} onClick={() => setView(i)}>{v.name.replace(/_/g, ' ')}</button>)}</div>
+              ) : <span className="muted" style={{ fontSize: 12.5 }}>No redraw: {run.until_stage < 4 ? 'the run did not include the drawing check (add the views file)' : 'no views file or drawing lines'}.</span>}
+            </div>
+            {rd?.views?.[view] ? <RedrawViewer view={rd.views[view]} levels={levels} selected={sel} onSelect={setSel} />
+              : <div className="canvas" />}
+          </section>
+
+          <aside className="pane right">
+            {sp ? (
+              <>
+                <div>
+                  <h5><span>{sp.id} · {sp.asm || 'loose'}</span><span className={`pill ${lvKey(sp.confidence)}`}>{sp.confidence}</span></h5>
+                  <h2 style={{ margin: 0 }}>{sp.name}</h2>
+                </div>
+                <div>
+                  <h5><span>Costing size</span><span>mm</span></h5>
+                  <div className="kv">
+                    <span>T × W × L</span><span>{sp.T} × {sp.W} × {sp.L}</span>
+                    <span>Quantity</span><span>{sp.qty}</span>
+                    <span>Material</span><span>{sp.mat}{partCost[sp.id]?.wood ? ` (solid ${partCost[sp.id].wood})` : ''}</span>
+                    {partCost[sp.id] && <><span>Material cost</span><span>{usd(partCost[sp.id].material_usd, 3)}{partCost[sp.id].volume_m3 ? ` (${partCost[sp.id].volume_m3} m³)` : ''}</span>
+                      <span>Finishing{partCost[sp.id].fin_code ? ` (${partCost[sp.id].fin_code})` : ''}</span><span>{usd(partCost[sp.id].finishing_usd, 3)}</span></>}
+                  </div>
+                </div>
+                <div>
+                  <h5><span>Why this confidence</span></h5>
+                  <ul className="reasons">{sp.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                </div>
+                {sp.drawn.length > 0 && (
+                  <div>
+                    <h5><span>As drawn (net boxes)</span><span>x · y · z</span></h5>
+                    <ul className="reasons">{sp.drawn.map((b, i) => <li key={i} className="mono">{b[0]}–{b[1]} · {b[2]}–{b[3]} · {b[4]}–{b[5]}</li>)}</ul>
+                  </div>
+                )}
+                {sp.changes.length > 0 && (
+                  <div>
+                    <h5><span>Rules applied</span></h5>
+                    <ul className="reasons">{sp.changes.map((c, i) => <li key={i}>{c.rule}: {c.field} {String(c.old)} → <b style={{ color: 'var(--ink)' }}>{String(c.new)}</b></li>)}</ul>
+                  </div>
+                )}
+                {sp.note && <details><summary className="muted">Engine notes</summary><p className="muted mono" style={{ whiteSpace: 'pre-wrap', fontSize: 11.5 }}>{sp.note}</p></details>}
+              </>
+            ) : (
+              <>
+                <div><h5><span>Overview</span></h5>
+                  {bd ? <div className="kv">
+                    {(['high', 'medium', 'low', 'not checked'] as const).map((k) => <span key={k} style={{ display: 'contents' }}><span><i className={`sw ${lvKey(k)}`} />{k}</span><span>{bd.counts[k] || 0}</span></span>)}
+                  </div> : <p className="empty">Select a part on the left or in the drawing.</p>}
+                </div>
+                {run.summary?.stages?.['4 reconcile']?.explained && (
+                  <div><h5><span>Drawing lines explained by parts</span></h5>
+                    <div className="kv">{Object.entries(run.summary.stages['4 reconcile'].explained as Record<string, number>).map(([v, s]) => <span key={v} style={{ display: 'contents' }}><span>{v.replace(/_/g, ' ')}</span><span>{Math.round(s * 100)}%</span></span>)}</div>
+                  </div>
+                )}
+                {bd?.open_general?.length ? (
+                  <div><h5><span>Open questions</span><span>{bd.open_general.length}</span></h5>
+                    <ul className="reasons">{bd.open_general.slice(0, 8).map((q, i) => <li key={i}>{q}</li>)}</ul></div>
+                ) : null}
+                {bd && <p className="muted" style={{ fontSize: 12 }}>Confidence: high = {bd.rule.high}; medium = {bd.rule.medium}; low = {bd.rule.low}.</p>}
+              </>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

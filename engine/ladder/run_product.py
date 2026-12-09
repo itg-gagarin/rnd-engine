@@ -182,13 +182,16 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         S['blocked'] = f"{r['stopped']}: " + '; '.join(o['msg'][:120] for o in r['open'] if o['sev'] == 'BLOCK')[:900]
         S['open'] = r['open']; return finish()
     b = r['bom']; log_all = list(r['log']); flags = list(r['open'])
-    if until < 3: return finish()
+    from . import studio as STU                       # files for the platform's Costing studio screen
+    rec_parts, studio_checked = None, False
+    if until < 3:
+        STU.write(out, b, flags=flags, log=log_all); return finish()
 
     # ---------------- stages 3-4: redraw + reconcile
     stage4_block = []
     if views and segs:
         RD.write_dxf(b, views, os.path.join(out, 'redraw.dxf')); RD.draw_png(b, views, segs, os.path.join(out, 'redraw_vs_dwg.png'), S['product'])
-        rec = RC.run(b, views, segs)
+        rec = RC.run(b, views, segs); rec_parts, studio_checked = rec['parts'], True
         hw = HD.classify(HD.detect(segs, views), b, views); sug = HD.suggest(hw)
         clo = RC.closure(rec, views, b, hw, res)
         if clo: RC.crops(clo, views, segs, os.path.join(out, 'stage4_clusters.png'))
@@ -218,9 +221,11 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         json.dump(e6, open(os.path.join(out, 'exception_proposals.json'), 'w'), indent=1, default=str)
         done('6 exceptions (Claude)', status=e6['status'], asked=e6.get('asked', 0), proposals=len(e6['proposals']), **({'note': '; '.join(e6['notes'])} if e6.get('notes') else {}))
     if stage4_block:
+        STU.write(out, b, views, segs, rec_parts, flags, log_all, checked=True)
         S['blocked'] = f"stage 4: {len(stage4_block)} unexplained items - add the missing part or write a resolution: " + '; '.join(stage4_block[:12])
         return finish()
-    if until < 5: return finish()
+    if until < 5:
+        STU.write(out, b, views, segs, rec_parts, flags, log_all, checked=studio_checked); return finish()
 
     # ---------------- stage 5: hardware layer, buyer habits, cost, MBF
     if sug:
@@ -267,6 +272,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     REP.write(os.path.join(out, 'ladder_report.xlsx'), {'run': dict(res=dict(r5, log=log_all, open=flags), score=None, inv=inv, recalc=rc)})
     json.dump(dict(log=log_all, flags=flags, dual=dual), open(os.path.join(out, 'changes.json'), 'w'), indent=1, default=str)
     done('5 cost', recalc=rc.get('status'), formula_errors=rc.get('total_errors'), totals=totals, flags=len(flags), rule_changes=len(log_all))
+    STU.write(out, final, views, segs, rec_parts, flags, log_all, checked=studio_checked, xlsx=xl)
     S['outputs'] = [f for f in sorted(os.listdir(out)) if os.path.isfile(os.path.join(out, f))]
 
     # ---------------- score (only after the costing exists)

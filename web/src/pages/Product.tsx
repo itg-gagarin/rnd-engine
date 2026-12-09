@@ -66,7 +66,7 @@ export function Product({ me }: { me: Me }) {
 
   return (
     <section>
-      <p><Link to="/">← Products</Link></p>
+      <p><Link to="/library">← Library</Link></p>
       <div className="headline"><h2>{d.product.code} · {d.product.name}</h2></div>
       {error && <p className="error">{error}</p>}
 

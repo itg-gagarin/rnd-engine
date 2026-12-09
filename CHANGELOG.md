@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.3, 9 Dec 2026 (not released yet): Costing studio
+- New home screen: drop the drawing (and the parts and views files) and the costing starts. Nothing to type: it is named after the drawing, and the buyer is recognised from the file name (you can change it before starting).
+- Results on one screen: every part with a confidence level and the reason, the parts drawn over the drawing (click a part to see its size, cost, rules applied and why), the cost summary, and downloads of the MBF costing (Excel) and the redraw (DXF, PNG).
+- New dark look. The 3D view comes in a later phase.
+
 ## 1.2, 9 Dec 2026 (not released yet): target engine (D-14)
 - "Ask Claude" on a run: Claude reads the drawing's notes once and looks only at the drawing items the engine could not explain, with a small picture of each. Its answers appear as suggestions in the review panel; you still decide and save. Answers are reused when nothing changed, so "Run again" does not pay twice.
 - The run page shows Claude's questions, tokens and cost; the Admin page shows Claude's cost for the last 30 days.

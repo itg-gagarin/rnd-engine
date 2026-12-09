@@ -1,0 +1,138 @@
+"""Files for the platform's Costing studio screen, written at the end of a run (next to the real outputs).
+
+  breakdown.json  every part with its confidence (high / medium / low / not checked) and the reasons
+  redraw.json     per view: the drawing's lines and the engine's parts, in drawing coordinates, for an interactive check
+  costing.json    line costs and the price summary, read from the recalculated MBF (the same numbers as the download)
+
+Confidence is a summary of evidence the engine already has, not a new accuracy claim:
+  - support: the share of the part's outline that lies on drawing lines (best view), from stage 4 (R1)
+  - open flags on the part (rules that could not settle it, Tier 2 / 3 questions)
+  high      drawn (support >= 0.6) and no open flag on the part
+  medium    drawn but support 0.3 - 0.6, or an open flag on the part
+  low       support below 0.3 (the stage-4 R1 threshold), or no position on the drawing
+  not checked  the run stopped before the drawing check (stages 3-4)"""
+import json, math, os
+
+from . import settings as ST
+
+HIGH_SUPPORT = 0.6
+MAX_SEGMENTS_PER_VIEW = 20000
+
+
+def _part_flags(flags, p):
+    keys = {p.get('id'), p.get('name')}
+    return [f for f in flags or [] if f.get('sev') in ('FLAG', 'BLOCK') and f.get('part') in keys]
+
+
+def confidence(p, support, flags, checked):
+    """(level, reasons) for one part."""
+    if p['role'] == 'assembly':
+        return None, []
+    reasons = []
+    if not checked:
+        return 'not checked', ['the run stopped before the drawing check (stages 3-4)']
+    best = (support or {}).get('best')
+    low = ST.get('reconcile', 'part_support_flag_below')
+    own = _part_flags(flags, p)
+    if best is None:
+        level = 'low'; reasons.append('no position on the drawing: the size was not checked against it')
+    else:
+        reasons.append(f'{round(100 * best)}% of its outline lies on drawing lines' +
+                       (' (' + ', '.join(f'{v} {round(100 * s)}%' for v, s in (support.get('support') or {}).items()) + ')' if support.get('support') else ''))
+        level = 'high' if best >= HIGH_SUPPORT else ('medium' if best >= low else 'low')
+    if own:
+        reasons += [f"open: {f.get('msg', '')[:160]}" for f in own[:4]]
+        if level == 'high': level = 'medium'
+    ev = p.get('evidence')
+    if ev: reasons.append({'ML': 'size or material from the material list', 'G': 'measured on the drawing', 'GEN': 'generated from the key numbers',
+                           'R': 'from a rule'}.get(ev, f'evidence: {ev}'))
+    return level, reasons
+
+
+def breakdown(bom, support_rows, flags, log, checked):
+    sup = {r['id']: r for r in support_rows or []}
+    changes = {}
+    for c in log or []:
+        changes.setdefault(c.get('part'), []).append(dict(rule=c.get('rule'), code=c.get('code'), field=c.get('field'), old=c.get('old'), new=c.get('new')))
+    parts, count = [], {}
+    for p in bom['parts']:
+        level, reasons = confidence(p, sup.get(p['id']), flags, checked)
+        if level: count[level] = count.get(level, 0) + 1
+        parts.append(dict(id=p['id'], asm=p.get('asm'), name=p['name'], role=p['role'], T=p.get('T'), W=p.get('W'), L=p.get('L'), qty=p.get('qty'),
+                          mat=p.get('mat'), visible=p.get('visible'), evidence=p.get('evidence'), drawn=p.get('geo') or [],
+                          support=(sup.get(p['id']) or {}).get('best'), confidence=level, reasons=reasons,
+                          changes=changes.get(p['name'], []) + changes.get(p['id'], []), note=(p.get('note') or '')[:600]))
+    general = [f.get('msg', '')[:240] for f in flags or [] if f.get('sev') in ('FLAG', 'BLOCK') and not f.get('part')]
+    return dict(parts=parts, counts=count, open_general=general[:30], checked=checked,
+                rule=dict(high=f'support >= {HIGH_SUPPORT} and no open flag', medium=f'support {ST.get("reconcile", "part_support_flag_below")} - {HIGH_SUPPORT}, or an open flag',
+                          low=f'support below {ST.get("reconcile", "part_support_flag_below")} or no position on the drawing'))
+
+
+def redraw(bom, views, segs):
+    """Per view: drawing lines inside the view's box and the parts' rectangles, all in drawing coordinates."""
+    from .redraw import rects
+    out = []
+    for name, v in views.items():
+        x0, y0, x1, y1 = v.get('box') or (None,) * 4
+        if x0 is None: continue
+        lines = []
+        for (a, b) in segs:
+            if max(a[0], b[0]) >= x0 and min(a[0], b[0]) <= x1 and max(a[1], b[1]) >= y0 and min(a[1], b[1]) <= y1:
+                lines.append([round(a[0], 1), round(a[1], 1), round(b[0], 1), round(b[1], 1)])
+        if len(lines) > MAX_SEGMENTS_PER_VIEW:          # keep the longest lines when a view is very dense
+            lines.sort(key=lambda s: -math.hypot(s[2] - s[0], s[3] - s[1])); lines = lines[:MAX_SEGMENTS_PER_VIEW]
+        parts = [dict(id=r['id'], name=r['name'], asm=r['asm'], r=[round(x, 1) for x in r['r']]) for r in rects(bom, v)]
+        out.append(dict(name=name, box=[x0, y0, x1, y1], axes=v.get('axes'), lines=lines, parts=parts))
+    return dict(views=out)
+
+
+SUMMARY_ROWS = [  # (row, key, label) in the MBF sheet 'Tgl - Ket' (rev 30-10-26), column W; wood rows hold m3 (USD in Z)
+    (268, 'mdf', 'MDF'), (269, 'particle_board', 'Particle board'), (270, 'plywood', 'Plywood'), (271, 'lvl', 'LVL'),
+    (272, 'veneer', 'Veneer'), (273, 'finishing', 'Finishing'), (274, 'hardware', 'Hardware'), (275, 'packing', 'Packing'),
+    (277, 'dm', 'Direct material'), (279, 'dlc', 'Direct labour'), (280, 'foh', 'Factory overhead'), (281, 'margin', 'Margin'),
+    (282, 'defect', 'Defective allowance'), (283, 'price', 'Price'), (284, 'added', 'Added cost'), (286, 'program', 'Program'),
+    (287, 'agent', 'Agent commission'), (288, 'selling', 'Selling price')]
+
+
+def costing(xlsx):
+    """Line costs and the summary from the recalculated MBF. Board lines: TOTAL (R) is USD. Solid lines: R is m3,
+    priced with the species' USD per m3 from the summary block. Finishing per line: Z (USD)."""
+    import openpyxl
+    wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=False)
+    ws = wb['Tgl - Ket'] if 'Tgl - Ket' in wb.sheetnames else wb.worksheets[0]
+    num = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    species = {}
+    for r, code_cell in ((264, 'A15'), (265, 'C15'), (266, 'H15'), (267, 'O15')):
+        species[ws[code_cell].value] = dict(name=ws[f'S{r}'].value, usd_per_m3=num(ws[f'AC{r}'].value), m3=num(ws[f'W{r}'].value), usd=num(ws[f'Z{r}'].value))
+    lines, asm = [], None
+    for r in range(18, 262):
+        name = ws[f'B{r}'].value
+        if not name: continue
+        T, W, L, qty = (num(ws[f'{c}{r}'].value) for c in 'DEFG')
+        wood, board = ws[f'H{r}'].value, ws[f'I{r}'].value
+        total, fin = num(ws[f'R{r}'].value), num(ws[f'Z{r}'].value)
+        if wood is None and board is None and ws[f'K{r}'].value is None and total is None:
+            asm = name                                     # an assembly heading row
+            lines.append(dict(row=r, kind='assembly', name=name, T=T, W=W, L=L, qty=qty, finishing_usd=fin, fin_code=ws[f'V{r}'].value))
+            continue
+        sp = species.get(wood) if wood else None
+        material = (total * sp['usd_per_m3'] if sp and total is not None and sp.get('usd_per_m3') else None) if wood else total
+        lines.append(dict(row=r, kind='part', asm=asm, name=name, T=T, W=W, L=L, qty=qty, wood=wood, board=board,
+                          volume_m3=total if wood else None, material_usd=round(material, 4) if material is not None else None,
+                          finishing_usd=fin, fin_code=ws[f'V{r}'].value))
+    summary = [dict(key=k, label=lab, usd=num(ws[f'W{r}'].value), factor=num(ws[f'T{r}'].value)) for r, k, lab in SUMMARY_ROWS]
+    wood_rows = [dict(key=f'wood_{c}', label=f"Solid wood {s['name']}", usd=s['usd'], m3=s['m3']) for c, s in species.items() if s.get('usd')]
+    return dict(lines=lines, summary=wood_rows + summary, fx_idr_per_usd=num(ws['W276'].value), dm_share=num(ws['T278'].value), species=species)
+
+
+def write(out, bom, views=None, segs=None, support_rows=None, flags=None, log=None, checked=False, xlsx=None):
+    """Write the studio files; never fails the run (a problem here is logged into the file instead)."""
+    def dump(name, fn):
+        try:
+            data = fn()
+        except Exception as e:                 # the screen shows the problem; the engine run itself is unaffected
+            data = dict(error=f'{type(e).__name__}: {e}'[:300])
+        with open(os.path.join(out, name), 'w', encoding='utf-8') as f: json.dump(data, f, default=str, separators=(',', ':'))
+    dump('breakdown.json', lambda: breakdown(bom, support_rows, flags, log, checked))
+    if views and segs: dump('redraw.json', lambda: redraw(bom, views, segs))
+    if xlsx and os.path.exists(xlsx): dump('costing.json', lambda: costing(xlsx))

@@ -180,7 +180,8 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual(s['stages']['5 cost']['formula_errors'], 0)
         self.assertAlmostEqual(s['stages']['5 cost']['totals']['selling'], 88.0761, places=3)
         names = {x[0] for x in self.c.execute("SELECT file_name FROM product_file WHERE run_id = %s", (run['id'],))}
-        self.assertTrue({'MBF_costing.xlsx', 'run_summary.md', 'redraw_vs_dwg.png', 'work/inventory.json', 'work/stage4.json'} <= names, names)
+        self.assertTrue({'MBF_costing.xlsx', 'run_summary.md', 'redraw_vs_dwg.png', 'work/inventory.json', 'work/stage4.json',
+                         'breakdown.json', 'redraw.json', 'costing.json'} <= names, names)   # + the Costing studio files
 
 
 if __name__ == '__main__':

@@ -154,8 +154,43 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT):
     finally:
         os.remove(jp)
     return dict(variant=variant, mode='live' if live else 'estimate', minutes=round((time.time() - t0) / 60, 2), blocked=S.get('blocked'),
+                vs_hand=compare_parts(os.path.join(out, 'parts_resolved.json'), os.path.join(base, J['bom'])),
+                planner=_brief(os.path.join(out, 'plan.json')), readers=_brief_facts(os.path.join(out, 'facts.json')),
                 usage=gw.summary(), score=S.get('score'), draft=S.get('draft'), questions=len(S.get('questions') or []),
                 stages={k: v for k, v in S['stages'].items() if k.startswith(('1 ', '2 ', '3 ', '4 ', '5 '))})
+
+
+def _brief(path):
+    if not os.path.exists(path): return None
+    p = json.load(open(path, encoding='utf-8'))
+    return dict(product_type=p.get('product_type'), size=p.get('size'), views={k: [v['group'], v['axes'], v['sign'], v.get('zrange')] for k, v in (p.get('views') or {}).items()},
+                key_numbers_checked=[f"{k['name']}={k['value']}" for k in p.get('key_numbers', []) if k.get('checked')], unchecked=p.get('unchecked'))
+
+
+def _brief_facts(path):
+    if not os.path.exists(path): return None
+    f = json.load(open(path, encoding='utf-8'))
+    return dict(status=f['status'], facts=len(f['facts']), dropped=[d.get('quote') for d in f['dropped']], groups=f['groups'])
+
+
+def compare_parts(draft_path, ref_path, tol=5):
+    """The draft against the hand-written parts file: parts paired by role (then nearest size); how many roles are found,
+    how many paired parts have T, W and L within tol mm and the same quantity, and the parts only one side has."""
+    if not os.path.exists(draft_path): return None
+    d = [p for p in json.load(open(draft_path, encoding='utf-8'))['parts'] if p.get('role') != 'assembly']
+    r = [p for p in json.load(open(ref_path, encoding='utf-8'))['parts'] if p.get('role') != 'assembly']
+    left, pairs = list(d), []
+    for p in r:
+        cands = [q for q in left if q.get('role') == p['role']]
+        if not cands: continue
+        q = min(cands, key=lambda q: sum(abs((q.get(k) or 0) - (p.get(k) or 0)) for k in ('T', 'W', 'L')))
+        left.remove(q); pairs.append((p, q))
+    size_ok = sum(1 for p, q in pairs if all(abs((q.get(k) or 0) - (p.get(k) or 0)) <= tol for k in ('T', 'W', 'L')))
+    qty_ok = sum(1 for p, q in pairs if q.get('qty') == p.get('qty'))
+    mat_ok = sum(1 for p, q in pairs if q.get('mat') == p.get('mat'))
+    paired = {id(p) for p, _ in pairs}
+    return dict(hand=len(r), draft=len(d), paired=len(pairs), size_within_5mm=size_ok, qty_same=qty_ok, mat_same=mat_ok,
+                missing=[p['name'] for p in r if id(p) not in paired][:15], extra=[q['name'] for q in left][:15])
 
 
 def baseline(product=PRODUCT):
@@ -182,6 +217,9 @@ def table(rep):
         d = r.get('draft') or {}
         L.append(f"   draft: {d.get('parts')} parts, patterns {d.get('patterns')}, resolve kept {d.get('resolve_kept')} / undid {d.get('resolve_undone')}, "
                  f"unexplained left {d.get('unexplained_left')}, questions {r['questions']}")
+        if r.get('readers'): L.append(f"   readers: {json.dumps(r['readers'])[:400]}")
+        if r.get('planner'): L.append(f"   planner: {json.dumps(r['planner'])[:700]}")
+        if r.get('vs_hand'): L.append(f"   draft vs hand-written parts file: {json.dumps(r['vs_hand'])[:900]}")
         if a: L.append(f"   score vs R&D: part {a.get('part')}, size {a.get('size')}, identified {a.get('identified')}, precision {a.get('precision')}; selling price vs R&D {pr.get('diff_pct')} %")
     return '\n'.join(L)
 

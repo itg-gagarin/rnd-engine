@@ -94,6 +94,15 @@ def cost_usd(model, usage, batch=False, prices=None):
     return round(c * (prices.get('batch_factor', 0.5) if batch else 1), 6)
 
 
+def _json_part(text):
+    """The JSON object in an answer: the whole text, or (prompts without structured outputs) the part between the first '{'
+    and the last '}', so a ```json fence around it does not matter. The schema check still decides if it is used."""
+    t = text.strip()
+    if t.startswith('{'): return t
+    a, b = t.find('{'), t.rfind('}')
+    return t[a:b + 1] if 0 <= a < b else t
+
+
 # ------------------------------------------------------------------ schema check
 def check_schema(data, schema, path='$'):
     """The JSON-schema subset the prompts use (type, enum, anyOf, properties, required, additionalProperties false, items).
@@ -233,7 +242,8 @@ class Gateway:
                     system=[{'type': 'text', 'text': standards_prefix(), 'cache_control': {'type': 'ephemeral'}},   # frozen, cached
                             {'type': 'text', 'text': prompt['system']}],                                         # per task, after the breakpoint
                     messages=[{'role': 'user', 'content': content}],
-                    output_config={'effort': effort, 'format': {'type': 'json_schema', 'schema': prompt['schema']}})
+                    output_config=({'effort': effort, 'format': {'type': 'json_schema', 'schema': prompt['schema']}} if prompt.get('structured', True)
+                                   else {'effort': effort}))   # a schema too large for structured outputs: JSON by instruction, checked below
 
     def _log(self, **row):
         row.setdefault('cost_usd', None)
@@ -309,7 +319,7 @@ class Gateway:
             return Answer('invalid', note='the answer was cut off (llm.max_tokens too low)', key=k)
         text = ''.join(getattr(b, 'text', '') for b in getattr(msg, 'content', []) if getattr(b, 'type', '') == 'text')
         try:
-            data = json.loads(text)
+            data = json.loads(_json_part(text))
         except json.JSONDecodeError:
             self._log(**row, status='invalid', note='not JSON')
             return Answer('invalid', note='the answer was not JSON', key=k)

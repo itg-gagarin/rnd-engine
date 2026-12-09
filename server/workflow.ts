@@ -1,0 +1,158 @@
+// Owner's requests of 9 Dec 2026 (D-24), rules (tests in tests/api/workflow.test.ts):
+//  - run again: a finished, blocked or failed run can be started again with the product's current files and the same choices
+//  - edit and recost: a person edits part sizes, quantity or material on the result page; the edits become a new version of
+//    the product's parts file (each edited field is "locked": the rules may flag it but never change it) and a new run
+//    costs it without Claude. A part added by a rule cannot be edited this way (change the rule instead).
+//  - compare: a manual costing (R&D's MBF workbook) is compared with a finished run's parts and MBF in a run of its own
+//  - usage: Claude's tokens and USD per agent (task), per run and per day, from the usage log (no prompt text, D-15)
+import { audit } from './audit.js';
+import { db, tx } from './db.js';
+import { dispatchRun } from './dispatch.js';
+import { checkJson, storeBytes } from './files.js';
+import { HttpError } from './http.js';
+import { startRun } from './runs.js';
+import type { User } from './auth.js';
+import type pg from 'pg';
+
+async function runRow(c: pg.PoolClient | pg.Pool, id: number) {
+  const r = (await c.query('SELECT id::int, product_id::int, status, kind, until_stage, use_llm, input_files, summary FROM run WHERE id = $1 AND deleted_at IS NULL', [id])).rows[0];
+  if (!r) throw new HttpError(404, 'This run does not exist.');
+  return r;
+}
+
+async function fileBytes(c: pg.PoolClient | pg.Pool, fileId: number): Promise<Buffer> {
+  const parts = await c.query('SELECT content FROM file_part WHERE file_id = $1 ORDER BY idx', [fileId]);
+  return Buffer.concat(parts.rows.map((x) => x.content as Buffer));
+}
+
+async function outputOf(c: pg.PoolClient | pg.Pool, runId: number, name: string) {
+  const f = (await c.query("SELECT id::int FROM product_file WHERE run_id = $1 AND file_name = $2 AND status = 'ready' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1", [runId, name])).rows[0];
+  return f ? fileBytes(c, f.id) : null;
+}
+
+/** Start the run again with the product's current files and the same choices (stop stage, Claude or not). */
+export async function rerun(actor: User, runId: number) {
+  const r = await runRow(db(), runId);
+  if (r.kind !== 'cost') throw new HttpError(409, 'A comparison is started from the costing it compares.');
+  if (['queued', 'running'].includes(r.status)) throw new HttpError(409, 'This run is still waiting or running.');
+  return startRun(actor, r.product_id, { until: r.until_stage, use_llm: r.use_llm });
+}
+
+const EDITABLE = ['T', 'W', 'L', 'qty', 'mat'] as const;
+const MATS = ['M', 'MX', 'm', 'p', 'l', 'y'];
+
+/** Apply a person's edits to the run's parts file, save it as a new version, and cost it again (no Claude). */
+export async function recost(actor: User, runId: number, body: Record<string, unknown>) {
+  const edits = body.edits;
+  if (!Array.isArray(edits) || !edits.length || edits.length > 200) throw new HttpError(400, 'Send the edits as a list: [{id, T, W, L, qty, mat}].');
+  const r = await runRow(db(), runId);
+  if (r.kind !== 'cost' || ['queued', 'running'].includes(r.status)) throw new HttpError(409, 'Wait for the run to finish before editing its parts.');
+  await tx(async (c) => {
+    const draft = r.summary?.draft;
+    let parts: any, views: Buffer | null = null;
+    if (draft) {                                     // a Claude draft: edit the draft (before the rules)
+      const b = await outputOf(c, runId, 'parts_resolved.json');
+      if (!b) throw new HttpError(409, 'The draft parts file of this run is missing (cleared?): run it again.');
+      parts = JSON.parse(b.toString('utf8'));
+      views = await outputOf(c, runId, 'views_draft.json');
+    } else {
+      const fid = r.input_files?.parts;
+      if (!fid) throw new HttpError(409, 'This run had no parts file to edit.');
+      parts = JSON.parse((await fileBytes(c, fid)).toString('utf8'));
+    }
+    const byId = new Map<string, any>(parts.parts.map((p: any) => [p.id, p]));
+    const changed: string[] = [];
+    for (const e of edits as Record<string, unknown>[]) {
+      const p = byId.get(String(e.id));
+      if (!p) throw new HttpError(409, `Part ${e.id} was added by a rule, not by the parts file: change the rule (Standards) instead of the part.`);
+      for (const k of EDITABLE) {
+        if (e[k] === undefined || e[k] === null || e[k] === '') continue;
+        if (k === 'mat') { if (!MATS.includes(String(e[k]))) throw new HttpError(400, `Material must be one of ${MATS.join(', ')}.`); p.mat = String(e[k]); }
+        else {
+          const n = Number(e[k]);
+          if (!Number.isFinite(n) || n < 0 || n > 10000) throw new HttpError(400, `${k} of ${p.name} must be a number from 0 to 10000.`);
+          p[k] = k === 'qty' ? Math.round(n) : n;
+        }
+        p.locked = { ...(p.locked || {}), [k]: `edited on screen by ${actor.name} (from run ${runId})` };
+        changed.push(`${p.name} ${k}`);
+      }
+    }
+    if (!changed.length) throw new HttpError(400, 'Nothing was changed.');
+    parts.source_pass = `${parts.source_pass || 'parts file'} + edits by ${actor.name} (run ${runId})`;
+    const text = JSON.stringify(parts, null, 1);
+    const bad = checkJson('parts', text);
+    if (bad) throw new HttpError(409, bad);
+    const code = (await c.query('SELECT code FROM product WHERE id = $1', [r.product_id])).rows[0].code;
+    await storeBytes(c, actor, r.product_id, 'parts', `${code} parts (edited, from run ${runId}).json`, Buffer.from(text), `edited on the result page: ${changed.join(', ')}`.slice(0, 500));
+    if (views) await storeBytes(c, actor, r.product_id, 'views', `${code} views (from run ${runId}).json`, views, 'views of the edited draft');
+    await audit(c, { actor: actor.id, action: 'parts.edit', entity: 'run', entityId: runId, after: { changed } });
+  });
+  return startRun(actor, r.product_id, { until: 5, use_llm: false });
+}
+
+/** Compare a finished run with a manual costing workbook already uploaded to the product (kind rnd_workbook). */
+export async function startCompare(actor: User, runId: number, body: Record<string, unknown>) {
+  const fileId = Number(body.file_id);
+  const sheet = typeof body.sheet === 'string' && body.sheet.trim() ? body.sheet.trim().slice(0, 100) : 'Tgl - Ket';
+  const r = await runRow(db(), runId);
+  if (r.kind !== 'cost' || !['done', 'blocked'].includes(r.status)) throw new HttpError(409, 'Compare a costing that has finished.');
+  const run = await tx(async (c) => {
+    const f = (await c.query("SELECT id::int FROM product_file WHERE id = $1 AND product_id = $2 AND kind = 'rnd_workbook' AND status = 'ready' AND deleted_at IS NULL", [fileId, r.product_id])).rows[0];
+    if (!f) throw new HttpError(400, 'Upload the manual costing (Excel) first.');
+    const has = (await c.query("SELECT count(*)::int n FROM product_file WHERE run_id = $1 AND file_name IN ('bom_final.json', 'MBF_costing.xlsx') AND status = 'ready' AND deleted_at IS NULL", [runId])).rows[0].n;
+    if (has < 2) throw new HttpError(409, 'This run has no final parts list and MBF to compare (it stopped before costing, or its files were cleared).');
+    const busy = await c.query("SELECT id::int FROM run WHERE product_id = $1 AND status IN ('queued', 'running') AND deleted_at IS NULL", [r.product_id]);
+    if (busy.rowCount) throw new HttpError(409, `Run ${busy.rows[0].id} for this product is still waiting or running.`);
+    await c.query('UPDATE product SET rnd_sheet = $2, updated_by = $3 WHERE id = $1', [r.product_id, sheet, actor.id]);
+    const x = (await c.query(
+      `INSERT INTO run (product_id, until_stage, input_files, use_llm, kind, source_run_id, created_by, updated_by)
+       VALUES ($1, 5, $2, false, 'compare', $3, $4, $4) RETURNING id::int, status, kind, source_run_id::int`,
+      [r.product_id, JSON.stringify({ rnd_workbook: fileId }), runId, actor.id])).rows[0];
+    await audit(c, { actor: actor.id, action: 'compare.start', entity: 'run', entityId: x.id, after: { source_run: runId, file: fileId, sheet } });
+    return x;
+  });
+  const d = await dispatchRun(run.id);
+  await db().query('UPDATE run SET dispatch_note = $2 WHERE id = $1', [run.id, d.note]);
+  return { ...run, dispatch_note: d.note };
+}
+
+/** Every comparison, newest first: price difference and part agreement over time (is the engine getting better?). */
+export async function listCompares() {
+  const r = await db().query(
+    `SELECT r.id::int, r.status, r.created_at, r.source_run_id::int, p.code, p.id::int AS product_id, r.error,
+            (r.summary->'totals'->'selling'->>'engine')::float AS engine_selling, (r.summary->'totals'->'selling'->>'manual')::float AS manual_selling,
+            (r.summary->'totals'->'selling'->>'diff_pct')::float AS diff_pct, (r.summary->'score'->>'part')::float AS part_score,
+            (r.summary->'score'->>'identified')::float AS identified, s.use_llm AS source_used_claude
+       FROM run r JOIN product p ON p.id = r.product_id LEFT JOIN run s ON s.id = r.source_run_id
+      WHERE r.kind = 'compare' AND r.deleted_at IS NULL ORDER BY r.id DESC LIMIT 100`);
+  return r.rows;
+}
+
+/** Claude usage per agent, per run and per day (D-15 usage log). */
+export async function usage() {
+  const q = async (sql: string) => (await db().query(sql)).rows;
+  const tok = 'input_tokens + cache_read_tokens + cache_write_tokens + output_tokens';
+  const byAgent = await q(
+    `SELECT task, count(*)::int AS calls, count(*) FILTER (WHERE cache_hit)::int AS cache_hits,
+            sum(input_tokens)::bigint AS input, sum(cache_read_tokens)::bigint AS cache_read, sum(cache_write_tokens)::bigint AS cache_write,
+            sum(output_tokens)::bigint AS output, sum(${tok})::bigint AS tokens, coalesce(sum(cost_usd), 0)::float AS cost_usd,
+            coalesce(avg(duration_ms) FILTER (WHERE NOT cache_hit), 0)::int AS avg_ms,
+            count(*) FILTER (WHERE status IN ('refused', 'invalid', 'error'))::int AS problems
+       FROM llm_call GROUP BY task ORDER BY cost_usd DESC`);
+  const byRun = await q(
+    `SELECT l.run_id::int, p.code, min(l.created_at) AS at, count(*)::int AS calls, sum(${tok})::bigint AS tokens, coalesce(sum(l.cost_usd), 0)::float AS cost_usd,
+            jsonb_object_agg(l.task, l.t) AS by_agent
+       FROM (SELECT run_id, task, created_at, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, cost_usd,
+                    sum(cost_usd) OVER (PARTITION BY run_id, task) AS t FROM llm_call WHERE run_id IS NOT NULL) l
+       JOIN run r ON r.id = l.run_id JOIN product p ON p.id = r.product_id
+      GROUP BY l.run_id, p.code ORDER BY l.run_id DESC LIMIT 50`);
+  const byDay = await q(
+    `SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, count(*)::int AS calls, sum(${tok})::bigint AS tokens, coalesce(sum(cost_usd), 0)::float AS cost_usd
+       FROM llm_call WHERE created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 1`);
+  const n = (rows: any[]): any[] => rows.map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'string' && /^\d+$/.test(v) && k !== 'day' && k !== 'code' ? Number(v) : v])));
+  const agents = n(byAgent);
+  return {
+    total: { calls: agents.reduce((s, a) => s + a.calls, 0), tokens: agents.reduce((s, a) => s + a.tokens, 0), cost_usd: agents.reduce((s, a) => s + a.cost_usd, 0) },
+    by_agent: agents, by_run: n(byRun), by_day: n(byDay),
+  };
+}

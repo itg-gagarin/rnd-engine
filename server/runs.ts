@@ -11,7 +11,7 @@ import { dispatchRun } from './dispatch.js';
 import { HttpError } from './http.js';
 import type { User } from './auth.js';
 
-const COLS = `id::int, product_id::int, status, until_stage, blind, use_llm, input_files, dispatch_note, worker, github_run_url, summary, blocked_reason,
+const COLS = `id::int, product_id::int, status, until_stage, blind, use_llm, kind, source_run_id::int, progress, input_files, dispatch_note, worker, github_run_url, summary, blocked_reason,
   error, started_at, finished_at, created_at, created_by::int`;
 
 export async function listRuns(productId: number) {

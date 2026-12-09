@@ -7,7 +7,7 @@ import { audit } from './audit.js';
 import { db, tx } from './db.js';
 import { HttpError } from './http.js';
 import { purgeFile } from './files.js';
-import { BUYER_TABLES, PRICE_BOOKS } from './standards.js';
+import { standardChoices } from './standards.js';
 import type { User } from './auth.js';
 
 const COLS = 'id::int, code, name, buyer, buyer_table, price_book, in_sample, notes, rnd_sheet, holdout, created_at, updated_at';
@@ -27,14 +27,14 @@ function oneOf(x: unknown, list: readonly string[], what: string): string | null
   return x;
 }
 
-function clean(body: Record<string, unknown>) {
+function clean(body: Record<string, unknown>, ch: { buyer_tables: readonly string[]; price_books: readonly string[] }) {
   if (body.in_sample !== undefined && typeof body.in_sample !== 'boolean') throw new HttpError(400, 'in_sample must be true or false.');
   return {
     code: text(body.code, 'Product code', 60, true),
     name: text(body.name, 'Name', 200, true),
     buyer: text(body.buyer, 'Buyer', 120, false),
-    buyer_table: oneOf(body.buyer_table, BUYER_TABLES, 'Buyer table'),
-    price_book: oneOf(body.price_book, PRICE_BOOKS, 'Price book'),
+    buyer_table: oneOf(body.buyer_table, ch.buyer_tables, 'Buyer table'),
+    price_book: oneOf(body.price_book, ch.price_books, 'Price book'),
     in_sample: body.in_sample === true,
     notes: text(body.notes, 'Notes', 4000, false),
     rnd_sheet: text(body.rnd_sheet, 'R&D sheet name', 100, false),
@@ -60,7 +60,7 @@ async function codeTaken(c: pg.PoolClient, code: string, exceptId = 0) {
 }
 
 export async function createProduct(actor: User, body: Record<string, unknown>) {
-  const v = clean(body);
+  const v = clean(body, await standardChoices());
   return tx(async (c) => {
     if (await codeTaken(c, v.code)) throw new HttpError(409, `A product with code ${v.code} already exists.`);
     const r = await c.query(
@@ -73,12 +73,13 @@ export async function createProduct(actor: User, body: Record<string, unknown>) 
 }
 
 export async function updateProduct(actor: User, id: number, body: Record<string, unknown>) {
+  const ch = await standardChoices();
   return tx(async (c) => {
     const cur = (await c.query(`SELECT ${COLS} FROM product WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [id])).rows[0];
     if (!cur) throw new HttpError(404, 'This product does not exist or was deleted.');
     const merged: Record<string, unknown> = {};
     for (const k of EDITABLE) merged[k] = body[k] === undefined ? cur[k] : body[k];
-    const v = clean(merged);
+    const v = clean(merged, ch);
     if (cur.in_sample && !v.in_sample) {
       const scored = await c.query('SELECT 1 FROM run WHERE product_id = $1 AND blind IS NOT NULL AND deleted_at IS NULL', [id]);
       if (scored.rowCount) throw new HttpError(409, "This product was already scored against R&D's sheet: it stays in-sample (test protocol step 6).");

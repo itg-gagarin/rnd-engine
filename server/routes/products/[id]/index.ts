@@ -5,7 +5,7 @@ import { requireUser } from '../../../auth.js';
 import { KINDS, listFiles, MAX_FILE_BYTES, PART_SIZE } from '../../../files.js';
 import { handle, json, param, readJson } from '../../../http.js';
 import { deleteProduct, getProduct, updateProduct } from '../../../products.js';
-import { BUYER_TABLES, PRICE_BOOKS } from '../../../standards.js';
+import { standardChoices } from '../../../standards.js';
 
 export const GET = handle(async (request) => {
   await requireUser(request, 'products.view');
@@ -13,7 +13,7 @@ export const GET = handle(async (request) => {
   const product = await getProduct(id);
   const kinds = Object.entries(KINDS).map(([value, k]) => ({ value, label: k.label, ext: k.ext }));
   return json({ product, files: await listFiles(id), kinds, part_size: PART_SIZE, max_file_bytes: MAX_FILE_BYTES,
-                buyer_tables: BUYER_TABLES, price_books: PRICE_BOOKS });
+                ...(await standardChoices()) });
 });
 
 export const PATCH = handle(async (request) => {

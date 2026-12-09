@@ -3,11 +3,11 @@
 import { requireUser } from '../../auth.js';
 import { handle, json, readJson } from '../../http.js';
 import { createProduct, listProducts } from '../../products.js';
-import { BUYER_TABLES, PRICE_BOOKS } from '../../standards.js';
+import { standardChoices } from '../../standards.js';
 
 export const GET = handle(async (request) => {
   await requireUser(request, 'products.view');
-  return json({ products: await listProducts(), buyer_tables: BUYER_TABLES, price_books: PRICE_BOOKS });
+  return json({ products: await listProducts(), ...(await standardChoices()) });
 });
 
 export const POST = handle(async (request) => {

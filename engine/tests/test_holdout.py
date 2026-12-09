@@ -56,6 +56,10 @@ def usable():
 
 class GateDbBase(unittest.TestCase):
     def setUp(self):
+        from unittest import mock                    # these tests check the switch itself: the synthetic drawing counts as a
+        from ladder import gateway as _G             # buyer drawing here (D-21 allows it on the platform)
+        _p = mock.patch.object(_G, 'drawing_allowed', lambda sha=None: bool(ST.get('llm', 'send_drawing_content')))
+        _p.start(); self.addCleanup(_p.stop)
         import psycopg
         self.c = psycopg.connect(URL, autocommit=True)
         self.c.execute('DROP SCHEMA public CASCADE; CREATE SCHEMA public;')

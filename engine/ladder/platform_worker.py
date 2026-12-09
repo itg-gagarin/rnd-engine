@@ -21,7 +21,12 @@ import argparse, contextlib, hashlib, io, json, os, shutil, socket, sys, tempfil
 PART_SIZE = 3 * 1024 * 1024          # same as server/files.ts
 KEEP_RUNS_WITH_OUTPUTS = 3           # D-12
 CONTENT_TYPES = {'.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.png': 'image/png', '.json': 'application/json',
-                 '.md': 'text/markdown', '.dxf': 'image/vnd.dxf', '.csv': 'text/csv'}
+                 '.md': 'text/markdown', '.dxf': 'image/vnd.dxf', '.dwg': 'image/vnd.dwg', '.csv': 'text/csv'}
+# Output files kept in the database (D-24: only what the screens show or people download; the engine can make the rest again)
+KEEP_OUTPUTS = {'MBF_costing.xlsx', 'redraw.dxf', 'redraw.dwg', 'redraw.json', 'redraw_vs_dwg.png', 'breakdown.json', 'costing.json',
+                'bom_final.json', 'stage4_clusters.png', 'hatch_sections.png', 'notes_facts.json', 'exception_proposals.json',
+                'llm_proposals.json', 'parts_resolved.json', 'views_draft.json', 'facts.json', 'plan.json', 'resolve_log.json',
+                'score.json', 'compare.json', 'key_numbers_suggestion.json', 'generated_parts.json', 'notes_to_read.md', 'ladder_report.xlsx'}
 INPUT_NAMES = {'parts': 'parts.json', 'views': 'views.json', 'resolutions': 'resolutions.json', 'conv_resolutions': 'conv_resolutions.json',
                'key_numbers': 'key_numbers.json'}
 
@@ -42,9 +47,9 @@ def claim(conn, run_id=None, worker='worker'):
             """UPDATE run SET status = 'running', started_at = now(), worker = %s
                 WHERE id = (SELECT id FROM run WHERE status = 'queued' AND deleted_at IS NULL AND (%s::bigint IS NULL OR id = %s::bigint)
                             ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
-            RETURNING id, product_id, until_stage, input_files, created_by, use_llm""", (worker, run_id, run_id)).fetchone()
+            RETURNING id, product_id, until_stage, input_files, created_by, use_llm, kind, source_run_id""", (worker, run_id, run_id)).fetchone()
     if not row: return None
-    return dict(zip(('id', 'product_id', 'until', 'input_files', 'created_by', 'use_llm'), row))
+    return dict(zip(('id', 'product_id', 'until', 'input_files', 'created_by', 'use_llm', 'kind', 'source_run_id'), row))
 
 
 def fetch_file(conn, file_id):
@@ -92,8 +97,8 @@ def build_folder(conn, run, folder):
 
 
 def output_files(out):
-    """Files worth keeping: the top of out/, plus the inventory, stage-4 data and decoded pictures from out/work."""
-    keep = [(f, os.path.join(out, f)) for f in sorted(os.listdir(out)) if os.path.isfile(os.path.join(out, f))]
+    """Files worth keeping (KEEP_OUTPUTS), plus the inventory, stage-4 data, entities and pictures from out/work."""
+    keep = [(f, os.path.join(out, f)) for f in sorted(os.listdir(out)) if os.path.isfile(os.path.join(out, f)) and f in KEEP_OUTPUTS]
     work = os.path.join(out, 'work')
     for f in ['inventory.json', 'stage4.json', 'entities.json'] + sorted(x for x in os.listdir(work) if x.startswith('sheet_') and x.endswith('.png')) if os.path.isdir(work) else []:
         if os.path.exists(os.path.join(work, f)): keep.append((f'work/{f}', os.path.join(work, f)))
@@ -153,33 +158,113 @@ def finish(conn, run, status, summary=None, blocked=None, error=None, log=''):
                      (run['id'], json.dumps(dict(status=status))))
 
 
+def write_progress(conn, run_id, steps):
+    conn.execute('UPDATE run SET progress = %s WHERE id = %s', (json.dumps(steps, default=str), run_id))
+
+
+def source_output(conn, run_id, name):
+    """One output file of an earlier run (bytes), or None."""
+    f = conn.execute("SELECT id FROM product_file WHERE run_id = %s AND file_name = %s AND status = 'ready' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1",
+                     (run_id, name)).fetchone()
+    return fetch_file(conn, f[0])[1] if f else None
+
+
+def execute_compare(conn, run, folder):
+    """A comparison run (D-24): the source run's parts and MBF against the uploaded manual costing. No engine run."""
+    from . import compare as CMP
+    src = run.get('source_run_id')
+    bom, xl = source_output(conn, src, 'bom_final.json'), source_output(conn, src, 'MBF_costing.xlsx')
+    if not bom or not xl:
+        raise RuntimeError(f'run {src} has no final parts list or MBF to compare (it stopped before costing, or its files were cleared)')
+    fid = (run['input_files'] or {}).get('rnd_workbook')
+    if not fid: raise RuntimeError('no manual costing was uploaded for this comparison')
+    name, manual = fetch_file(conn, fid)
+    sheet = conn.execute('SELECT rnd_sheet FROM product WHERE id = %s', (run['product_id'],)).fetchone()[0] or 'Tgl - Ket'
+    out = os.path.join(folder, 'out'); os.makedirs(out, exist_ok=True)
+    for n, data in (('engine.xlsx', xl), ('manual.xlsx', manual)):
+        with open(os.path.join(folder, n), 'wb') as f: f.write(data)
+    c = CMP.write(out, json.loads(bom), os.path.join(folder, 'engine.xlsx'), os.path.join(folder, 'manual.xlsx'), sheet)
+    return dict(kind='compare', source_run=src, manual_file=name, sheet=sheet, totals=c['totals'], score=c['score'],
+                stages={'compare': dict(parts=len(c['parts']), missing=len(c['missing']), extra=len(c['extra']))})
+
+
+def apply_standards(conn, engine_root):
+    """Standards uploaded on the Standards screen replace the repository's copies for this run (D-24). Returns (used, undo):
+    call undo() after the run to put the repository's files back."""
+    std = os.path.join(engine_root, 'standards')
+    rows = conn.execute("""SELECT DISTINCT ON (target_path) id, kind, file_name, target_path, meta, content FROM standard_file
+                            WHERE deleted_at IS NULL AND target_path IS NOT NULL ORDER BY target_path, id DESC""").fetchall()
+    saved, used = {}, []
+    ex_path = os.path.join(std, 'drafter_examples.json')
+    examples = None
+    for fid, kind, fname, target, meta, content in rows:
+        dest = os.path.normpath(os.path.join(std, target))
+        if not dest.startswith(std + os.sep): continue                    # never outside engine/standards
+        if dest not in saved: saved[dest] = open(dest, 'rb').read() if os.path.exists(dest) else None
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, 'wb') as f: f.write(bytes(content))
+        used.append(dict(id=fid, kind=kind, file=fname, target=target))
+        if kind == 'known_product':
+            if examples is None:
+                saved.setdefault(ex_path, open(ex_path, 'rb').read())
+                examples = json.load(open(ex_path, encoding='utf-8'))
+            m = meta or {}
+            examples['examples'].append(dict(code=m.get('code') or fname, type=(m.get('type') or 'other').lower(), buyer=m.get('buyer') or '',
+                                             file=os.path.relpath(dest, engine_root)))
+    if examples is not None:
+        with open(ex_path, 'w', encoding='utf-8') as f: json.dump(examples, f, indent=2)
+
+    def undo():
+        for path, data in saved.items():
+            if data is None:
+                if os.path.exists(path): os.remove(path)
+            else:
+                with open(path, 'wb') as f: f.write(data)
+    return used, undo
+
+
 def execute(conn, run, engine=None):
     """Run the engine for a claimed run and store everything. `engine` can be replaced in tests."""
     from . import run_product as RP
     from .gateway import DbStore, Gateway
     gw = Gateway(store=DbStore(conn, run['id'])) if run.get('use_llm') else None      # Claude only when the run asked for it (D-14)
-    engine = engine or (lambda path, until, gateway=None: RP.run(path, until=until, use_llm=gateway is not None, gateway=gateway))
+    prog = (lambda steps: write_progress(conn, run['id'], steps))
+    engine = engine or (lambda path, until, gateway=None: RP.run(path, until=until, use_llm=gateway is not None, gateway=gateway, progress=prog))
     folder = tempfile.mkdtemp(prefix=f'mbf_run_{run["id"]}_')
     buf = io.StringIO()
+    undo = lambda: None
+    out = os.path.join(folder, 'out')
+
+    def keep_outputs():
+        for name, path in output_files(out) if os.path.isdir(out) else []:
+            with open(path, 'rb') as f: store_file(conn, run, name, f.read())
     try:
+        if run.get('kind') == 'compare':
+            S = execute_compare(conn, run, folder)
+            keep_outputs()
+            finish(conn, run, 'done', summary=S, log='comparison'); return 'done'
+        used, undo = apply_standards(conn, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         job = build_folder(conn, run, folder)
         try:
             with contextlib.redirect_stdout(buf):
                 S = engine(job, run['until'], gateway=gw)
         except SystemExit as e:              # the engine stops with a plain message (e.g. no parts file)
+            keep_outputs()
             finish(conn, run, 'failed', error=str(e.code), log=buf.getvalue()); return 'failed'
-        out = os.path.join(folder, 'out')
-        for name, path in output_files(out) if os.path.isdir(out) else []:
-            with open(path, 'rb') as f: store_file(conn, run, name, f.read())
+        if used: S['standards_uploaded'] = used
+        keep_outputs()
         status = 'blocked' if S.get('blocked') else 'done'
         finish(conn, run, status, summary=S, blocked=S.get('blocked'), log=buf.getvalue())
         if S.get('score'): mark_scored(conn, run)
         prune_old_outputs(conn, run['product_id'])
         return status
-    except Exception as e:                   # anything unexpected: the run is marked failed with the reason
+    except Exception as e:                   # anything unexpected: the run is marked failed with the reason; files made so far are kept
+        try: keep_outputs()
+        except Exception: pass
         finish(conn, run, 'failed', error=f'{type(e).__name__}: {e}', log=buf.getvalue() + '\n' + traceback.format_exc())
         return 'failed'
     finally:
+        undo()
         shutil.rmtree(folder, ignore_errors=True)
 
 

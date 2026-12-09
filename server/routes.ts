@@ -6,6 +6,7 @@ import * as r_admin_overview from './routes/admin/overview.js';
 import * as r_audit from './routes/audit.js';
 import * as r_auth_login from './routes/auth/login.js';
 import * as r_auth_logout from './routes/auth/logout.js';
+import * as r_compare from './routes/compare.js';
 import * as r_files__id__complete from './routes/files/[id]/complete.js';
 import * as r_files__id__index from './routes/files/[id]/index.js';
 import * as r_files__id__parts__idx_ from './routes/files/[id]/parts/[idx].js';
@@ -23,7 +24,12 @@ import * as r_products__id__runs from './routes/products/[id]/runs.js';
 import * as r_products_index from './routes/products/index.js';
 import * as r_runs__id__accept_draft from './routes/runs/[id]/accept-draft.js';
 import * as r_runs__id__cancel from './routes/runs/[id]/cancel.js';
+import * as r_runs__id__compare from './routes/runs/[id]/compare.js';
 import * as r_runs__id__index from './routes/runs/[id]/index.js';
+import * as r_runs__id__recost from './routes/runs/[id]/recost.js';
+import * as r_runs__id__rerun from './routes/runs/[id]/rerun.js';
+import * as r_standards__id_ from './routes/standards/[id].js';
+import * as r_standards_index from './routes/standards/index.js';
 import * as r_studio_preview from './routes/studio/preview.js';
 import * as r_studio_recent from './routes/studio/recent.js';
 import * as r_studio_start from './routes/studio/start.js';
@@ -31,6 +37,7 @@ import * as r_tests from './routes/tests.js';
 import * as r_tuning_index from './routes/tuning/index.js';
 import * as r_tuning_proposals__id_ from './routes/tuning/proposals/[id].js';
 import * as r_tuning_proposals_index from './routes/tuning/proposals/index.js';
+import * as r_usage from './routes/usage.js';
 import * as r_users__id_ from './routes/users/[id].js';
 import * as r_users_index from './routes/users/index.js';
 
@@ -42,6 +49,7 @@ export const ROUTES: [string, RouteModule, string][] = [
   ['/api/audit', r_audit, 'audit.ts'],
   ['/api/auth/login', r_auth_login, 'auth/login.ts'],
   ['/api/auth/logout', r_auth_logout, 'auth/logout.ts'],
+  ['/api/compare', r_compare, 'compare.ts'],
   ['/api/files/:id/complete', r_files__id__complete, 'files/[id]/complete.ts'],
   ['/api/files/:id', r_files__id__index, 'files/[id]/index.ts'],
   ['/api/files/:id/parts/:idx', r_files__id__parts__idx_, 'files/[id]/parts/[idx].ts'],
@@ -59,7 +67,12 @@ export const ROUTES: [string, RouteModule, string][] = [
   ['/api/products', r_products_index, 'products/index.ts'],
   ['/api/runs/:id/accept-draft', r_runs__id__accept_draft, 'runs/[id]/accept-draft.ts'],
   ['/api/runs/:id/cancel', r_runs__id__cancel, 'runs/[id]/cancel.ts'],
+  ['/api/runs/:id/compare', r_runs__id__compare, 'runs/[id]/compare.ts'],
   ['/api/runs/:id', r_runs__id__index, 'runs/[id]/index.ts'],
+  ['/api/runs/:id/recost', r_runs__id__recost, 'runs/[id]/recost.ts'],
+  ['/api/runs/:id/rerun', r_runs__id__rerun, 'runs/[id]/rerun.ts'],
+  ['/api/standards/:id', r_standards__id_, 'standards/[id].ts'],
+  ['/api/standards', r_standards_index, 'standards/index.ts'],
   ['/api/studio/preview', r_studio_preview, 'studio/preview.ts'],
   ['/api/studio/recent', r_studio_recent, 'studio/recent.ts'],
   ['/api/studio/start', r_studio_start, 'studio/start.ts'],
@@ -67,6 +80,7 @@ export const ROUTES: [string, RouteModule, string][] = [
   ['/api/tuning', r_tuning_index, 'tuning/index.ts'],
   ['/api/tuning/proposals/:id', r_tuning_proposals__id_, 'tuning/proposals/[id].ts'],
   ['/api/tuning/proposals', r_tuning_proposals_index, 'tuning/proposals/index.ts'],
+  ['/api/usage', r_usage, 'usage.ts'],
   ['/api/users/:id', r_users__id_, 'users/[id].ts'],
   ['/api/users', r_users_index, 'users/index.ts'],
 ];

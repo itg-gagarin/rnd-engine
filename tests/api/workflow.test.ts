@@ -1,0 +1,109 @@
+// Run again, edit and recost, compare with a manual costing, Claude usage, uploaded standards (server/workflow.ts,
+// server/standards.ts; D-24).
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { db } from '../../server/db.js';
+import { addUser, call, closeDb, cookieFor, resetDb, upload } from '../helpers.js';
+
+beforeEach(resetDb);
+afterAll(closeDb);
+
+const partsFile = { parts: [{ id: 'P1', name: 'top', role: 'top_skin', T: 6, W: 400, L: 500, qty: 1, mat: 'm' }, { id: 'P2', name: 'side', role: 'side_skin', T: 6, W: 400, L: 600, qty: 2, mat: 'm' }] };
+
+async function finishedRun(c: string, opts: { draft?: boolean } = {}) {
+  const p = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'BJS - NI1.dwg' } })).data.product;
+  await upload(c, p.id, 'dwg', 'BJS - NI1.dwg', Buffer.alloc(10, 1));
+  if (!opts.draft) {
+    await upload(c, p.id, 'parts', 'parts.json', Buffer.from(JSON.stringify(partsFile)));
+    await upload(c, p.id, 'views', 'views.json', Buffer.from('{"views":{}}'));
+  }
+  const run = (await call('POST', `/api/products/${p.id}/runs`, { cookie: c, body: { until: 5, use_llm: !!opts.draft } })).data.run;
+  await db().query(`UPDATE run SET status = 'done', summary = $2 WHERE id = $1`, [run.id, JSON.stringify(opts.draft ? { draft: { by: 'claude', accepted: false } } : { stages: {} })]);
+  const put = async (name: string, bytes: Buffer) => {
+    const f = (await db().query(`INSERT INTO product_file (product_id, run_id, kind, file_name, size_bytes, sha256, part_size, part_count, status)
+                    VALUES ($1, $2, 'output', $3, $4, $5, 3145728, 1, 'ready') RETURNING id::int`, [p.id, run.id, name, bytes.length, 'a'.repeat(64)])).rows[0];
+    await db().query('INSERT INTO file_part (file_id, idx, content) VALUES ($1, 0, $2)', [f.id, bytes]);
+  };
+  if (opts.draft) { await put('parts_resolved.json', Buffer.from(JSON.stringify(partsFile))); await put('views_draft.json', Buffer.from('{"views":{}}')); }
+  return { p, run, put };
+}
+
+describe('run again and edit', () => {
+  it('runs a finished run again with the same choices; not while it is still running', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const { run } = await finishedRun(c);
+    const again = await call('POST', `/api/runs/${run.id}/rerun`, { cookie: c });
+    expect(again.status).toBe(201);
+    expect(again.data.run).toMatchObject({ until_stage: 5, use_llm: false, status: 'queued' });
+    expect((await call('POST', `/api/runs/${again.data.run.id}/rerun`, { cookie: c })).status).toBe(409);
+  });
+
+  it('saves edits as a new parts file with the edited fields locked, and costs it without Claude', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const { p, run } = await finishedRun(c, { draft: true });
+    expect((await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { edits: [{ id: 'X99', L: 1 }] } })).data.error).toMatch(/added by a rule/);
+    expect((await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { edits: [{ id: 'P1', mat: 'gold' }] } })).status).toBe(400);
+    const r = await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { edits: [{ id: 'P1', L: 520, qty: 2 }] } });
+    expect(r.status).toBe(201);
+    expect(r.data.run).toMatchObject({ use_llm: false, until_stage: 5 });
+    const f = (await db().query("SELECT id::int, file_name FROM product_file WHERE product_id = $1 AND kind = 'parts' AND run_id IS NULL ORDER BY id DESC LIMIT 1", [p.id])).rows[0];
+    expect(f.file_name).toMatch(/edited, from run/);
+    const bytes = Buffer.concat((await db().query('SELECT content FROM file_part WHERE file_id = $1 ORDER BY idx', [f.id])).rows.map((x) => x.content));
+    const top = JSON.parse(bytes.toString()).parts[0];
+    expect(top).toMatchObject({ L: 520, qty: 2 });
+    expect(Object.keys(top.locked)).toEqual(['L', 'qty']);
+  });
+});
+
+describe('compare with a manual costing', () => {
+  it('needs the uploaded workbook and a costed run; starts a comparison run; lists it', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const { p, run, put } = await finishedRun(c);
+    expect((await call('POST', `/api/runs/${run.id}/compare`, { cookie: c, body: { file_id: 999 } })).status).toBe(400);
+    const wb = (await upload(c, p.id, 'rnd_workbook', 'manual.xlsx', Buffer.alloc(20, 3))).data.file.id;
+    expect((await call('POST', `/api/runs/${run.id}/compare`, { cookie: c, body: { file_id: wb } })).data.error).toMatch(/no final parts list/);
+    await put('bom_final.json', Buffer.from('{}')); await put('MBF_costing.xlsx', Buffer.alloc(5, 1));
+    const r = await call('POST', `/api/runs/${run.id}/compare`, { cookie: c, body: { file_id: wb, sheet: 'Tgl - Ket' } });
+    expect(r.status).toBe(201);
+    expect(r.data.run).toMatchObject({ kind: 'compare', source_run_id: run.id });
+    expect((await call('GET', '/api/compare', { cookie: c })).data.compares).toHaveLength(1);
+    expect((await call('POST', `/api/runs/${run.id}/compare`, { cookie: cookieFor(await addUser('engineer')), body: { file_id: wb } })).status).toBe(403);
+  });
+});
+
+describe('Claude usage', () => {
+  it('sums tokens and USD per agent, per run and per day; only admin / engine owner', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const { run } = await finishedRun(c);
+    await db().query(`INSERT INTO llm_call (run_id, stage, task, model, status, cache_hit, input_tokens, output_tokens, cost_usd) VALUES
+      ($1, '4 drafter', 'drafter', 'claude-opus-5-5', 'answered', false, 1000, 500, 0.8), ($1, '2 readers', 'reader', 'claude-opus-5-5', 'answered', false, 200, 50, 0.1)`, [run.id]);
+    const u = (await call('GET', '/api/usage', { cookie: c })).data;
+    expect(u.total).toMatchObject({ calls: 2, tokens: 1750 });
+    expect(u.total.cost_usd).toBeCloseTo(0.9);
+    expect(u.by_agent[0]).toMatchObject({ task: 'drafter', calls: 1, tokens: 1500 });
+    expect(u.by_run[0]).toMatchObject({ run_id: run.id, calls: 2 });
+    expect((await call('GET', '/api/usage', { cookie: cookieFor(await addUser('engineer')) })).status).toBe(403);
+  });
+});
+
+describe('standards and master data', () => {
+  const b64 = (x: unknown) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64');
+  it('checks engine files, keeps references, uses the newest per target, and offers uploaded buyer tables', async () => {
+    const c = cookieFor(await addUser('admin'));
+    expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'buyer_table', file_name: 'buyer_XYZ.json', content_base64: b64('not json') } })).status).toBe(400);
+    expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'buyer_table', file_name: 'xyz.json', content_base64: b64({}) } })).status).toBe(400);
+    expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'known_product', file_name: 'K1.json', content_base64: b64({ parts: [] }) } })).status).toBe(400);
+    const a = await call('POST', '/api/standards', { cookie: c, body: { kind: 'buyer_table', file_name: 'buyer_XYZ.json', content_base64: b64({ buyer: 'XYZ' }) } });
+    expect(a.data.file).toMatchObject({ target_path: 'buyer_XYZ.json' });
+    await call('POST', '/api/standards', { cookie: c, body: { kind: 'buyer_table', file_name: 'buyer_XYZ.json', content_base64: b64({ buyer: 'XYZ', v: 2 }) } });
+    const k = await call('POST', '/api/standards', { cookie: c, body: { kind: 'known_product', file_name: 'K1.json', code: 'K1-001', type: 'nightstand', content_base64: b64(partsFile) } });
+    expect(k.data.file.target_path).toBe('known_products/K1.json');
+    const ref = await call('POST', '/api/standards', { cookie: c, body: { kind: 'reference', file_name: 'Costing standard.pdf', content_base64: b64('%PDF') } });
+    expect(ref.data.file.target_path).toBeNull();
+    const list = (await call('GET', '/api/standards', { cookie: c })).data.uploads;
+    expect(list.filter((x: any) => x.target_path === 'buyer_XYZ.json').map((x: any) => x.in_use)).toEqual([true, false]);
+    const pv = (await call('POST', '/api/studio/preview', { cookie: c, body: { file_name: 'x.dwg' } })).data;
+    expect(pv.buyer_tables).toContain('buyer_XYZ.json');
+    expect((await call('DELETE', `/api/standards/${a.data.file.id}`, { cookie: cookieFor(await addUser('engineer')) })).status).toBe(403);
+    expect((await call('GET', `/api/standards/${ref.data.file.id}`, { cookie: c })).data.file_name).toBe('Costing standard.pdf');
+  });
+});

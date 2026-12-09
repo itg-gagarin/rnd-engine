@@ -412,16 +412,22 @@ def resolve(bom, geo, ent, segs, views, gw, dwg_sha, rounds):
 
 
 # ------------------------------------------------------------------ the whole draft (steps 1-5)
-def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=None, res=(), cres=()):
+def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=None, res=(), cres=(), mark=None):
     """Steps 1-5. Returns dict(bom, views, stages, questions, draft, blocked). Raises gateway.BudgetExceeded at the cap."""
     stages, questions = {}, []
+    mark = mark or (lambda *a, **k: None)
+    mark('1 extract')
     ent, pngs = EN.write(work, dwg_json, segs, inv)
+    mark('1 extract', 'done', **ent['summary'])
+    mark('2 readers (Claude)')
     stages['1 extract'] = ent['summary']
     rd = read_sheets(ent, pngs, gw, dwg_sha)
     json.dump(rd, open(os.path.join(out, 'facts.json'), 'w'), indent=1, default=str)
     stages['2 readers (Claude)'] = dict(status=rd['status'], facts=len(rd['facts']), dropped_unquoted=len(rd['dropped']), sheets=len(pngs))
     if rd['status'] not in ('answered', 'cached', 'partly answered'):
         return dict(stages=stages, questions=questions, blocked=f"readers: {'; '.join(rd['notes']) or rd['status']}", draft=None)
+    mark('2 readers (Claude)', 'done', facts=len(rd['facts']))
+    mark('3 planner (Claude)')
     pl = plan(ent, rd, pngs, gw, dwg_sha)
     stages['3 planner (Claude)'] = dict(status=pl['status'], checked=len([k for k in pl.get('key_numbers', []) if k.get('checked')]),
                                         unchecked=len(pl.get('unchecked', [])), size=pl.get('size'))
@@ -438,6 +444,8 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
         return dict(stages=stages, questions=questions + vprob, draft=None, blocked='planner: no usable view of the product')
     blob = ' '.join(t['text'] for t in ent['texts']) + ' ' + os.path.basename(str(J.get('dwg') or '')) + ' ' + str(J.get('name') or '')
     examples = pick_examples(blob, pl['product_type'], J.get('buyer'), only=J.get('drafter_examples'))
+    mark('3 planner (Claude)', 'done')
+    mark('4 drafter (Claude)')
     a, truncated = draft(ent, segs, views, pl, rd, examples, gw, dwg_sha, J, inv)
     stages['4 drafter (Claude)'] = dict(status=a.status, patterns=[e['code'] for e in examples], **({'note': '; '.join(truncated)} if truncated else {}))
     if not a.ok:
@@ -446,12 +454,15 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
     questions += a.data['questions']
     json.dump(bom, open(os.path.join(out, 'parts_draft.json'), 'w'), indent=1, default=str)
     stages['4 drafter (Claude)']['parts'] = len(bom['parts'])
+    mark('4 drafter (Claude)', 'done', parts=len(bom['parts']))
+    mark('5 resolve (Claude + geometry gate)')
     geo = Geometry(views, segs, dwg_json, rules, std, inv, res, cres)
     bom, rs = resolve(bom, geo, ent, segs, views, gw, dwg_sha, int(ST.get('llm', 'resolve_rounds')))
     json.dump(rs, open(os.path.join(out, 'resolve_log.json'), 'w'), indent=1, default=str)
     json.dump(bom, open(os.path.join(out, 'parts_resolved.json'), 'w'), indent=1, default=str)
     stages['5 resolve (Claude + geometry gate)'] = {k: rs[k] for k in ('rounds', 'kept', 'undone', 'unexplained_before', 'unexplained_after')}
     questions += [f"{q['item'].get('view')} {q['item'].get('at')}: {q.get('question') or q.get('reason') or q.get('verdict')}" for q in rs['questions']]
+    mark('5 resolve (Claude + geometry gate)', 'done', kept=rs['kept'])
     log(f"draft: {len(bom['parts'])} parts from patterns {[e['code'] for e in examples]}; resolve kept {rs['kept']}, undid {rs['undone']}, "
         f"unexplained {rs['unexplained_before']} -> {rs['unexplained_after']}")
     return dict(bom=bom, views=views, stages=stages, questions=questions, blocked=None,

@@ -87,8 +87,21 @@ def draw_png(bom, views, segs, path, title=''):
     fig.legend(handles, asms, loc='lower center', ncol=5, fontsize=8)
     fig.suptitle(title, fontsize=12)
     fig.tight_layout(rect=(0, 0.03, 1, 0.98))
-    fig.savefig(path, dpi=110); plt.close(fig)
+    fig.savefig(path, dpi=80); plt.close(fig)
 
 
 def missing_geo(bom):
     return [p for p in bom['parts'] if p['role'] != 'assembly' and p.get('qty') and not p.get('geo') and not p.get('no_geo')]
+
+
+def write_dwg(dxf_path, dwg_path):
+    """The redraw as a DWG too (LibreDWG dxf2dwg; DWG writing in LibreDWG is marked experimental, so the DXF stays the
+    safe file). Returns the path, or None when dxf2dwg is not installed or fails."""
+    import os, shutil, subprocess
+    exe = shutil.which('dxf2dwg') or (os.path.join(os.environ['LIBREDWG_HOME'], 'bin', 'dxf2dwg') if os.environ.get('LIBREDWG_HOME') else None)
+    if not exe or not os.path.exists(exe) or not os.path.exists(dxf_path): return None
+    try:
+        subprocess.run([exe, '-y', '-o', dwg_path, dxf_path], capture_output=True, timeout=120)
+    except Exception:
+        return None
+    return dwg_path if os.path.exists(dwg_path) and os.path.getsize(dwg_path) > 0 else None

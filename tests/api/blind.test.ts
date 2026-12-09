@@ -15,11 +15,11 @@ async function setup() {
 const xlsx = Buffer.alloc(100, 5);
 
 describe('blind test', () => {
-  it("R&D's workbook is refused until a prediction is written", async () => {
+  it("R&D's workbook without a forecast makes the product in-sample: a comparison, never a blind test (D-24)", async () => {
     const { c, id } = await setup();
     const r = await upload(c, id, 'rnd_workbook', 'rnd.xlsx', xlsx);
-    expect(r.status).toBe(409);
-    expect(r.data.error).toMatch(/Write the prediction before/);
+    expect(r.status).toBe(200);
+    expect((await call('GET', `/api/products/${id}`, { cookie: c })).data.product.in_sample).toBe(true);
   });
 
   it("uploading R&D's workbook locks the prediction for good (P-10)", async () => {

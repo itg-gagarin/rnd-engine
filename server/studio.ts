@@ -10,7 +10,7 @@ import { db, tx } from './db.js';
 import { checkJson, storeBytes } from './files.js';
 import { HttpError } from './http.js';
 import { createProduct } from './products.js';
-import { BUYER_TABLES, PRICE_BOOKS, buyerFromName } from './standards.js';
+import { buyerFromName, standardChoices } from './standards.js';
 import type { User } from './auth.js';
 
 export function nameFromFile(fileName: unknown): string {
@@ -28,8 +28,9 @@ export async function startFromDrop(actor: User, body: Record<string, unknown>) 
   for (let i = 2; taken.has(code.toLowerCase()); i++) code = `${base} (${i})`;
   const hint = buyerFromName(base);
   const pick = (v: unknown, list: readonly string[], fallback: string | null) => (v === 'none' ? null : typeof v === 'string' && list.includes(v) ? v : fallback);
-  const buyer_table = body.buyer_table === undefined ? hint?.buyer_table ?? null : pick(body.buyer_table, BUYER_TABLES, null);
-  const price_book = body.price_book === undefined ? hint?.price_book ?? null : pick(body.price_book, PRICE_BOOKS, null);
+  const ch = await standardChoices();
+  const buyer_table = body.buyer_table === undefined ? hint?.buyer_table ?? null : pick(body.buyer_table, ch.buyer_tables, null);
+  const price_book = body.price_book === undefined ? hint?.price_book ?? null : pick(body.price_book, ch.price_books, null);
   return createProduct(actor, { code, name: base, buyer: hint && buyer_table === hint.buyer_table ? hint.buyer : '', buyer_table, price_book,
                                 notes: 'Started from the Costing studio (named after the drawing file).' });
 }
@@ -42,17 +43,17 @@ export async function recent(limit = 40) {
             (r.summary->'stages'->'5 cost'->'totals'->>'selling')::float AS selling,
             (r.summary->'stages'->'5 cost'->'totals'->>'dm')::float AS dm
        FROM product p
-       LEFT JOIN LATERAL (SELECT * FROM run WHERE product_id = p.id AND deleted_at IS NULL ORDER BY id DESC LIMIT 1) r ON true
+       LEFT JOIN LATERAL (SELECT * FROM run WHERE product_id = p.id AND deleted_at IS NULL AND kind = 'cost' ORDER BY id DESC LIMIT 1) r ON true
       WHERE p.deleted_at IS NULL
       ORDER BY coalesce(r.created_at, p.created_at) DESC LIMIT $1`, [limit]);
   return r.rows;
 }
 
 /** What the drop screen shows before starting: the name it will use and the buyer it detected. */
-export function preview(fileName: unknown) {
+export async function preview(fileName: unknown) {
   const name = nameFromFile(fileName);
   const hint = buyerFromName(name);
-  return { name, buyer: hint?.buyer ?? null, buyer_table: hint?.buyer_table ?? null, price_book: hint?.price_book ?? null, buyer_tables: BUYER_TABLES, price_books: PRICE_BOOKS };
+  return { name, buyer: hint?.buyer ?? null, buyer_table: hint?.buyer_table ?? null, price_book: hint?.price_book ?? null, ...(await standardChoices()) };
 }
 
 /** Accept a Claude draft (D-20): its parts file and views file become the product's own current files (new versions),

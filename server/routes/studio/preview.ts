@@ -5,5 +5,5 @@ import { preview } from '../../studio.js';
 
 export const POST = handle(async (request) => {
   await requireUser(request, 'products.view');
-  return json(preview((await readJson(request)).file_name));
+  return json(await preview((await readJson(request)).file_name));
 });

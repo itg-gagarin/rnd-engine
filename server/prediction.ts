@@ -42,7 +42,10 @@ export async function lockForRnd(c: pg.PoolClient, actor: User, productId: numbe
   const prod = (await c.query('SELECT in_sample FROM product WHERE id = $1', [productId])).rows[0];
   const pred = await getPrediction(c, productId);
   if (!pred && !prod?.in_sample) {
-    throw new HttpError(409, "Write the prediction before uploading R&D's workbook (test protocol step 2), or mark the product in-sample if this is not a blind test.");
+    // No forecast was written (owner, 9 Dec 2026: forecasts are not used): the manual costing is a comparison, not a blind
+    // test, so the product becomes in-sample and its results are never reported as a test (test protocol, D-24).
+    await c.query('UPDATE product SET in_sample = true, updated_by = $2 WHERE id = $1', [productId, actor.id]);
+    await audit(c, { actor: actor.id, action: 'product.in_sample', entity: 'product', entityId: productId, after: { reason: 'manual costing uploaded without a forecast: a comparison, not a blind test' } });
   }
   if (pred && !pred.locked_at) {
     await c.query('UPDATE prediction SET locked_at = now(), updated_by = $2 WHERE id = $1', [pred.id, actor.id]);

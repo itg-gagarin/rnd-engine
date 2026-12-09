@@ -92,7 +92,7 @@ class WorkerTest(unittest.TestCase):
         r = self.row(run['id'])
         self.assertIn('engine message with a product name', r['log'])
         names = [x[0] for x in self.c.execute("SELECT file_name FROM product_file WHERE run_id = %s", (run['id'],))]
-        self.assertEqual(names, ['run_summary.md'])
+        self.assertEqual(names, [])                                # run_summary.md is not kept (D-24: summary is in the run row)
 
     def test_blocked_failed_and_damaged_input(self):
         rid = self.queue({}); run = self.W.claim(self.c, rid, 't')
@@ -180,7 +180,7 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual(s['stages']['5 cost']['formula_errors'], 0)
         self.assertAlmostEqual(s['stages']['5 cost']['totals']['selling'], 88.0761, places=3)
         names = {x[0] for x in self.c.execute("SELECT file_name FROM product_file WHERE run_id = %s", (run['id'],))}
-        self.assertTrue({'MBF_costing.xlsx', 'run_summary.md', 'redraw_vs_dwg.png', 'work/inventory.json', 'work/stage4.json',
+        self.assertTrue({'MBF_costing.xlsx', 'redraw.dwg', 'redraw_vs_dwg.png', 'work/inventory.json', 'work/stage4.json',
                          'breakdown.json', 'redraw.json', 'costing.json'} <= names, names)   # + the Costing studio files
 
 

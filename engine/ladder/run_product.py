@@ -73,7 +73,7 @@ def convert(dwg, work, log):
     return inv, segs, base + '.json'
 
 
-def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gateway=None):
+def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gateway=None, progress=None):
     t0 = time.time()
     from .llm import load_env
     load_env()          # LIBREDWG_HOME, ENGINE_SETTINGS, ANTHROPIC_API_KEY from a local .env (never committed)
@@ -104,12 +104,33 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
              buyer_table=J.get('buyer_table'), price_book=J.get('price_book'), in_sample=bool(J.get('in_sample')), stages={}, blocked=None, outputs=[])
     if J.get('prediction'): S['prediction'] = J['prediction']
 
+    S['progress'] = []
+
+    def mark(step, status='running', /, **info):
+        """Live progress for the platform: each step as it starts ('running') and ends ('done' / 'stopped')."""
+        for e in S['progress']:
+            if e['step'] == step and e['status'] == 'running': e['status'] = status if status != 'running' else e['status']
+        if status == 'running' or not any(e['step'] == step for e in S['progress']):
+            S['progress'].append(dict(step=step, status=status, at=time.strftime('%H:%M:%S'), info={k: v for k, v in info.items() if isinstance(v, (int, float, str))}))
+        if progress:
+            try: progress(S['progress'])
+            except Exception: pass
+
     def done(stage, **kw):
         S['stages'][stage] = kw
+        mark(stage, 'done', **kw)
 
     gw = None
 
     def finish():
+        if S.get('blocked'):
+            for e in S['progress']:
+                if e['status'] == 'running': e['status'] = 'stopped'
+            if not any(e['status'] == 'stopped' for e in S['progress']):
+                S['progress'].append(dict(step='stopped', status='stopped', at=time.strftime('%H:%M:%S'), info=dict(reason=str(S['blocked'])[:300])))
+            if progress:
+                try: progress(S['progress'])
+                except Exception: pass
         if gw is not None: S['llm_usage'] = gw.summary()
         S['seconds'] = round(time.time() - t0)
         json.dump(S, open(os.path.join(out, 'run_summary.json'), 'w'), indent=1, default=str)
@@ -119,6 +140,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     # ---------------- stage 0: read everything
     inv, segs, dwg_json, dwg_sha = None, None, None, None
     if J.get('dwg'):
+        mark('0 read')
         inv, segs, dwg_json = convert(_rel(base, J['dwg']), work, log)
         dwg_sha = hashlib.sha256(open(_rel(base, J['dwg']), 'rb').read()).hexdigest()
         done('0 read', notes=inv['summary']['n_notes'], must_read=inv['summary']['n_must_read'], pictures=inv['summary']['n_pictures'], segments=len(segs))
@@ -165,7 +187,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     if bom is None and gw is not None and inv and dwg_json and agents_on:
         from . import agents as AG
         try:
-            d = AG.run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=views, res=res, cres=cres)
+            d = AG.run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=views, res=res, cres=cres, mark=mark)
         except BudgetExceeded as e:
             S['blocked'] = f'Claude: {e}'; return finish()
         for k, v in d['stages'].items(): done(k, **v)
@@ -195,6 +217,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         done('0 read', skipped='NO DWG: notes, lists and pictures were NOT read (allowed only for regression checks)')
 
     # ---------------- stages 1-2
+    mark('1-2 parts and material')
     r = LAD.run(bom, rules, std, inv, rungs=rungs)
     done('1-2 parts and material', passes=len(r['passes']), fixes=len(r['log']), flags=len(r['open']))
     if r['stopped']:
@@ -209,7 +232,9 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     # ---------------- stages 3-4: redraw + reconcile
     stage4_block = []
     if views and segs:
+        mark('3 redraw')
         RD.write_dxf(b, views, os.path.join(out, 'redraw.dxf')); RD.draw_png(b, views, segs, os.path.join(out, 'redraw_vs_dwg.png'), S['product'])
+        RD.write_dwg(os.path.join(out, 'redraw.dxf'), os.path.join(out, 'redraw.dwg'))
         rec = RC.run(b, views, segs); rec_parts, studio_checked = rec['parts'], True
         hw = HD.classify(HD.detect(segs, views), b, views); sug = HD.suggest(hw)
         clo = RC.closure(rec, views, b, hw, res)
@@ -252,6 +277,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         STU.write(out, b, views, segs, rec_parts, flags, log_all, checked=studio_checked); return finish()
 
     # ---------------- stage 5: hardware layer, buyer habits, cost, MBF
+    mark('5 cost')
     if sug:
         f5 = HD.findings(sug, b, Finding); flags += [vars(x) for x in f5 if x.sev != 'PASS']
         kw = (J.get('bolt_line_keyword') or '').lower()

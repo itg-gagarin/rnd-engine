@@ -55,6 +55,18 @@ def load_prompt(task):
     return d
 
 
+def drawing_allowed(dwg_sha=None):
+    """May drawing content be sent to Claude? Yes when llm.send_drawing_content is on (D-02 amendment), or for a test
+    drawing listed in standards/drawing_content_allow.json (D-21: public synthetic drawings only, never a buyer drawing)."""
+    if ST.get('llm', 'send_drawing_content'): return True
+    if not dwg_sha: return False
+    try:
+        with open(os.path.join(STD, 'drawing_content_allow.json'), encoding='utf-8') as f:
+            return any(d.get('sha256') == dwg_sha for d in json.load(f).get('drawings', []))
+    except FileNotFoundError:
+        return False
+
+
 def load_prices():
     with open(os.path.join(STD, 'llm_prices.json'), encoding='utf-8') as f:
         return json.load(f)
@@ -260,7 +272,7 @@ class Gateway:
         prompt = load_prompt(task)
         model, effort = self._model_effort(simple)
         base = dict(stage=stage, task=task, prompt_version=prompt['version'], model=model)
-        if (images or drawing_content) and not ST.get('llm', 'send_drawing_content'):
+        if (images or drawing_content) and not drawing_allowed((key_inputs or {}).get('dwg') if isinstance(key_inputs, dict) else None):
             return Answer('not_sent', note='sending drawing content to Claude is off (llm.send_drawing_content, D-02 amendment): a person reads it')
         k = self.key(task, prompt, model, effort, question, key_inputs, images)
         if ST.get('llm', 'cache_answers'):

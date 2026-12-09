@@ -1,0 +1,64 @@
+# Hosted engine worker by polling (D-21, for the showcase): one job at a time keeps taking queued runs from the hosted
+# database for up to 5 h 45 min; the schedule starts the next one. No dispatch token is needed in Vercel.
+# Needs the GitHub secret ENGINE_DATABASE_URL (the hosted Neon connection string) and, for runs with Claude, ANTHROPIC_API_KEY.
+# The log shows only run ids and status. Free on a public repository; on a private one it uses about 24 h of Actions minutes
+# a day, so switch to engine-run.yml (dispatch per run) when the repository becomes private.
+name: engine-poller
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: engine-poller
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    outputs:
+      ok: ${{ steps.gate.outputs.ok }}
+    steps:
+      - name: Is the database secret set?
+        id: gate
+        env:
+          DB: ${{ secrets.ENGINE_DATABASE_URL }}
+        run: |
+          if [ -n "$DB" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "ENGINE_DATABASE_URL is not set - nothing to poll"; fi
+  poll:
+    needs: gate
+    if: needs.gate.outputs.ok == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: DWG reader (LibreDWG 0.13.3, cached after the first run)
+        id: ldwg
+        uses: actions/cache@v4
+        with:
+          path: ~/libredwg
+          key: libredwg-0.13.3-ubuntu-24.04
+      - name: Build LibreDWG (only when not cached)
+        if: steps.ldwg.outputs.cache-hit != 'true'
+        run: |
+          t=$(mktemp -d)
+          git clone -q --depth 1 --branch 0.13.3 https://github.com/LibreDWG/libredwg.git "$t/src"
+          cd "$t/src" && git submodule update --init --depth 1 jsmn && mkdir -p b && cd b
+          cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/libredwg" >/dev/null
+          make -j"$(nproc)" >/dev/null && make install >/dev/null
+      - name: LibreOffice (recalculates the MBF)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-calc >/dev/null
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: engine/requirements.txt
+      - run: pip install -q -r engine/requirements.txt
+      - name: Take queued runs
+        working-directory: engine
+        env:
+          DATABASE_URL: ${{ secrets.ENGINE_DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          export LIBREDWG_HOME="$HOME/libredwg"
+          timeout 20400 python -m ladder.platform_worker --poll --interval 5 || [ $? -eq 124 ]

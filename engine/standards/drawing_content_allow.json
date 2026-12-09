@@ -1,0 +1,10 @@
+{
+  "_about": "D-21: drawings whose content may be sent to Claude while llm.send_drawing_content is off. ONLY test drawings that are already public in this repository; never a buyer drawing. Matched by the SHA-256 of the DWG file.",
+  "drawings": [
+    {
+      "sha256": "f4c02530b006f232d1d153ad577dad56ae45c28c18aef1f5be5a224a6eea832d",
+      "file": "engine/products/_example_synthetic/synthetic_NI1.dwg",
+      "why": "synthetic test drawing drawn from a parts list; in the repository since 8 Dec 2026"
+    }
+  ]
+}

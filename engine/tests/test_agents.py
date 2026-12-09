@@ -46,6 +46,14 @@ class Checks(unittest.TestCase):
         self.assertEqual(a['parts'][-1]['geo'], [[0, 500, 0, 40, 0, 18]])     # boxes put in order
         self.assertIsNone(AG.apply_answer(bom, dict(action='not_a_part', reason='detail')))
 
+    def test_only_the_public_test_drawing_is_allowed_while_drawing_content_is_off(self):
+        import hashlib
+        ST.use(ST.DEFAULT_PATH)
+        self.assertFalse(ST.get('llm', 'send_drawing_content'))
+        sha = hashlib.sha256(open(os.path.join(SYN, 'synthetic_NI1.dwg'), 'rb').read()).hexdigest()
+        self.assertTrue(G.drawing_allowed(sha))
+        self.assertFalse(G.drawing_allowed('0' * 64)); self.assertFalse(G.drawing_allowed(None))
+
     def test_long_answers_are_streamed(self):
         p = G.load_prompt('drafter')
         self.assertGreater(G.Gateway().params(p, 'claude-opus-5-5', 'medium', 'q', [])['max_tokens'], G.MAX_TOKENS_NON_STREAMING)
@@ -93,7 +101,9 @@ class OnTheSyntheticDrawing(unittest.TestCase):
         jp = os.path.join(tmp, 'product.json'); json.dump(job, open(jp, 'w'))
         d = json.load(open(ST.DEFAULT_PATH)); d.setdefault('llm', {})['send_drawing_content'] = False
         sp = os.path.join(tmp, 's.json'); json.dump(d, open(sp, 'w'))
-        S = RP.run(jp, settings=sp, use_llm=True, gateway=G.Gateway(client=AT.ScriptedClaude(json.load(open(os.path.join(SYN, j['bom']))))))
+        from unittest import mock
+        with mock.patch('ladder.gateway.drawing_allowed', lambda sha=None: False):     # as for any buyer drawing (D-21)
+            S = RP.run(jp, settings=sp, use_llm=True, gateway=G.Gateway(client=AT.ScriptedClaude(json.load(open(os.path.join(SYN, j['bom']))))))
         self.assertIn('send_drawing_content', S['blocked'])
         self.assertIsNone(S.get('draft'))
 

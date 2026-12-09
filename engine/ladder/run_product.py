@@ -132,7 +132,8 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     if use_llm:
         gw = gateway or Gateway(store=FileStore(os.path.join(ROOT, '.llm_cache', 'answers.json'), os.path.join(out, 'llm_calls.json')))
     # ---------------- stage 0b (step 2): read the notes and pictures once; suggestions for the person who acknowledges them
-    agents_on = bom is None and not J.get('key_numbers') and ST.get('llm', 'agents') and ST.get('llm', 'send_drawing_content')
+    from .gateway import drawing_allowed
+    agents_on = bom is None and not J.get('key_numbers') and ST.get('llm', 'agents') and drawing_allowed(dwg_sha)
     if gw is not None and inv and not agents_on:        # the agents' readers (D-20 step 2) read the notes themselves
         from . import notes_reader as NR
         try:
@@ -161,7 +162,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
             return finish()
         bom = g['bom']
     # ---------------- multi-agent run (D-20): a DWG alone -> readers, planner, drafter, resolve loop; the result is a draft
-    if bom is None and gw is not None and inv and dwg_json and ST.get('llm', 'agents') and ST.get('llm', 'send_drawing_content'):
+    if bom is None and gw is not None and inv and dwg_json and agents_on:
         from . import agents as AG
         try:
             d = AG.run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=views, res=res, cres=cres)
@@ -173,7 +174,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
             S['blocked'] = d['blocked']; return finish()
         S['draft'] = d['draft']; bom = d['bom']; views = d['views']
         json.dump(dict(views=views), open(os.path.join(out, 'views_draft.json'), 'w'), indent=1)
-    if bom is None and not J.get('key_numbers') and gw is not None and ST.get('llm', 'agents') and not ST.get('llm', 'send_drawing_content'):
+    if bom is None and not J.get('key_numbers') and gw is not None and ST.get('llm', 'agents') and not drawing_allowed(dwg_sha):
         S['blocked'] = ('no parts file: drafting the breakdown with Claude (D-20) sends the drawing to Claude, which is off '
                         '(llm.send_drawing_content, D-02 amendment waiting for the DX lead) - upload a parts file instead')
         return finish()

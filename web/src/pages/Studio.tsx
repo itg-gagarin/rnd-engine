@@ -7,7 +7,8 @@ import { downloadFile, fetchBlob, type StoredFile } from '../files';
 import { RedrawViewer, type RView } from './RedrawViewer';
 import { STATUS_BADGE } from './StudioHome';
 import { RunProgress } from '../components/RunProgress';
-import { Bot, Check, CircleCheck, CircleDashed, CircleX, Download, GitCompareArrows, Loader2, Pencil, RotateCcw, Save } from 'lucide-react';
+import { Bot, Check, ChevronDown, CircleCheck, CircleDashed, CircleX, Download, GitCompareArrows, Loader2, Pencil, RotateCcw, Save } from 'lucide-react';
+import { DataTable } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { uploadFile } from '../files';
 import { Badge } from '@/components/ui/badge';
@@ -68,6 +69,7 @@ export function Studio({ me }: { me: Me }) {
   const [edits, setEdits] = useState<Record<string, Partial<Record<'T' | 'W' | 'L' | 'qty' | 'mat', string>>>>({});
   const [busy, setBusy] = useState('');
   const [isolate, setIsolate] = useState(false);
+  const [closedAsm, setClosedAsm] = useState<Record<string, boolean>>({});   // assembly headers folded in the parts list
   const [sheet, setSheet] = useState('Tgl - Ket');
   const [compares, setCompares] = useState<{ id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[]>([]);
   const nav = useNavigate();
@@ -104,6 +106,10 @@ export function Studio({ me }: { me: Me }) {
     for (const p of bd.parts) { const q = queue[`${p.asm}|${p.name}`]; if (q?.length) m[p.id] = q.shift()!; }
     return m;
   }, [cost, bd]);
+  useEffect(() => {
+    const a = sel && bd?.parts.find((p) => p.id === sel);
+    if (a) setClosedAsm((c) => (c[a.asm || 'Loose parts'] ? { ...c, [a.asm || 'Loose parts']: false } : c));
+  }, [sel, bd]);
   const levels = useMemo(() => Object.fromEntries((bd?.parts || []).map((p) => [p.id, p.confidence])), [bd]);
 
   if (!d) return <section style={{ padding: '2rem' }}>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
@@ -207,22 +213,35 @@ export function Studio({ me }: { me: Me }) {
                   ))}
                 </div>
               )}
-              {asms.map((a) => (
-                <div key={a}>
-                  <div className="asm">{a}</div>
-                  {shown.filter((p) => (p.asm || 'Loose parts') === a).map((p) => {
-                    const c = lineCost(p.id);
-                    return (
-                      <button key={p.id} id={`prow-${p.id}`} className={`prow ${sel === p.id ? 'sel' : ''}`} onClick={() => setSel(sel === p.id ? null : p.id)}>
-                        <span className={`dot ${lvKey(p.confidence)}`} title={p.confidence || ''} />
-                        <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}</span>
-                        <span className="c">{c != null ? usd(c) : ''}</span>
-                        <span className="sub">{p.T} × {p.W} × {p.L} · {p.mat}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
+              {asms.map((a) => {
+                const rows = shown.filter((p) => (p.asm || 'Loose parts') === a);
+                const sub = rows.reduce((n, p) => n + (lineCost(p.id) || 0), 0);
+                const open = !closedAsm[a];
+                return (
+                  <div key={a}>
+                    <button data-shell type="button" className="asm asm-h" onClick={() => setClosedAsm({ ...closedAsm, [a]: open })} aria-expanded={open}>
+                      <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', !open && '-rotate-90')} />
+                      <span className="flex-1 truncate">{a}</span>
+                      <span className="font-normal normal-case">{rows.length}{sub ? ` · ${usd(sub)}` : ''}</span>
+                    </button>
+                    {open && rows.map((p) => {
+                      const c = lineCost(p.id);
+                      return (
+                        <button key={p.id} id={`prow-${p.id}`} className={`prow ${sel === p.id ? 'sel' : ''}`} onClick={() => setSel(sel === p.id ? null : p.id)}>
+                          <span className={`dot ${lvKey(p.confidence)}`} title={p.confidence || ''} />
+                          <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}</span>
+                          <span className="c">{c != null ? usd(c) : ''}</span>
+                          <span className="sub">{p.T} × {p.W} × {p.L} · {p.mat}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+              {asms.length > 1 && <div className="mt-2 flex gap-3 text-xs">
+                <button className="link" onClick={() => setClosedAsm({})}>Open all</button>
+                <button className="link" onClick={() => setClosedAsm(Object.fromEntries(asms.map((a) => [a, true])))}>Close all</button>
+              </div>}
             </div>
             {cost && !cost.error && (
               <div>
@@ -358,6 +377,27 @@ export function Studio({ me }: { me: Me }) {
             )}
           </aside>
         </div>
+      )}
+      {!active && parts.length > 0 && (
+        <Card className="gap-0 p-5">
+          <div className="mb-3 flex flex-wrap items-baseline gap-2"><b className="text-base">Parts breakdown</b>
+            <span className="text-sm text-muted-foreground">all {parts.length} parts in one table, grouped by assembly: click a group header to fold it, click a part to show it in the drawing</span></div>
+          <DataTable rows={parts} rowKey={(p) => p.id} pageSize={50} maxHeight={620} filterPlaceholder="Filter part, assembly or material"
+            groupBy={{ key: (p) => p.asm || 'Loose parts', label: (g, rows) => <>{g}<span className="font-normal normal-case">· {usd(rows.reduce((n, p) => n + (lineCost(p.id) || 0), 0))} USD</span></> }}
+            onRowClick={(p) => { setSel(p.id); document.querySelector('.wb')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+            rowClassName={(p) => (sel === p.id ? 'bg-accent' : undefined)} cols={[
+              { key: 'id', header: 'ID', sort: (p) => p.id, cell: (p) => <span className="font-mono text-xs text-muted-foreground">{p.id}</span> },
+              { key: 'name', header: 'Part', sort: (p) => p.name, text: (p) => `${p.name} ${p.asm || ''}`, cell: (p) => <span className="font-medium">{p.name}</span> },
+              { key: 'conf', header: 'Confidence', sort: (p) => ['high', 'medium', 'low', 'not checked'].indexOf(p.confidence || 'not checked'), text: (p) => p.confidence || '',
+                cell: (p) => <span className="inline-flex items-center gap-1.5 text-xs"><i className={`sw ${lvKey(p.confidence)}`} />{p.confidence || '-'}</span> },
+              { key: 'T', header: 'T', align: 'right', sort: (p) => p.T, text: () => '', cell: (p) => <span className="font-mono">{p.T}</span> },
+              { key: 'W', header: 'W', align: 'right', sort: (p) => p.W, text: () => '', cell: (p) => <span className="font-mono">{p.W}</span> },
+              { key: 'L', header: 'L', align: 'right', sort: (p) => p.L, text: () => '', cell: (p) => <span className="font-mono">{p.L}</span> },
+              { key: 'qty', header: 'Qty', align: 'right', sort: (p) => p.qty, text: () => '', cell: (p) => <span className="font-mono">{p.qty}</span> },
+              { key: 'mat', header: 'Material', sort: (p) => p.mat, cell: (p) => <span className="font-mono">{p.mat}{partCost[p.id]?.wood && partCost[p.id].wood !== p.mat ? <span className="text-muted-foreground"> {partCost[p.id].wood}</span> : null}</span> },
+              { key: 'cost', header: 'Line cost (USD)', align: 'right', sort: (p) => lineCost(p.id), text: () => '', cell: (p) => <span className="font-mono">{lineCost(p.id) != null ? usd(lineCost(p.id), 3) : '-'}</span> },
+            ]} />
+        </Card>
       )}
     </div>
   );

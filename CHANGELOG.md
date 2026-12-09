@@ -1,6 +1,14 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.7, 9 Dec 2026: tables, step times, run details as cards
+- Every table has a frozen header, a filter box, sortable columns and pages of 10, 20, 50 or 100 rows.
+- Parts: the list beside the drawing folds by assembly (with each assembly's cost), and a new **Parts breakdown** table under the workbench shows every part in one table, grouped by assembly; click a group to fold it, click a part to show it in the drawing.
+- **Time per step**: the progress card and the run details show how long each step took, the slowest step and the total, so you can see where a costing spends its time (recorded for costings run from this version on).
+- **Run details** is now cards: price, direct material, time taken and AI spend at the top; one card per step with its findings in plain words; pictures; the files in a table.
+- **Compare menu**: upload a manual costing (Excel) right there: choose the engine costing, the sheet name, then the file.
+- One progress design in every state, without the coloured bullets.
+
 ## 1.6, 9 Dec 2026: clearer flow, live progress, new login
 - The steps now follow the AI agent flow: Extract, Reader agents, Planner, Drafter, Redraw & reconcile, Re-breakdown, Costing. While a costing runs you see a progress bar, each step ticking off and short status lines; when it stops you see exactly which step stopped and why.
 - The drawing: hover a part to see its name and size, click it (or its name in the list) to highlight it, Isolate to see it alone, Zoom to part.

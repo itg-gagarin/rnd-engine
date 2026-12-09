@@ -7,7 +7,11 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-export interface EngineStep { step: string; status: string; at: string; info?: Record<string, unknown> }
+export interface EngineStep { step: string; status: string; at: string; t?: number; secs?: number; info?: Record<string, unknown> }
+
+/** 75 s -> '1 min 15 s'; under 10 s keeps one decimal. */
+export const fmtSecs = (x: number | null | undefined) => (x == null ? '' : x < 10 ? `${x.toFixed(1)} s` : x < 60 ? `${Math.round(x)} s`
+  : `${Math.floor(x / 60)} min ${String(Math.round(x % 60)).padStart(2, '0')} s`);
 type Key = 'extract' | 'readers' | 'planner' | 'drafter' | 'reconcile' | 'rebreakdown' | 'breakdown' | 'costing';
 type State = 'pending' | 'running' | 'done' | 'stopped' | 'failed' | 'skipped';
 
@@ -51,6 +55,8 @@ export function stepStates(events: EngineStep[], runStatus: string, agent: boole
   const flow = agent ? AGENT_FLOW : PARTS_FLOW;
   const st: Record<string, State> = Object.fromEntries(flow.map((k) => [k, 'pending']));
   const at: Record<string, string> = {};
+  const secs: Record<string, number> = {};     // seconds each flow step took (engine steps that share a flow step add up)
+  const since: Record<string, number> = {};    // when a running step started (epoch s), for a live timer
   for (const e of events) {
     const k = keyOf(e.step, agent); if (!k) continue;
     const s = e.status as State;
@@ -58,20 +64,22 @@ export function stepStates(events: EngineStep[], runStatus: string, agent: boole
     else if (s === 'running' && st[k] !== 'stopped') st[k] = 'running';
     else if (s === 'done' && st[k] !== 'stopped' && st[k] !== 'running') st[k] = 'done';
     at[k] = e.at;
+    if (typeof e.secs === 'number') secs[k] = (secs[k] || 0) + e.secs;
+    if (s === 'running' && typeof e.t === 'number') since[k] = e.t;
   }
   if (events.some((e) => e.step === 'stopped')) { const k = flow.find((x) => st[x] !== 'done'); if (k) st[k] = 'stopped'; }
   if (!agent) for (const k of ['readers', 'planner', 'drafter'] as const) st[k] = 'skipped';
   if (runStatus === 'failed') { const k = flow.find((x) => st[x] === 'running' || st[x] === 'pending'); if (k) st[k] = 'failed'; }
   if (runStatus === 'done') for (const k of flow) if (st[k] === 'running' || st[k] === 'pending') st[k] = 'done';
   if (runStatus === 'running' && !flow.some((k) => st[k] === 'running')) { const k = flow.find((x) => st[x] === 'pending'); if (k) st[k] = 'running'; }
-  return { flow, st, at };
+  return { flow, st, at, secs, since };
 }
 
-export function RunProgress({ events, runStatus, agent, startedAt, note, onShow, showLabel }: {
-  events: EngineStep[]; runStatus: string; agent: boolean; startedAt?: string | null; note?: string | null; onShow?: () => void; showLabel?: string;
+export function RunProgress({ events, runStatus, agent, startedAt, note }: {
+  events: EngineStep[]; runStatus: string; agent: boolean; startedAt?: string | null; note?: string | null;
 }) {
   const active = runStatus === 'queued' || runStatus === 'running';
-  const { flow, st, at } = useMemo(() => stepStates(events, runStatus, agent), [events, runStatus, agent]);
+  const { flow, st, at, secs, since } = useMemo(() => stepStates(events, runStatus, agent), [events, runStatus, agent]);
   const counted = flow.filter((k) => st[k] !== 'skipped');
   const doneN = counted.filter((k) => st[k] === 'done').length + 0.5 * counted.filter((k) => st[k] === 'running').length;
   const pct = runStatus === 'done' ? 100 : Math.round((100 * doneN) / Math.max(1, counted.length));
@@ -86,77 +94,74 @@ export function RunProgress({ events, runStatus, agent, startedAt, note, onShow,
     : runStatus === 'done' ? 'Costing finished' : runStatus === 'blocked' ? `Stopped at ${current ? STEP[current].label : 'a step'}` : `Failed at ${current ? STEP[current].label : 'a step'}`;
   const tag = runStatus === 'done' ? 'Done' : runStatus === 'blocked' ? 'Needs a person' : runStatus === 'failed' ? 'Failed' : 'Hold on';
 
-  const icon = (s: State, i: number, big = false) => (
-    <span className={cn('relative z-10 grid shrink-0 place-items-center rounded-full', big ? 'size-9' : 'size-7',
-      s === 'done' && 'bg-[#34c77b] text-white', s === 'running' && 'bg-card text-ink ring-1 ring-border', s === 'pending' && 'bg-card text-muted-foreground/50 ring-1 ring-border',
-      s === 'skipped' && 'bg-secondary text-muted-foreground', (s === 'stopped' || s === 'failed') && 'bg-[#d4574a] text-white')}>
-      {s === 'done' ? <Check className={big ? 'size-4' : 'size-3.5'} strokeWidth={3} /> : s === 'running' ? <Loader2 className="size-4 animate-spin" />
-        : s === 'stopped' || s === 'failed' ? <X className="size-4" strokeWidth={3} /> : s === 'skipped' ? <span className="text-xs">–</span> : <span className="text-[11px] font-semibold">{i + 1}</span>}
+  // one design in every state (owner, 9 Dec 2026): the loader card; neutral circles, no green or red bullets
+  const icon = (s: State, i: number) => (
+    <span className={cn('relative z-10 grid size-9 shrink-0 place-items-center rounded-full bg-card ring-1',
+      s === 'done' ? 'text-ink ring-ink/25' : s === 'running' ? 'text-ink ring-ink/40' : (s === 'stopped' || s === 'failed') ? 'bg-ink text-white ring-ink' : 'text-muted-foreground/60 ring-border')}>
+      {s === 'done' ? <Check className="size-4" strokeWidth={2.5} /> : s === 'running' ? <Loader2 className="size-4 animate-spin" />
+        : s === 'stopped' || s === 'failed' ? <X className="size-4" strokeWidth={2.5} /> : s === 'skipped' ? <span className="text-xs">–</span> : <span className="text-[11px] font-semibold">{i + 1}</span>}
     </span>
   );
-
-  // finished: the compact dot stepper (reference: progress bar shot); details on demand
-  if (!active) return (
-    <Card className="overflow-hidden">
-      <button type="button" data-shell onClick={() => setOpen(!open)} className="!m-0 flex w-full flex-wrap items-center gap-x-6 gap-y-3 !rounded-none !bg-transparent !px-5 !py-4 text-left !text-foreground hover:!bg-secondary/40">
-        <span className="min-w-[180px]"><span className="block text-[15px] font-semibold">{heading}</span>
-          <span className="text-xs text-muted-foreground">{counted.filter((k) => st[k] === 'done').length} of {counted.length} steps{agent ? ' · AI agent flow' : ' · parts file given'} · {open ? 'hide' : 'show'} details</span></span>
-        <span className="flex min-w-[320px] flex-1 items-center">
-          {flow.map((k, i) => (
-            <span key={k} className={cn('flex items-center', i > 0 && 'flex-1')} title={`${STEP[k].label}: ${st[k]}`}>
-              {i > 0 && <span className={cn('mx-1 h-1 flex-1 rounded-full', st[k] === 'done' ? 'bg-[#34c77b]' : st[k] === 'skipped' ? 'bg-border [background:repeating-linear-gradient(90deg,var(--color-border)_0_6px,transparent_6px_10px)]' : 'bg-border')} />}
-              {icon(st[k], i, st[k] === 'stopped' || st[k] === 'failed')}
-            </span>
-          ))}
-        </span>
-        {onShow && runStatus !== 'done' && <span className="ml-auto" />}
-      </button>
-      {open && <div className="border-t border-border px-5 pt-4 pb-5"><StepList flow={flow} st={st} at={at} icon={icon} note={note} /></div>}
-    </Card>
-  );
-
-  // working: the loader card (reference: progress loader shot) with the vertical stepper (reference: options shot)
+  const showList = active || open;
   return (
     <Card className="overflow-hidden rounded-[28px] border-0 shadow-[0_24px_60px_-30px_rgba(28,36,32,.45)]">
-      <div className="bg-[#f3f5f4] px-7 pt-6 pb-9">
-        <div className="flex items-baseline gap-3">
+      <div className={cn('bg-[#f3f5f4] px-7 pt-6', showList ? 'pb-9' : 'pb-6')}>
+        <div className="flex flex-wrap items-baseline gap-3">
           <span className="text-[19px] font-medium text-[#56605b]">{heading}</span>
           <span className="font-mono text-[19px] text-[#a9b0ac]">{pct}%</span>
           <span className="ml-auto font-mono text-sm text-[#a9b0ac]">[ {tag} ]</span>
         </div>
         <div className="mt-5 h-3 overflow-hidden rounded-full bg-[#e1e6e3]">
-          <div className="progress-glow h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(5, pct)}%` }} />
+          <div className={cn('h-full rounded-full transition-[width] duration-700', active ? 'progress-glow' : 'progress-still')} style={{ width: `${Math.max(5, pct)}%` }} />
         </div>
-        <div key={tick} className="mt-3 text-sm text-[#7b847f] [animation:fadein_.5s_ease]">{words[tick % words.length]}
-          {elapsed != null && <span className="ml-2 font-mono text-xs opacity-70">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}{agent ? ' · usually 5-10 min' : ' · usually about 1 min'}</span>}</div>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-[#7b847f]">
+          {active ? <span key={tick} className="[animation:fadein_.5s_ease]">{words[tick % words.length]}
+            {elapsed != null && <span className="ml-2 font-mono text-xs opacity-70">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}{agent ? ' · usually 5-10 min' : ' · usually about 1 min'}</span>}</span>
+            : <span>{counted.filter((k) => st[k] === 'done').length} of {counted.length} steps{agent ? ' · AI agent flow' : ' · a parts file was given'}{note && runStatus !== 'done' ? ` · ${note}` : ''}</span>}
+          {!active && <button type="button" data-shell onClick={() => setOpen(!open)} className="!m-0 ml-auto !rounded-full !bg-transparent !px-0 !py-0 text-sm font-medium !text-ink underline-offset-4 hover:underline">{open ? 'Hide steps' : 'Show steps'}</button>}
+        </div>
       </div>
-      <div className="-mt-5 rounded-t-[28px] bg-card px-7 pt-6 pb-6">
-        <StepList flow={flow} st={st} at={at} icon={icon} note={runStatus === 'queued' ? note : null} />
-      </div>
+      {showList && (
+        <div className="-mt-5 rounded-t-[28px] bg-card px-7 pt-6 pb-6">
+          <StepList flow={flow} st={st} at={at} secs={secs} since={since} now={now} agent={agent} icon={icon} note={runStatus === 'queued' ? note : null} />
+        </div>
+      )}
     </Card>
   );
 }
 
-function StepList({ flow, st, at, icon, note }: { flow: Key[]; st: Record<string, State>; at: Record<string, string>; icon: (s: State, i: number, big?: boolean) => React.ReactNode; note?: string | null }) {
+function StepList({ flow, st, at, secs, since, now, agent, icon, note }: { flow: Key[]; agent: boolean; st: Record<string, State>; at: Record<string, string>; secs: Record<string, number>;
+  since: Record<string, number>; now: number; icon: (s: State, i: number) => React.ReactNode; note?: string | null }) {
+  // time per step (owner, 9 Dec 2026: see which step takes the time); a running step counts up from its start
+  const took = (k: Key) => (secs[k] != null ? secs[k] : st[k] === 'running' && since[k] ? Math.max(0, now / 1000 - since[k]) : null);
+  const total = flow.reduce((n, k) => n + (took(k) || 0), 0);
+  const slowest = flow.reduce<Key | null>((b, k) => ((took(k) || 0) > (b ? took(b) || 0 : 0) ? k : b), null);
   return (
     <div className="px-1 pb-1">
       <ol className="relative !m-0 grid !list-none gap-3.5 !p-0">
         <span className="absolute top-4 bottom-4 left-[17px] w-px bg-border" />
         {flow.map((k, i) => {
-          const s = st[k], m = STEP[k];
+          const s = st[k], x = took(k);
+          // with a person's parts file the reconcile step is code only (no resolver agent)
+          const m = !agent && k === 'reconcile' ? { ...STEP[k], kind: 'code' as const, sub: 'parts over the drawing; what does not fit is flagged' } : STEP[k];
           return (
             <li key={k} className={cn('relative flex items-center gap-4', (s === 'pending' || s === 'skipped') && 'opacity-55')}>
-              {icon(s, i, true)}
+              {icon(s, i)}
               <span className="min-w-0 flex-1">
                 <span className={cn('block text-[15px] font-semibold leading-tight', s === 'running' && 'text-ink', s === 'skipped' && 'line-through decoration-1')}>{m.label}</span>
-                <span className="block text-xs text-muted-foreground">{s === 'skipped' ? 'skipped: a parts file was given' : m.sub}</span>
+                <span className="block text-xs text-muted-foreground">{s === 'skipped' ? 'skipped: a parts file was given' : s === 'stopped' || s === 'failed' ? `stopped here · ${m.sub}` : m.sub}</span>
               </span>
               <Badge variant={m.kind === 'agent' ? 'warning' : 'success'} className="!px-2 text-[10.5px]">{m.kind === 'agent' ? <><Bot className="size-3" />AI agent</> : <><Code2 className="size-3" />code</>}</Badge>
-              <span className="w-16 text-right font-mono text-[11px] text-muted-foreground">{at[k] || ''}</span>
+              <span className="grid w-[112px] justify-items-end gap-1 text-right">
+                <span className={cn('font-mono text-[12px]', k === slowest && total > 0 ? 'font-semibold text-ink' : 'text-muted-foreground')}>
+                  {x != null ? fmtSecs(x) : at[k] || ''}{k === slowest && total > 0 && s !== 'running' ? ' · slowest' : ''}</span>
+                {x != null && total > 0 && <span className="h-1 w-full overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-ink/45" style={{ width: `${Math.max(3, (100 * x) / total)}%` }} /></span>}
+              </span>
             </li>
           );
         })}
       </ol>
+      {total > 0 && <p className="!mt-4 !mb-0 text-right font-mono text-xs text-muted-foreground">total {fmtSecs(total)}</p>}
       {note && <p className="!mt-4 !mb-0 rounded-xl bg-secondary px-3 py-2 text-sm text-muted-foreground">{note}</p>}
     </div>
   );

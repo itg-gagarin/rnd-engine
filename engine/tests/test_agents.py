@@ -84,6 +84,7 @@ class OnTheSyntheticDrawing(unittest.TestCase):
         self.assertGreater(d['resolve_undone'], 0)                        # duplicates were tried and undone
         self.assertLessEqual(d['unexplained_left'], 2)                    # only the two label boxes (not parts) remain
         self.assertIn('2 readers', r['usage']['by_stage'])
+        self.assertTrue(all(k in r['timing'] for k in ('1 extract', '4 drafter (Claude)', '5 cost')))   # seconds per step
         self.assertGreaterEqual(r['score']['agg']['part'], 0.9)
         out = os.path.join(SYN, 'out_agents_same-buyer')
         facts = json.load(open(os.path.join(out, 'facts.json')))

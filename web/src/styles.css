@@ -96,7 +96,7 @@ tr.old td { color: var(--faint); }
 .alert { border-color: rgba(255, 107, 94, .35); background: var(--red-soft); margin: 1rem 0; }
 .totals { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; margin: 1rem 0; }
 .totals div { display: grid; gap: .2rem; } .totals b { font-size: 1.2rem; }
-.pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; align-items: start; }
 .pic { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: .5rem; }
 .pic img { width: 100%; display: block; } .pic figcaption { font-size: .8rem; color: #555; padding-top: .3rem; }
 .log pre, pre { white-space: pre-wrap; font: 12px var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .8rem; max-height: 400px; overflow: auto; }

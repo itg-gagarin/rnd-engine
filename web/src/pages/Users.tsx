@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type Me } from '../api';
+import { DataTable, type Col } from '@/components/ui/data-table';
 
 interface Person { id: number; email: string; name: string; role: string }
 interface RoleOpt { value: string; label: string }
@@ -29,35 +30,24 @@ export function Users({ me }: { me: Me }) {
     act(async () => { await api('/users', { method: 'POST', body: form }); setForm({ email: '', name: '', role: form.role }); });
   };
 
+  const cols: Col<Person>[] = [
+    { key: 'name', header: 'Name', sort: (p) => p.name, cell: (p) => <>{p.name}{p.id === me.user.id && <span className="muted"> (you)</span>}</> },
+    { key: 'email', header: 'Email', sort: (p) => p.email, cell: (p) => p.email },
+    { key: 'role', header: 'Role', sort: (p) => roles.find((r) => r.value === p.role)?.label || p.role, cell: (p) => manage ? (
+      <select value={p.role} onChange={(e) => act(() => api(`/users/${p.id}`, { method: 'PATCH', body: { role: e.target.value } }))}>
+        {roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+      </select>
+    ) : p.role },
+  ];
+  if (manage) cols.push({ key: 'act', header: '', cell: (p) => p.id !== me.user.id && (
+    <button className="link danger" onClick={() => confirm(`Remove ${p.name}? They will no longer be able to log in.`) &&
+      act(() => api(`/users/${p.id}`, { method: 'DELETE' }))}>Remove</button>
+  ) });
+
   return (
     <section>
       {error && <p className="error">{error}</p>}
-      <table>
-        <thead><tr><th>Name</th><th>Email</th><th>Role</th>{manage && <th />}</tr></thead>
-        <tbody>
-          {people.map((p) => (
-            <tr key={p.id}>
-              <td>{p.name}{p.id === me.user.id && <span className="muted"> (you)</span>}</td>
-              <td>{p.email}</td>
-              <td>
-                {manage ? (
-                  <select value={p.role} onChange={(e) => act(() => api(`/users/${p.id}`, { method: 'PATCH', body: { role: e.target.value } }))}>
-                    {roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-                  </select>
-                ) : p.role}
-              </td>
-              {manage && (
-                <td>
-                  {p.id !== me.user.id && (
-                    <button className="link danger" onClick={() => confirm(`Remove ${p.name}? They will no longer be able to log in.`) &&
-                      act(() => api(`/users/${p.id}`, { method: 'DELETE' }))}>Remove</button>
-                  )}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable rows={people} cols={cols} rowKey={(p) => p.id} initialSort={{ key: 'name', dir: 'asc' }} filterPlaceholder="Filter name, email or role" empty="No people yet." />
       {manage && (
         <form className="card row" onSubmit={add}>
           <strong>Add a person</strong>

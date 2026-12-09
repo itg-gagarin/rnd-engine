@@ -106,12 +106,24 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
 
     S['progress'] = []
 
+    S['timing'] = {}                       # seconds each step took (owner's request 9 Dec 2026: which step takes the time)
+    last_end = [time.time()]
+
     def mark(step, status='running', /, **info):
-        """Live progress for the platform: each step as it starts ('running') and ends ('done' / 'stopped')."""
+        """Live progress for the platform: each step as it starts ('running') and ends ('done' / 'stopped').
+        An ended step carries 'secs': from its start, or (a step reported only at its end) from the previous step's end."""
+        now = time.time()
         for e in S['progress']:
-            if e['step'] == step and e['status'] == 'running': e['status'] = status if status != 'running' else e['status']
+            if e['step'] == step and e['status'] == 'running' and status != 'running':
+                e['status'] = status
+                e['secs'] = S['timing'][step] = round(now - e.get('t', now), 1)
+                last_end[0] = now
         if status == 'running' or not any(e['step'] == step for e in S['progress']):
-            S['progress'].append(dict(step=step, status=status, at=time.strftime('%H:%M:%S'), info={k: v for k, v in info.items() if isinstance(v, (int, float, str))}))
+            ev = dict(step=step, status=status, at=time.strftime('%H:%M:%S'), t=round(now, 1), info={k: v for k, v in info.items() if isinstance(v, (int, float, str))})
+            if status != 'running':
+                ev['secs'] = S['timing'][step] = round(now - last_end[0], 1)
+                last_end[0] = now
+            S['progress'].append(ev)
         if progress:
             try: progress(S['progress'])
             except Exception: pass

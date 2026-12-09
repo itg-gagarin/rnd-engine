@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { size } from '../files';
+import { DataTable, type Col } from '@/components/ui/data-table';
 
 interface Overview {
   storage: { used_bytes: number; limit_bytes: number; share: number; warn: boolean; warn_share: number; files: { kind: string; files: number; bytes: number }[] };
@@ -26,11 +27,11 @@ export function Admin() {
         <p>{size(s.used_bytes)} of {size(s.limit_bytes)} used ({pct}%).{' '}
           {s.warn ? <b className="error">Over {Math.round(100 * s.warn_share)}%: delete old products or files, or move to a larger plan (D-12).</b>
                   : <span className="muted">Warning at {Math.round(100 * s.warn_share)}%. The limit is the DB_STORAGE_LIMIT_MB setting: check it against the Neon dashboard.</span>}</p>
-        <table>
-          <thead><tr><th>Kind of file</th><th>Files</th><th>Space</th></tr></thead>
-          <tbody>{s.files.map((f) => <tr key={f.kind}><td>{f.kind}</td><td>{f.files}</td><td>{size(f.bytes)}</td></tr>)}
-            {!s.files.length && <tr><td colSpan={3} className="muted">No files yet.</td></tr>}</tbody>
-        </table>
+        <DataTable rows={s.files} rowKey={(f) => f.kind} initialSort={{ key: 'bytes', dir: 'desc' }} maxHeight={320} empty="No files yet." cols={[
+          { key: 'kind', header: 'Kind of file', sort: (f) => f.kind, cell: (f) => f.kind },
+          { key: 'files', header: 'Files', align: 'right', sort: (f) => f.files, text: () => '', cell: (f) => f.files },
+          { key: 'bytes', header: 'Space', align: 'right', sort: (f) => f.bytes, text: () => '', cell: (f) => size(f.bytes) },
+        ]} />
         <p className="muted">{d.counts.products} products · {d.counts.users} people · runs: {Object.entries(d.runs).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}</p>
       </div>
       <div className="card">
@@ -40,23 +41,29 @@ export function Admin() {
           {d.claude.problems > 0 && <span className="error"> · {d.claude.problems} declined, invalid or failed</span>}</p>
         <p className="muted">Since the start: {d.claude.all_time.calls} calls · {d.claude.all_time.tokens.toLocaleString()} tokens · <b>{d.claude.all_time.cost_usd.toFixed(2)} USD</b></p>
         {d.claude.by_stage.length > 0 && (
-          <table>
-            <thead><tr><th>Step (last 30 days)</th><th className="num">Calls</th><th className="num">Tokens</th><th className="num">USD</th></tr></thead>
-            <tbody>{d.claude.by_stage.map((x) => <tr key={x.stage}><td>{x.stage}</td><td className="num">{x.calls}</td><td className="num">{x.tokens.toLocaleString()}</td><td className="num">{x.cost_usd.toFixed(4)}</td></tr>)}</tbody>
-          </table>
+          <DataTable rows={d.claude.by_stage} rowKey={(x) => x.stage} initialSort={{ key: 'usd', dir: 'desc' }} maxHeight={320} cols={[
+            { key: 'stage', header: 'Step (last 30 days)', sort: (x) => x.stage, cell: (x) => x.stage },
+            { key: 'calls', header: 'Calls', align: 'right', sort: (x) => x.calls, text: () => '', cell: (x) => x.calls },
+            { key: 'tokens', header: 'Tokens', align: 'right', sort: (x) => x.tokens, text: () => '', cell: (x) => x.tokens.toLocaleString() },
+            { key: 'usd', header: 'USD', align: 'right', sort: (x) => x.cost_usd, text: () => '', cell: (x) => x.cost_usd.toFixed(4) },
+          ]} />
         )}
         <p className="muted">Prices from engine/standards/llm_prices.json. No prompt or answer text is stored (D-15).</p>
       </div>
       <h3>Runs waiting or running for more than {d.stuck_minutes} minutes</h3>
-      <table>
-        <tbody>{d.stuck.map((r) => <tr key={r.id}><td><Link to={`/runs/${r.id}`}>Run {r.id}</Link></td><td>{r.code}</td><td>{r.status}</td><td className="muted">{r.dispatch_note}</td></tr>)}
-          {!d.stuck.length && <tr><td className="muted">None. (If runs wait here, no worker is taking them: check the GitHub Actions secrets or start a poll worker.)</td></tr>}</tbody>
-      </table>
+      <DataTable rows={d.stuck} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={360}
+        empty="None. (If runs wait here, no worker is taking them: check the GitHub Actions secrets or start a poll worker.)" cols={[
+          { key: 'run', header: 'Run', sort: (r) => r.id, text: (r) => `Run ${r.id}`, cell: (r) => <Link to={`/runs/${r.id}`}>Run {r.id}</Link> },
+          { key: 'code', header: 'Product', sort: (r) => r.code, cell: (r) => r.code },
+          { key: 'status', header: 'Status', sort: (r) => r.status, cell: (r) => r.status },
+          { key: 'note', header: 'Note', text: (r) => r.dispatch_note || '', cell: (r) => <span className="muted">{r.dispatch_note}</span> },
+        ]} />
       <h3>Failed runs, last 7 days</h3>
-      <table>
-        <tbody>{d.failed.map((r) => <tr key={r.id}><td><Link to={`/runs/${r.id}`}>Run {r.id}</Link></td><td>{r.code}</td><td>{r.error}</td></tr>)}
-          {!d.failed.length && <tr><td className="muted">None.</td></tr>}</tbody>
-      </table>
+      <DataTable rows={d.failed} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={360} empty="None." cols={[
+        { key: 'run', header: 'Run', sort: (r) => r.id, text: (r) => `Run ${r.id}`, cell: (r) => <Link to={`/runs/${r.id}`}>Run {r.id}</Link> },
+        { key: 'code', header: 'Product', sort: (r) => r.code, cell: (r) => r.code },
+        { key: 'error', header: 'What went wrong', text: (r) => r.error || '', cell: (r) => r.error },
+      ]} />
     </section>
   );
 }

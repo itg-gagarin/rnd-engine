@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DataTable } from '@/components/ui/data-table';
 import { cn } from '@/lib/utils';
 
 interface Preview { name: string; buyer: string | null; buyer_table: string | null; price_book: string | null; buyer_tables: string[]; price_books: string[] }
@@ -217,20 +217,14 @@ export function StudioHome({ me }: { me: Me }) {
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Recent costings</CardTitle></CardHeader>
           <CardContent className="pt-0">
-            <Table>
-              <TableHeader><TableRow><TableHead>Drawing</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Selling price</TableHead><TableHead>When</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {recent.slice(0, 10).map((r) => (
-                  <TableRow key={r.product_id}>
-                    <TableCell className="max-w-[280px] truncate font-medium">{r.run_id ? <Link className="!text-foreground hover:!text-primary" to={`/studio/${r.run_id}`}>{r.code}</Link> : <Link className="!text-foreground" to={`/products/${r.product_id}`}>{r.code}</Link>}</TableCell>
-                    <TableCell>{r.status ? <Badge variant={STATUS_BADGE[r.status] || 'secondary'}>{STATUS_TEXT[r.status] || r.status}</Badge> : <span className="text-muted-foreground">no run yet</span>}</TableCell>
-                    <TableCell className="text-right font-mono">{r.selling != null ? `$${r.selling.toFixed(2)}` : ''}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{new Date(r.created_at || r.product_created).toLocaleString()}</TableCell>
-                  </TableRow>
-                ))}
-                {!recent.length && <TableRow><TableCell colSpan={4} className="text-muted-foreground">No costings yet. Drop a drawing above.</TableCell></TableRow>}
-              </TableBody>
-            </Table>
+            <DataTable rows={recent} rowKey={(r) => r.product_id} initialSort={{ key: 'when', dir: 'desc' }} maxHeight={460} filterPlaceholder="Filter drawings"
+              onRowClick={(r) => nav(r.run_id ? `/studio/${r.run_id}` : `/products/${r.product_id}`)} empty="No costings yet. Drop a drawing above." cols={[
+                { key: 'code', header: 'Drawing', sort: (r) => r.code, cell: (r) => <span className="block max-w-[280px] truncate font-medium">{r.code}</span> },
+                { key: 'status', header: 'Status', sort: (r) => (r.status ? STATUS_TEXT[r.status] || r.status : 'no run yet'),
+                  cell: (r) => (r.status ? <Badge variant={STATUS_BADGE[r.status] || 'secondary'}>{STATUS_TEXT[r.status] || r.status}</Badge> : <span className="text-muted-foreground">no run yet</span>) },
+                { key: 'selling', header: 'Selling price', align: 'right', sort: (r) => r.selling, text: () => '', cell: (r) => <span className="font-mono">{r.selling != null ? `$${r.selling.toFixed(2)}` : ''}</span> },
+                { key: 'when', header: 'When', sort: (r) => r.created_at || r.product_created, text: () => '', cell: (r) => <span className="whitespace-nowrap text-muted-foreground">{new Date(r.created_at || r.product_created).toLocaleString()}</span> },
+              ]} />
           </CardContent>
         </Card>
 

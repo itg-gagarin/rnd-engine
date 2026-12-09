@@ -139,7 +139,7 @@ export function App() {
           <Route path="/runs/:id" element={<Run me={me} />} />
           <Route path="/people" element={can('users.view') ? <Users me={me} /> : <Navigate to="/" />} />
           <Route path="/activity" element={can('audit.view') ? <Activity /> : <Navigate to="/" />} />
-          <Route path="/compare" element={<CompareList />} />
+          <Route path="/compare" element={<CompareList me={me} />} />
           <Route path="/compare/:id" element={<Compare />} />
           <Route path="/standards" element={<Standards me={me} />} />
           <Route path="/usage" element={can('usage.view') ? <Usage /> : <Navigate to="/" />} />

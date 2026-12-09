@@ -70,3 +70,12 @@
 /* loader bar (reference: progress loader shot), in the sage palette: deep green -> mint -> lime, shimmering while it works */
 .progress-glow { background: linear-gradient(90deg, #26302b 0%, #5f8a72 35%, #a9dcc0 62%, #e6f58a 100%); background-size: 200% 100%; animation: glow 2.4s ease-in-out infinite alternate; }
 @keyframes glow { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+
+/* DataTable: the older table styles (styles.css) must not draw a second frame inside it */
+.dt table { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.dt th { background: var(--card); font-family: var(--font-sans); text-transform: none; letter-spacing: 0; }
+.dt td { border-bottom: 1px solid var(--border); }
+.dt tbody tr:hover td { background: #f7f7f4; }
+.dt tbody tr:last-child td { border-bottom: 0; }
+
+.progress-still { background: linear-gradient(90deg, #26302b 0%, #5f8a72 45%, #a9dcc0 75%, #e6f58a 100%); }

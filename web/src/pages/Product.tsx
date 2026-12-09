@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, size, uploadFile } from '../files';
+import { DataTable, type Col } from '@/components/ui/data-table';
 import { STATUS_TEXT } from './Run';
 import type { Prediction } from './Score';
 import { KeyNumbers } from './KeyNumbers';
@@ -97,25 +98,18 @@ export function Product({ me }: { me: Me }) {
 
 
       <h3>Input files <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>· the files each run made are on its result page</span></h3>
-      <table>
-        <thead><tr><th>Kind</th><th>File</th><th>Size</th><th>Uploaded</th><th /></tr></thead>
-        <tbody>
-          {d.files.filter((f) => f.kind !== 'output').map((f) => (
-            <tr key={f.id} className={f.current ? '' : 'old'}>
-              <td>{label(f.kind)}{!f.current && <span className="tag">older</span>}</td>
-              <td title={`sha256 ${f.sha256}`}>{f.file_name}</td>
-              <td>{size(f.size_bytes)}</td>
-              <td className="nowrap">{new Date(f.created_at).toLocaleString()}</td>
-              <td className="nowrap">
-                {(f.kind !== 'rnd_workbook' || rnd) && <button className="link" onClick={() => run(() => downloadFile(f))}>Download</button>}
-                {edit && (f.kind !== 'rnd_workbook' || rnd) && <button className="link danger" onClick={() => confirm(`Delete ${f.file_name}?`) &&
-                  run(() => api(`/files/${f.id}`, { method: 'DELETE' }))}>Delete</button>}
-              </td>
-            </tr>
-          ))}
-          {!d.files.length && <tr><td colSpan={5} className="muted">No files yet. A run needs at least the drawing (DWG) and the parts file (or key numbers).</td></tr>}
-        </tbody>
-      </table>
+      <DataTable rows={d.files.filter((f) => f.kind !== 'output')} rowKey={(f) => f.id} initialSort={{ key: 'when', dir: 'desc' }} maxHeight={420}
+        rowClassName={(f) => (f.current ? undefined : 'old')} empty="No files yet. A run needs at least the drawing (DWG) and the parts file (or key numbers)." cols={[
+          { key: 'kind', header: 'Kind', sort: (f) => label(f.kind), cell: (f) => <>{label(f.kind)}{!f.current && <span className="tag">older</span>}</> },
+          { key: 'file', header: 'File', sort: (f) => f.file_name, cell: (f) => <span title={`sha256 ${f.sha256}`}>{f.file_name}</span> },
+          { key: 'size', header: 'Size', align: 'right', sort: (f) => f.size_bytes, text: () => '', cell: (f) => size(f.size_bytes) },
+          { key: 'when', header: 'Uploaded', sort: (f) => f.created_at, text: () => '', cell: (f) => <span className="nowrap">{new Date(f.created_at).toLocaleString()}</span> },
+          { key: 'act', header: '', cell: (f) => <span className="nowrap">
+            {(f.kind !== 'rnd_workbook' || rnd) && <button className="link" onClick={() => run(() => downloadFile(f))}>Download</button>}
+            {edit && (f.kind !== 'rnd_workbook' || rnd) && <button className="link danger" onClick={() => confirm(`Delete ${f.file_name}?`) &&
+              run(() => api(`/files/${f.id}`, { method: 'DELETE' }))}>Delete</button>}
+          </span> },
+        ]} />
       {edit && (
         <div className="card row">
           <strong>Upload</strong>
@@ -128,22 +122,14 @@ export function Product({ me }: { me: Me }) {
       )}
 
       <h3>Engine runs</h3>
-      <table>
-        <thead><tr><th>Run</th><th>Status</th><th>Stop after</th><th>Selling (USD)</th><th>Started</th><th>By</th></tr></thead>
-        <tbody>
-          {runs.map((r) => (
-            <tr key={r.id}>
-              <td><Link to={`/runs/${r.id}`}>Run {r.id}</Link></td>
-              <td><span className={`pill ${r.status}`}>{STATUS_TEXT[r.status] || r.status}</span></td>
-              <td>stage {r.until_stage}</td>
-              <td>{r.selling ? Number(r.selling).toFixed(2) : ''}</td>
-              <td className="nowrap">{new Date(r.created_at).toLocaleString()}</td>
-              <td>{r.started_by}</td>
-            </tr>
-          ))}
-          {!runs.length && <tr><td colSpan={6} className="muted">No runs yet.</td></tr>}
-        </tbody>
-      </table>
+      <DataTable rows={runs} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={420} onRowClick={(r) => nav(`/runs/${r.id}`)} empty="No runs yet." cols={[
+        { key: 'run', header: 'Run', sort: (r) => r.id, text: (r) => `Run ${r.id}`, cell: (r) => <Link to={`/runs/${r.id}`} onClick={(e) => e.stopPropagation()}>Run {r.id}</Link> },
+        { key: 'status', header: 'Status', sort: (r) => STATUS_TEXT[r.status] || r.status, cell: (r) => <span className={`pill ${r.status}`}>{STATUS_TEXT[r.status] || r.status}</span> },
+        { key: 'until', header: 'Stop after', sort: (r) => r.until_stage, text: (r) => `stage ${r.until_stage}`, cell: (r) => `stage ${r.until_stage}` },
+        { key: 'selling', header: 'Selling (USD)', align: 'right', sort: (r) => (r.selling ? Number(r.selling) : null), text: () => '', cell: (r) => (r.selling ? Number(r.selling).toFixed(2) : '') },
+        { key: 'when', header: 'Started', sort: (r) => r.created_at, text: () => '', cell: (r) => <span className="nowrap">{new Date(r.created_at).toLocaleString()}</span> },
+        { key: 'by', header: 'By', sort: (r) => r.started_by || '', cell: (r) => r.started_by },
+      ]} />
       {me.permissions.includes('runs.start') && (
         <div className="card row">
           <strong>Run the engine</strong>

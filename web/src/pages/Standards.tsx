@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DataTable } from '@/components/ui/data-table';
 
 interface Up { id: number; kind: string; file_name: string; target_path: string | null; meta: Record<string, string>; size_bytes: number; note: string | null; created_at: string; uploaded_by: string; in_use: boolean | null }
 interface L { uploads: Up[]; kinds: Record<string, string>; built_in: { buyer_tables: string[]; price_books: string[]; other: string[] } }
@@ -100,26 +100,20 @@ export function Standards({ me }: { me: Me }) {
       <Card>
         <CardHeader><CardTitle>Uploaded</CardTitle></CardHeader>
         <CardContent className="pt-0">
-          <Table>
-            <TableHeader><TableRow><TableHead>File</TableHead><TableHead>Kind</TableHead><TableHead>Used as</TableHead><TableHead>Status</TableHead><TableHead>Uploaded</TableHead><TableHead /></TableRow></TableHeader>
-            <TableBody>
-              {(d?.uploads || []).map((u) => (
-                <TableRow key={u.id}>
-                  <TableCell><b>{u.file_name}</b>{u.note && <div className="text-xs text-muted-foreground">{u.note}</div>}
-                    {u.kind === 'known_product' && <div className="text-xs text-muted-foreground">{u.meta.code} · {u.meta.type}{u.meta.buyer ? ` · ${u.meta.buyer}` : ''}</div>}</TableCell>
-                  <TableCell className="text-sm">{(d?.kinds[u.kind] || u.kind).split(' (')[0]}</TableCell>
-                  <TableCell className="font-mono text-xs">{u.target_path || 'for people'}</TableCell>
-                  <TableCell>{u.in_use === null ? <Badge variant="secondary">reference</Badge> : u.in_use ? <Badge variant="success">in use</Badge> : <Badge variant="secondary">replaced</Badge>}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{new Date(u.created_at).toLocaleString()}<br />{u.uploaded_by}</TableCell>
-                  <TableCell className="whitespace-nowrap text-right">
-                    <Button size="sm" variant="ghost" onClick={() => download(u)}><Download /></Button>
-                    {edit && <Button size="sm" variant="ghost" onClick={() => remove(u)}><Trash2 /></Button>}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {!d?.uploads.length && <TableRow><TableCell colSpan={6} className="text-muted-foreground">Nothing uploaded yet: the engine uses its built-in files.</TableCell></TableRow>}
-            </TableBody>
-          </Table>
+          <DataTable rows={d?.uploads || []} rowKey={(u) => u.id} initialSort={{ key: 'when', dir: 'desc' }} maxHeight={520} filterPlaceholder="Filter uploads"
+            empty="Nothing uploaded yet: the engine uses its built-in files." cols={[
+              { key: 'file', header: 'File', sort: (u) => u.file_name, text: (u) => `${u.file_name} ${u.note || ''} ${u.meta.code || ''}`, cell: (u) => <>
+                <b>{u.file_name}</b>{u.note && <div className="text-xs text-muted-foreground">{u.note}</div>}
+                {u.kind === 'known_product' && <div className="text-xs text-muted-foreground">{u.meta.code} · {u.meta.type}{u.meta.buyer ? ` · ${u.meta.buyer}` : ''}</div>}</> },
+              { key: 'kind', header: 'Kind', sort: (u) => (d?.kinds[u.kind] || u.kind).split(' (')[0], cell: (u) => <span className="text-sm">{(d?.kinds[u.kind] || u.kind).split(' (')[0]}</span> },
+              { key: 'target', header: 'Used as', sort: (u) => u.target_path || 'for people', cell: (u) => <span className="font-mono text-xs">{u.target_path || 'for people'}</span> },
+              { key: 'status', header: 'Status', sort: (u) => (u.in_use === null ? 'reference' : u.in_use ? 'in use' : 'replaced'),
+                cell: (u) => (u.in_use === null ? <Badge variant="secondary">reference</Badge> : u.in_use ? <Badge variant="success">in use</Badge> : <Badge variant="secondary">replaced</Badge>) },
+              { key: 'when', header: 'Uploaded', sort: (u) => u.created_at, text: (u) => u.uploaded_by, cell: (u) => <span className="whitespace-nowrap text-xs text-muted-foreground">{new Date(u.created_at).toLocaleString()}<br />{u.uploaded_by}</span> },
+              { key: 'act', header: '', align: 'right', cell: (u) => <span className="whitespace-nowrap">
+                <Button size="sm" variant="ghost" onClick={() => download(u)}><Download /></Button>
+                {edit && <Button size="sm" variant="ghost" onClick={() => remove(u)}><Trash2 /></Button>}</span> },
+            ]} />
         </CardContent>
       </Card>
     </div>

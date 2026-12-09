@@ -1,16 +1,18 @@
 // Compare (owner's request 9 Dec 2026, D-24): an engine costing against a manual costing. The list shows whether the
 // engine is getting better over time; one comparison shows where it went wrong, costliest difference first.
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, Loader2 } from 'lucide-react';
-import { api } from '../api';
-import { fetchBlob, type StoredFile } from '../files';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowRight, FileSpreadsheet, Loader2 } from 'lucide-react';
+import { api, type Me } from '../api';
+import { fetchBlob, uploadFile, type StoredFile } from '../files';
 import { STATUS_BADGE } from './StudioHome';
 import { STATUS_TEXT } from './Run';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DataTable } from '@/components/ui/data-table';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 interface Row { id: number; status: string; created_at: string; source_run_id: number; code: string; product_id: number; error: string | null;
@@ -25,35 +27,92 @@ const money = (v: number | null | undefined, d = 2) => (v == null ? '-' : `$${v.
 const pct = (v: number | null | undefined) => (v == null ? '-' : `${Math.round(v * 100)} %`);
 const signed = (v: number | null | undefined) => (v == null ? '-' : `${v > 0 ? '+' : ''}${v.toFixed(2)}`);
 
-export function CompareList() {
+interface Costing { product_id: number; code: string; run_id: number | null; status: string | null; selling: number | null; created_at: string | null }
+
+// Upload a manual costing (R&D's MBF Excel) for a finished engine costing and start the comparison.
+function UploadManual({ me }: { me: Me }) {
+  const nav = useNavigate();
+  const [costings, setCostings] = useState<Costing[]>([]);
+  const [pick, setPick] = useState('');
+  const [sheet, setSheet] = useState('Tgl - Ket');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api<{ costings: Costing[] }>('/studio/recent')
+      .then((d) => setCostings(d.costings.filter((c) => c.run_id && ['done', 'blocked'].includes(c.status || ''))))
+      .catch((e) => setError(e.message));
+  }, []);
+  const can = me.permissions.includes('rnd.upload');
+  const chosen = costings.find((c) => String(c.run_id) === pick);
+
+  const start = async (f: File | undefined) => {
+    if (!f || !chosen) return;
+    setError('');
+    try {
+      const up = await uploadFile(chosen.product_id, 'rnd_workbook', f, (share) => setBusy(`Uploading ${f.name} ${Math.round(share * 100)} %`));
+      setBusy('Starting the comparison…');
+      const r = await api<{ run: { id: number } }>(`/runs/${chosen.run_id}/compare`, { method: 'POST', body: { file_id: up.file.id, sheet } });
+      nav(`/compare/${r.run.id}`);
+    } catch (e) { setError((e as Error).message); setBusy(''); }
+  };
+
+  return (
+    <Card>
+      <CardHeader><CardTitle>Upload a manual costing</CardTitle>
+        <CardDescription>Choose a finished engine costing, then upload R&amp;D's MBF (.xlsx) for the same product. The engine pairs every line and shows where it went wrong.</CardDescription></CardHeader>
+      <CardContent className="pt-0">
+        {!can ? <p className="!m-0 text-sm text-muted-foreground">Your role can view comparisons but not upload a manual costing (R&amp;D lead or admin).</p> : (
+          <div className="grid items-end gap-3 md:grid-cols-[minmax(220px,2fr)_minmax(140px,1fr)_auto]">
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">1. Engine costing
+              <Select value={pick} onValueChange={setPick} disabled={!!busy}>
+                <SelectTrigger className="h-10 w-full"><SelectValue placeholder={costings.length ? 'Choose a finished costing' : 'No finished costing yet'} /></SelectTrigger>
+                <SelectContent>
+                  {costings.map((c) => <SelectItem key={c.run_id!} value={String(c.run_id)}>{c.code} · run {c.run_id}{c.selling != null ? ` · $${Number(c.selling).toFixed(2)}` : ''}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">2. Sheet with the costing
+              <Input className="h-10" value={sheet} onChange={(e) => setSheet(e.target.value)} disabled={!!busy} />
+            </label>
+            <label className={cn('inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90',
+              (!chosen || busy) && 'pointer-events-none opacity-50')}>
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}3. Upload manual costing (.xlsx)
+              <input type="file" accept=".xlsx,.xlsm" hidden onChange={(e) => { start(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+          </div>
+        )}
+        {busy && <p className="!mb-0 text-sm text-muted-foreground">{busy}</p>}
+        {error && <p className="!mb-0 text-sm text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function CompareList({ me }: { me: Me }) {
+  const nav = useNavigate();
   const [rows, setRows] = useState<Row[] | null>(null);
   useEffect(() => { api<{ compares: Row[] }>('/compare').then((d) => setRows(d.compares)).catch(() => setRows([])); }, []);
   return (
     <div className="grid gap-5">
+      <UploadManual me={me} />
       <Card>
-        <CardHeader><CardTitle>Compare with manual costings</CardTitle>
-          <CardDescription>Open a finished costing in the studio and press <b>Compare with a manual costing</b> to upload R&amp;D's MBF for the same product. Each comparison shows where the engine went wrong; this list shows whether it is getting better.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Comparisons</CardTitle>
+          <CardDescription>Each comparison shows where the engine went wrong; this list shows whether it is getting better. You can also start one from a costing in the studio.</CardDescription></CardHeader>
         <CardContent className="pt-0">
-          <Table>
-            <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Engine price</TableHead><TableHead className="text-right">Manual price</TableHead>
-              <TableHead className="text-right">Difference</TableHead><TableHead className="text-right">Parts found</TableHead><TableHead className="text-right">Part agreement</TableHead><TableHead>When</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {(rows || []).map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell><Link to={`/compare/${r.id}`} className="!text-foreground hover:!text-primary font-medium">{r.code}</Link>
-                    <div className="text-xs text-muted-foreground">costing run {r.source_run_id}{r.source_used_claude ? ' · AI draft' : ' · parts file'}</div></TableCell>
-                  <TableCell><Badge variant={STATUS_BADGE[r.status] || 'secondary'}>{STATUS_TEXT[r.status] || r.status}</Badge></TableCell>
-                  <TableCell className="text-right font-mono">{money(r.engine_selling)}</TableCell>
-                  <TableCell className="text-right font-mono">{money(r.manual_selling)}</TableCell>
-                  <TableCell className={cn('text-right font-mono', r.diff_pct != null && Math.abs(r.diff_pct) > 10 ? 'text-destructive' : '')}>{r.diff_pct == null ? '-' : `${r.diff_pct > 0 ? '+' : ''}${r.diff_pct} %`}</TableCell>
-                  <TableCell className="text-right font-mono">{pct(r.identified)}</TableCell>
-                  <TableCell className="text-right font-mono">{pct(r.part_score)}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</TableCell>
-                </TableRow>
-              ))}
-              {rows && !rows.length && <TableRow><TableCell colSpan={8} className="text-muted-foreground">No comparison yet.</TableCell></TableRow>}
-            </TableBody>
-          </Table>
+          <DataTable rows={rows || []} rowKey={(r) => r.id} initialSort={{ key: 'when', dir: 'desc' }} filterPlaceholder="Filter products" onRowClick={(r) => nav(`/compare/${r.id}`)}
+            empty={rows ? 'No comparison yet. Upload a manual costing above.' : 'Loading…'} cols={[
+              { key: 'code', header: 'Product', sort: (r) => r.code, text: (r) => `${r.code} run ${r.source_run_id}`, cell: (r) => <>
+                <Link to={`/compare/${r.id}`} onClick={(e) => e.stopPropagation()} className="!text-foreground hover:!text-primary font-medium">{r.code}</Link>
+                <div className="text-xs text-muted-foreground">costing run {r.source_run_id}{r.source_used_claude ? ' · AI draft' : ' · parts file'}</div></> },
+              { key: 'status', header: 'Status', sort: (r) => STATUS_TEXT[r.status] || r.status, cell: (r) => <Badge variant={STATUS_BADGE[r.status] || 'secondary'}>{STATUS_TEXT[r.status] || r.status}</Badge> },
+              { key: 'eng', header: 'Engine price', align: 'right', sort: (r) => r.engine_selling, text: () => '', cell: (r) => <span className="font-mono">{money(r.engine_selling)}</span> },
+              { key: 'man', header: 'Manual price', align: 'right', sort: (r) => r.manual_selling, text: () => '', cell: (r) => <span className="font-mono">{money(r.manual_selling)}</span> },
+              { key: 'diff', header: 'Difference', align: 'right', sort: (r) => r.diff_pct, text: () => '',
+                cell: (r) => <span className={cn('font-mono', r.diff_pct != null && Math.abs(r.diff_pct) > 10 && 'text-destructive')}>{r.diff_pct == null ? '-' : `${r.diff_pct > 0 ? '+' : ''}${r.diff_pct} %`}</span> },
+              { key: 'found', header: 'Parts found', align: 'right', sort: (r) => r.identified, text: () => '', cell: (r) => <span className="font-mono">{pct(r.identified)}</span> },
+              { key: 'agree', header: 'Part agreement', align: 'right', sort: (r) => r.part_score, text: () => '', cell: (r) => <span className="font-mono">{pct(r.part_score)}</span> },
+              { key: 'when', header: 'When', sort: (r) => r.created_at, text: () => '', cell: (r) => <span className="whitespace-nowrap text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</span> },
+            ]} />
         </CardContent>
       </Card>
     </div>
@@ -101,39 +160,26 @@ export function Compare() {
       </div>
 
       <CollapsibleCard title="Where it went wrong, costliest first" description="Red = the field that differs. Cost = material + finishing USD of the line in each MBF." meta={`${c.biggest.length} differences`}>
-        <div>
-          <Table>
-            <TableHeader><TableRow><TableHead>Part</TableHead><TableHead>Manual (mat T W L qty)</TableHead><TableHead>Engine</TableHead><TableHead>What differs</TableHead><TableHead className="text-right">Cost effect</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {c.biggest.map((p, i) => (
-                <TableRow key={i}>
-                  <TableCell className="font-medium">{p.manual || p.engine}</TableCell>
-                  <TableCell><Dims v={p.manual_v} diff={p.differs} /></TableCell>
-                  <TableCell>{p.engine ? <><div className="text-xs text-muted-foreground">{p.engine}</div><Dims v={p.engine_v} diff={p.differs} /></> : <Badge variant="danger">missing in the engine</Badge>}</TableCell>
-                  <TableCell className="text-xs">{p.differs.join(', ')}</TableCell>
-                  <TableCell className={cn('text-right font-mono', (p.cost_diff || 0) < 0 ? 'text-[#a8392d]' : 'text-[#2f6b45]')}>{signed(p.cost_diff)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <DataTable rows={c.biggest} rowKey={(_, i) => i} initialSort={{ key: 'cost', dir: 'asc' }} filterPlaceholder="Filter parts" empty="No difference." cols={[
+          { key: 'part', header: 'Part', sort: (p) => p.manual || p.engine, cell: (p) => <span className="font-medium">{p.manual || p.engine}</span> },
+          { key: 'man', header: 'Manual (mat T W L qty)', text: (p) => String(p.manual_v?.[0] ?? ''), cell: (p) => <Dims v={p.manual_v} diff={p.differs} /> },
+          { key: 'eng', header: 'Engine', text: (p) => p.engine || 'missing', cell: (p) => (p.engine ? <><div className="text-xs text-muted-foreground">{p.engine}</div><Dims v={p.engine_v} diff={p.differs} /></> : <Badge variant="danger">missing in the engine</Badge>) },
+          { key: 'what', header: 'What differs', sort: (p) => p.differs.join(', '), cell: (p) => <span className="text-xs">{p.differs.join(', ')}</span> },
+          { key: 'cost', header: 'Cost effect', align: 'right', sort: (p) => -Math.abs(p.cost_diff || 0), text: () => '',
+            cell: (p) => <span className={cn('font-mono', (p.cost_diff || 0) < 0 ? 'text-[#a8392d]' : 'text-[#2f6b45]')}>{signed(p.cost_diff)}</span> },
+        ]} />
       </CollapsibleCard>
 
       <div className="grid gap-5 lg:grid-cols-3">
         <CollapsibleCard className="lg:col-span-2" title="All manual lines" description="Every line of the manual costing with the engine part paired to it" meta={`${c.parts.length} lines · ${c.missing.length} missing`} defaultOpen={false}>
-          <div>
-            <Table>
-              <TableHeader><TableRow><TableHead>Manual line</TableHead><TableHead>Manual</TableHead><TableHead>Engine part</TableHead><TableHead>Engine</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {c.parts.map((p, i) => (
-                  <TableRow key={i} className={p.differs.length ? '' : 'opacity-70'}>
-                    <TableCell className="text-sm">{p.manual}</TableCell><TableCell><Dims v={p.manual_v} diff={p.differs} /></TableCell>
-                    <TableCell className="text-sm">{p.engine || <Badge variant="danger">missing</Badge>}</TableCell><TableCell><Dims v={p.engine_v} diff={p.differs} /></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <DataTable rows={c.parts} rowKey={(_, i) => i} filterPlaceholder="Filter lines" rowClassName={(p) => (p.differs.length ? undefined : 'opacity-70')} cols={[
+            { key: 'man', header: 'Manual line', sort: (p) => p.manual, cell: (p) => <span className="text-sm">{p.manual}</span> },
+            { key: 'mv', header: 'Manual', text: (p) => String(p.manual_v?.[0] ?? ''), cell: (p) => <Dims v={p.manual_v} diff={p.differs} /> },
+            { key: 'eng', header: 'Engine part', sort: (p) => p.engine || '', text: (p) => p.engine || 'missing', cell: (p) => <span className="text-sm">{p.engine || <Badge variant="danger">missing</Badge>}</span> },
+            { key: 'ev', header: 'Engine', text: (p) => String(p.engine_v?.[0] ?? ''), cell: (p) => <Dims v={p.engine_v} diff={p.differs} /> },
+            { key: 'ok', header: 'Matches', sort: (p) => p.differs.length, text: (p) => (p.differs.length ? p.differs.join(' ') : 'same'),
+              cell: (p) => (p.differs.length ? <span className="text-xs text-[#a8392d]">{p.differs.join(', ')}</span> : <span className="text-xs text-muted-foreground">same</span>) },
+          ]} />
         </CollapsibleCard>
         <div className="grid content-start gap-5">
           <CollapsibleCard title="Cost lines" description="Engine / manual, USD">

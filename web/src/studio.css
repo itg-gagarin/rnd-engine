@@ -53,6 +53,8 @@
 .chips button { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line-strong); padding: .2rem .55rem; font: 500 11.5px var(--mono); border-radius: 99px; }
 .chips button.on { color: var(--ink); border-color: var(--green-line); background: var(--green-soft); }
 .asm { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: .6rem 0 .2rem; }
+.asm-h { display: flex; align-items: center; gap: .35rem; width: 100%; padding: .35rem .3rem; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: left; }
+.asm-h:hover { background: var(--surface-2, #eef2ee); color: var(--ink); }
 .prow { display: grid; grid-template-columns: 10px 1fr auto; gap: .1rem .55rem; align-items: center; width: 100%; text-align: left; background: none; color: var(--ink);
   border: 1px solid transparent; border-radius: var(--radius-sm); padding: .35rem .45rem; font: 400 13px var(--font); }
 .prow:hover { background: var(--surface-2); } .prow.sel { background: var(--green-soft); border-color: var(--green-line); }

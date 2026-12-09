@@ -153,7 +153,7 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT):
         S = RP.run(jp, settings=sp, use_llm=True, gateway=gw)
     finally:
         os.remove(jp)
-    return dict(variant=variant, mode='live' if live else 'estimate', minutes=round((time.time() - t0) / 60, 2), blocked=S.get('blocked'),
+    return dict(variant=variant, mode='live' if live else 'estimate', minutes=round((time.time() - t0) / 60, 2), blocked=S.get('blocked'), timing=S.get('timing'),
                 vs_hand=compare_parts(os.path.join(out, 'parts_resolved.json'), os.path.join(base, J['bom'])),
                 planner=_brief(os.path.join(out, 'plan.json')), readers=_brief_facts(os.path.join(out, 'facts.json')),
                 usage=gw.summary(), score=S.get('score'), draft=S.get('draft'), questions=len(S.get('questions') or []),

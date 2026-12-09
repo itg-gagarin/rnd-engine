@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type Me } from '../api';
+import { DataTable, type Col } from '@/components/ui/data-table';
 
 export interface Product {
   id: number; code: string; name: string; buyer: string; buyer_table: string | null; price_book: string | null;
@@ -40,26 +41,21 @@ export function Products({ me }: { me: Me }) {
 
   const q = filter.trim().toLowerCase();
   const shown = rows.filter((p) => !q || `${p.code} ${p.name} ${p.buyer}`.toLowerCase().includes(q));
+  const cols: Col<Product>[] = [
+    { key: 'code', header: 'Code', sort: (p) => p.code, cell: (p) => <><Link to={`/products/${p.id}`} onClick={(e) => e.stopPropagation()}>{p.code}</Link>{p.in_sample && <span className="tag">in-sample</span>}</> },
+    { key: 'name', header: 'Name', sort: (p) => p.name, cell: (p) => p.name },
+    { key: 'buyer', header: 'Buyer', sort: (p) => p.buyer, cell: (p) => p.buyer },
+    { key: 'table', header: 'Buyer table', sort: (p) => p.buyer_table || '', cell: (p) => p.buyer_table || <span className="muted">none</span> },
+    { key: 'files', header: 'Files', align: 'right', sort: (p) => p.files ?? 0, text: () => '', cell: (p) => p.files },
+    { key: 'changed', header: 'Changed', sort: (p) => p.updated_at, text: () => '', cell: (p) => <span className="nowrap">{new Date(p.updated_at).toLocaleDateString()}</span> },
+  ];
 
   return (
     <section>
-      <div className="headline">
-        <input placeholder="Search code, name or buyer" value={filter} onChange={(e) => setFilter(e.target.value)} />
-      </div>
       {error && <p className="error">{error}</p>}
-      <table>
-        <thead><tr><th>Code</th><th>Name</th><th>Buyer</th><th>Buyer table</th><th>Files</th><th>Changed</th></tr></thead>
-        <tbody>
-          {shown.map((p) => (
-            <tr key={p.id}>
-              <td><Link to={`/products/${p.id}`}>{p.code}</Link>{p.in_sample && <span className="tag">in-sample</span>}</td>
-              <td>{p.name}</td><td>{p.buyer}</td><td>{p.buyer_table || <span className="muted">none</span>}</td>
-              <td>{p.files}</td><td className="nowrap">{new Date(p.updated_at).toLocaleDateString()}</td>
-            </tr>
-          ))}
-          {!shown.length && <tr><td colSpan={6} className="muted">{rows.length ? 'No product matches.' : 'No products yet.'}</td></tr>}
-        </tbody>
-      </table>
+      {q && <p className="muted">Showing products matching “{filter}”. <button className="link" onClick={() => nav('/products')}>Show all</button></p>}
+      <DataTable rows={shown} cols={cols} rowKey={(p) => p.id} initialSort={{ key: 'changed', dir: 'desc' }} filterPlaceholder="Filter code, name or buyer"
+        onRowClick={(p) => nav(`/products/${p.id}`)} empty="No products yet." />
       {edit && (
         <form className="card row" onSubmit={create}>
           <strong>New product</strong>

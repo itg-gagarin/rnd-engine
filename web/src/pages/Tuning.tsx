@@ -3,6 +3,7 @@
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { DataTable } from '@/components/ui/data-table';
 
 interface Spec { type: 'number' | 'boolean' | 'text'; default: unknown; min: number | null; max: number | null; meaning: string }
 interface Proposal { id: number; changes: Record<string, { old: unknown; new: unknown }>; reason: string; status: string; pr_url: string | null; note: string | null; created_at: string; by: string }
@@ -58,26 +59,20 @@ export function Tuning() {
         {msg.id && <button className="link" onClick={() => download(msg.id!)}>Download engine_settings.json</button>}</p>}
       {Object.entries(d.schema).map(([sec, keys]) => (
         <CollapsibleCard key={sec} title={GROUP[sec]?.[0] || sec} description={GROUP[sec]?.[1]} meta={`${Object.keys(keys).length} settings${changed.some(([c]) => c.startsWith(sec + '.')) ? ' · changed' : ''}`} defaultOpen={false}>
-          <table>
-            <thead><tr><th>Setting</th><th>Meaning</th><th>Safe range</th><th>Value</th></tr></thead>
-            <tbody>
-              {Object.entries(keys).map(([k, spec]) => {
-                const n = `${sec}.${k}`, cur = d.values[sec][k], raw = edit[n] ?? String(cur);
-                const isChanged = changed.some(([c]) => c === n);
-                return (
-                  <tr key={n} className={isChanged ? 'changed' : ''}>
-                    <td className="mono">{k}</td><td>{spec.meaning}</td>
-                    <td className="nowrap">{spec.type === 'number' ? `${spec.min} to ${spec.max}` : spec.type === 'boolean' ? 'true / false' : 'text'}</td>
-                    <td>{spec.type === 'boolean'
-                      ? <select value={raw} onChange={(e) => setEdit({ ...edit, [n]: e.target.value })}><option>true</option><option>false</option></select>
-                      : <input className="val" type={spec.type === 'number' ? 'number' : 'text'} step="any" value={raw} min={spec.min ?? undefined} max={spec.max ?? undefined}
-                          onChange={(e) => setEdit({ ...edit, [n]: e.target.value })} />}
-                      {isChanged && <span className="muted"> was {String(cur)}</span>}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <DataTable rows={Object.entries(keys).map(([k, spec]) => ({ k, spec, n: `${sec}.${k}` }))} rowKey={(r) => r.n} pageSize={20} maxHeight={480}
+            filterPlaceholder="Filter settings" rowClassName={(r) => (changed.some(([c]) => c === r.n) ? 'changed' : undefined)} cols={[
+              { key: 'k', header: 'Setting', sort: (r) => r.k, cell: (r) => <span className="mono">{r.k}</span> },
+              { key: 'meaning', header: 'Meaning', sort: (r) => r.spec.meaning, cell: (r) => r.spec.meaning },
+              { key: 'range', header: 'Safe range', text: () => '', cell: ({ spec }) => <span className="nowrap">{spec.type === 'number' ? `${spec.min} to ${spec.max}` : spec.type === 'boolean' ? 'true / false' : 'text'}</span> },
+              { key: 'value', header: 'Value', text: (r) => String(d.values[sec][r.k]), cell: ({ k, spec, n }) => {
+                const cur = d.values[sec][k], raw = edit[n] ?? String(cur);
+                return <>{spec.type === 'boolean'
+                  ? <select value={raw} onChange={(e) => setEdit({ ...edit, [n]: e.target.value })}><option>true</option><option>false</option></select>
+                  : <input className="val" type={spec.type === 'number' ? 'number' : 'text'} step="any" value={raw} min={spec.min ?? undefined} max={spec.max ?? undefined}
+                      onChange={(e) => setEdit({ ...edit, [n]: e.target.value })} />}
+                  {changed.some(([c]) => c === n) && <span className="muted"> was {String(cur)}</span>}</>;
+              } },
+            ]} />
         </CollapsibleCard>
       ))}
       <div className="card row sticky">
@@ -87,22 +82,17 @@ export function Tuning() {
       </div>
 
       <h3>Earlier proposals</h3>
-      <table>
-        <thead><tr><th>#</th><th>When</th><th>By</th><th>Changes</th><th>Why</th><th>Status</th></tr></thead>
-        <tbody>
-          {d.proposals.map((p) => (
-            <tr key={p.id}>
-              <td>{p.id}</td><td className="nowrap">{new Date(p.created_at).toLocaleString()}</td><td>{p.by}</td>
-              <td className="mono">{Object.entries(p.changes).map(([n, c]) => `${n}: ${c.old} → ${c.new}`).join('; ')}</td>
-              <td>{p.reason}</td>
-              <td>{p.pr_url ? <a href={p.pr_url} target="_blank" rel="noreferrer">pull request</a> : p.status}
-                {p.status !== 'pr_opened' && <button className="link" onClick={() => download(p.id)}>file</button>}
-                {p.note && <div className="muted">{p.note}</div>}</td>
-            </tr>
-          ))}
-          {!d.proposals.length && <tr><td colSpan={6} className="muted">None yet.</td></tr>}
-        </tbody>
-      </table>
+      <DataTable rows={d.proposals} rowKey={(p) => p.id} initialSort={{ key: 'id', dir: 'desc' }} maxHeight={420} empty="None yet." cols={[
+        { key: 'id', header: '#', sort: (p) => p.id, cell: (p) => p.id },
+        { key: 'when', header: 'When', sort: (p) => p.created_at, text: () => '', cell: (p) => <span className="nowrap">{new Date(p.created_at).toLocaleString()}</span> },
+        { key: 'by', header: 'By', sort: (p) => p.by, cell: (p) => p.by },
+        { key: 'changes', header: 'Changes', text: (p) => Object.keys(p.changes).join(' '),
+          cell: (p) => <span className="mono">{Object.entries(p.changes).map(([n, c]) => `${n}: ${c.old} → ${c.new}`).join('; ')}</span> },
+        { key: 'why', header: 'Why', sort: (p) => p.reason, cell: (p) => p.reason },
+        { key: 'status', header: 'Status', sort: (p) => p.status, cell: (p) => <>{p.pr_url ? <a href={p.pr_url} target="_blank" rel="noreferrer">pull request</a> : p.status}
+          {p.status !== 'pr_opened' && <button className="link" onClick={() => download(p.id)}>file</button>}
+          {p.note && <div className="muted">{p.note}</div>}</> },
+      ]} />
     </section>
   );
 }

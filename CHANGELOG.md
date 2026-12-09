@@ -1,6 +1,14 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.5, 9 Dec 2026: working showcase on rnd-engine.vercel.app
+- The main link works for coworkers (test login). The engine worker runs on weekdays 08:00-19:45 WIB, or when started by hand.
+- Result page: see each step as it runs and where a run stopped; **Run again**; download the costing (Excel) and the redraw as **DWG** or DXF; click a part to see its size and cost, **edit** its size, quantity or material and **cost again**.
+- **Compare**: upload R&D's manual costing on a result page; the comparison shows the price difference, the parts found and where the engine went wrong, costliest first. The Compare menu lists every comparison, so you can see the engine improve.
+- **Standards**: upload buyer tables, price books, house rules, rulebook versions, known products (patterns that help Claude draft) and reference documents; the next costing uses them.
+- **Claude usage**: tokens and USD per agent, per costing and per day.
+- The menu opens with names. Forecast and other forms nobody used are gone.
+
 ## 1.4, 9 Dec 2026 (not released yet): costing from the drawing alone, with Claude
 - Drop only the buyer drawing and tick "Use Claude": Claude reads each sheet, plans the views and key sizes, drafts the full parts breakdown from the products the engine already knows, and fixes it against the drawing; the engine then builds the MBF costing. No parts or views file needed.
 - Every Claude answer is checked against the drawing first: a note it cannot quote is dropped, a size it cannot tie to a dimension or a drawn outline is not used, and a fix is kept only when the redraw matches the drawing better.

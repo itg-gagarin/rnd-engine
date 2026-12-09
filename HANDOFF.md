@@ -4,7 +4,12 @@ Written: 9 Dec 2026 (evening) · Branch: claude/eloquent-heisenberg-qnqrce · St
 ## Where we are
 The owner's multi-agent design (D-20) is built and approved: drop a DWG alone and tick "Use Claude". Claude's reader agents, planner and drafter produce a draft breakdown, and the resolve loop fixes it against the drawing. The engine then costs it, and a person accepts the draft. Every Claude answer is checked in code first. Everything is tested with a scripted Claude only: **no real Claude call has been made yet**. The owner has the key; it has to go into the GitHub secret `ANTHROPIC_API_KEY`, never chat. Estimated cost is 0.34-0.80 USD per run on the synthetic nightstand.
 
-## Latest (9 Dec, evening, showcase)
+## Latest (9 Dec, night): working showcase on production
+- Production https://rnd-engine.vercel.app is the demo (D-23): same Neon database as previews, test login, no Vercel login needed. Worker: `engine-poller.yml` (secret `ENGINE_DATABASE_URL` set by the owner), weekdays 08:00-19:45 WIB or Run workflow by hand.
+- D-24 built and tested (84 API tests, engine tests, a browser run locally: upload -> cost -> edit + recost -> compare -> standards upload): live steps, Run again, DWG redraw, editable parts, Compare, Standards (uploads replace repository files at run time), Claude usage page, expandable sidebar; forecast / holdout / key-number forms removed.
+- Not checked from here: the production site itself (this session's network cannot open it); the owner tests it.
+
+## Earlier (9 Dec, evening, showcase)
 - Live trial with the real key: reading and planning work; the drafted breakdown does NOT (part score 0.41, price -43 % vs R&D; hand-written file 0.93, -6.5 %); 1.48 USD and 6.5 min per run. Details: docs/TEST.md A-04, ARCHITECTURE 10.2.
 - Fixed from the live runs: the drafter's schema was too large for structured outputs (now JSON by instruction, checked in code); optional part fields no longer reject an answer.
 - Hosted worker without a dispatch token: `engine-poller.yml` (D-21); waits for the GitHub secret `ENGINE_DATABASE_URL`. The synthetic test drawing may go to Claude on the platform; buyer drawings may not (D-21).

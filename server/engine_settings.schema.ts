@@ -276,10 +276,10 @@ const schema = {
   "measure": {
     "on": {
       "type": "boolean",
-      "default": true,
+      "default": false,
       "min": null,
       "max": null,
-      "meaning": "Step 4b: move each AI-drafted part onto the lines the drawing draws, and size it from them (D-25)."
+      "meaning": "Step 4b: move each AI-drafted part onto the lines the drawing draws, and size it from them (D-25). Off: on the live draft it moved right boxes to wrong lines."
     },
     "search_mm": {
       "type": "number",

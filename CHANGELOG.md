@@ -8,7 +8,7 @@ Each entry says what users will notice.
 - **Run details** is now cards: price, direct material, time taken and AI spend at the top; one card per step with its findings in plain words; pictures; the files in a table.
 - **Compare menu**: upload a manual costing (Excel) right there: choose the engine costing, the sheet name, then the file.
 - One progress design in every state, without the coloured bullets.
-- **The AI draft is now measured on the drawing** (new step 4b, code only): each drafted part is moved onto the lines the drawing actually draws and sized from them, instead of trusting the agent's numbers. A person's parts file is never changed. The effect on accuracy is still being measured.
+- **AI draft sizing fix**: the drafter now writes costing sizes with the rulebook's spares (board skins and faces +10, strips by the strip rules, solid frames net). Before, it was told the spares would be added later, but nothing added them, so drafted panels were costed 10 mm short on each side. A measuring step that snaps parts to the drawn lines was tried and is switched off: on a real draft it made sizes worse.
 
 ## 1.6, 9 Dec 2026: clearer flow, live progress, new login
 - The steps now follow the AI agent flow: Extract, Reader agents, Planner, Drafter, Redraw & reconcile, Re-breakdown, Costing. While a costing runs you see a progress bar, each step ticking off and short status lines; when it stops you see exactly which step stopped and why.

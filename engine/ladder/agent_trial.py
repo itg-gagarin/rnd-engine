@@ -263,6 +263,8 @@ def table(rep):
         w = ((r.get('by_box') or {}).get('draft') or {}).get('worst') or []
         for x in w: L.append(f"      worst: {json.dumps(x)}")
         if a: L.append(f"   score vs R&D: part {a.get('part')}, size {a.get('size')}, identified {a.get('identified')}, precision {a.get('precision')}; selling price vs R&D {pr.get('diff_pct')} %")
+        c5 = (r.get('stages') or {}).get('5 cost') or {}
+        if c5: L.append(f"   costing of the draft: {json.dumps({k: c5.get(k) for k in ('recalc', 'formula_errors', 'totals')})}")
     return '\n'.join(L)
 
 

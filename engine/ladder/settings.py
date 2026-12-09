@@ -70,7 +70,7 @@ SPEC = {
         'match_min': (0.45, 0, 1, 'An engine line and an R&D line are paired only above this similarity.'),
     },
     'measure': {
-        'on': (True, None, None, 'Step 4b: move each AI-drafted part onto the lines the drawing draws, and size it from them (D-25).'),
+        'on': (False, None, None, 'Step 4b: move each AI-drafted part onto the lines the drawing draws, and size it from them (D-25). Off: on the live draft it moved right boxes to wrong lines.'),
         'search_mm': (30.0, 1, 200, 'A part face looks for a drawn line at most this far away.'),
         'max_share': (0.4, 0.05, 0.9, 'and less than this share of the part\'s own extent on that axis (a face never jumps across the board).'),
         'accept': (0.6, 0, 1, 'A drawn line must carry at least this share of the face\'s edge before the face moves to it.'),

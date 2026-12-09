@@ -21,6 +21,7 @@ import copy, hashlib, json, os, re
 
 from . import entities as EN
 from . import settings as ST
+from . import gateway as G
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 STD = os.path.join(ROOT, 'standards')
@@ -368,6 +369,7 @@ def resolve(bom, geo, ent, segs, views, gw, dwg_sha, rounds):
     from . import exceptions as EX
     g = geo.check(bom)
     log, questions, rounds_run = [], [], 0
+    budget_note = None
     for rnd in range(rounds):
         if g['stopped'] or g['n'] == 0: break
         rounds_run += 1
@@ -382,12 +384,18 @@ def resolve(bom, geo, ent, segs, views, gw, dwg_sha, rounds):
 
         def one(job):
             it, q, crop = job
-            return it, gw.ask('resolver', q, key_inputs=dict(dwg=dwg_sha, parts=_sha(bom['parts']), item=Geometry.key(it)),
-                              images=[('image/png', crop)], stage=f'5 resolve round {rnd + 1}', drawing_content=True)
+            try:
+                return it, gw.ask('resolver', q, key_inputs=dict(dwg=dwg_sha, parts=_sha(bom['parts']), item=Geometry.key(it)),
+                                  images=[('image/png', crop)], stage=f'5 resolve round {rnd + 1}', drawing_content=True)
+            except G.BudgetExceeded as e:                  # the cap stops the asking, not the costing: the rest goes to a person
+                return it, e
         with CF.ThreadPoolExecutor(max_workers=4) as ex:
             answers = list(ex.map(one, asks))
+        capped = next((a for _, a in answers if isinstance(a, G.BudgetExceeded)), None)
         changed = False
         for it, a in answers:
+            if isinstance(a, G.BudgetExceeded):
+                questions.append(dict(item=it, question=f'not asked: {a}')); continue
             if not a.ok:
                 questions.append(dict(item=it, question=f'not answered ({a.status}): {a.note}')); continue
             ans = a.data
@@ -404,11 +412,13 @@ def resolve(bom, geo, ent, segs, views, gw, dwg_sha, rounds):
                                  g2['stopped'] or ('new unexplained lines' if (g2['keys'] - g['keys']) else 'did not explain more lines'))))
             if keep:
                 bom, g, changed = cand, g2, True
+        if capped is not None:
+            budget_note = str(capped); break
         if not changed: break
     left = [Geometry.key(it) for it in g['items']]
     return bom, dict(rounds=rounds_run, kept=sum(1 for x in log if x['kept']), undone=sum(1 for x in log if not x['kept']),
                      unexplained_before=log[0]['before'] if log else g['n'], unexplained_after=g['n'], log=log,
-                     questions=questions, left=left, stopped=g['stopped'])
+                     questions=questions, left=left, stopped=g['stopped'], budget=budget_note)
 
 
 # ------------------------------------------------------------------ the whole draft (steps 1-5)

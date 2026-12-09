@@ -54,6 +54,17 @@ class Checks(unittest.TestCase):
         self.assertTrue(G.drawing_allowed(sha))
         self.assertFalse(G.drawing_allowed('0' * 64)); self.assertFalse(G.drawing_allowed(None))
 
+    def test_at_the_token_cap_the_resolve_loop_stops_asking_instead_of_blocking(self):
+        from unittest import mock
+        item = dict(kind='cluster', view='front', at=dict(X=10, Z=20), length=90)
+        geo = mock.Mock(); geo.check.return_value = dict(n=1, keys={'k'}, items=[item], stopped=None, bom={'parts': []})
+        gw = mock.Mock(); gw.ask.side_effect = G.BudgetExceeded('token budget reached')
+        with mock.patch.object(AG, '_near', return_value=([], [])), mock.patch('ladder.exceptions.crop', return_value=b''):
+            bom, rs = AG.resolve({'parts': []}, geo, {}, [], {'front': {'axes': ['X', 'Z']}}, gw, 'sha', 2)
+        self.assertEqual(rs['rounds'], 1)                                  # no second round once capped
+        self.assertIn('token budget', rs['budget'])
+        self.assertTrue(rs['questions'][0]['question'].startswith('not asked'))
+
     def test_long_answers_are_streamed(self):
         p = G.load_prompt('drafter')
         self.assertGreater(G.Gateway().params(p, 'claude-opus-5-5', 'medium', 'q', [])['max_tokens'], G.MAX_TOKENS_NON_STREAMING)

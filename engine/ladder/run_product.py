@@ -324,8 +324,8 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         from . import llm as LLM
         try:
             llm = LLM.revise(final, [f for f in flags if f.get('sev') == 'FLAG'], gateway=gw)
-        except BudgetExceeded as e:
-            S['blocked'] = f'Claude: {e}'; return finish()
+        except BudgetExceeded as e:                         # the reviser only suggests: at the cap, cost without it
+            llm = dict(status='skipped', note=f'not asked: {e}', applied=[], n_changes=0, n_questions=0, applied_n=0)
         json.dump(llm, open(os.path.join(out, 'llm_proposals.json'), 'w'), indent=1, default=str)
         if llm.get('applied'): log_all += llm['applied']
         S['llm'] = {k: llm.get(k) for k in ('status', 'model', 'n_changes', 'n_questions', 'applied_n', 'note')}

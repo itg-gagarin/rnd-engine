@@ -8,6 +8,7 @@ Each entry says what users will notice.
 - **Run details** is now cards: price, direct material, time taken and AI spend at the top; one card per step with its findings in plain words; pictures; the files in a table.
 - **Compare menu**: upload a manual costing (Excel) right there: choose the engine costing, the sheet name, then the file.
 - One progress design in every state, without the coloured bullets.
+- When a costing reaches its AI token limit, it no longer stops: the remaining questions are listed for R&D and the draft is still costed.
 - **AI draft sizing fix**: the drafter now writes costing sizes with the rulebook's spares (board skins and faces +10, strips by the strip rules, solid frames net). Before, it was told the spares would be added later, but nothing added them, so drafted panels were costed 10 mm short on each side. A measuring step that snaps parts to the drawn lines was tried and is switched off: on a real draft it made sizes worse.
 
 ## 1.6, 9 Dec 2026: clearer flow, live progress, new login

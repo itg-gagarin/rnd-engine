@@ -94,6 +94,22 @@ export function Product({ me }: { me: Me }) {
         </div>}
       </div>
 
+      {(me.permissions.includes('tuning.edit') || me.permissions.includes('rnd.upload')) && (
+        <div className="card row">
+          <strong>Holdout set</strong>
+          <select value={d.product.holdout || 'none'} onChange={(e) => {
+            const v = e.target.value;
+            const reason = d.product.holdout === 'sealed' && v !== 'sealed' ? prompt('This product is in the sealed test set. Why take it out?') || '' : '';
+            run(() => api(`/products/${id}/holdout`, { method: 'PUT', body: { holdout: v, reason } }));
+          }}>
+            <option value="none">none</option>
+            <option value="development">development: gates every change</option>
+            <option value="sealed">sealed: final test, milestones only</option>
+          </select>
+          <span className="muted">Needs the DWG, parts file, views file, R&amp;D workbook and sheet name (D-14).</span>
+        </div>
+      )}
+
       <h3>Blind test prediction</h3>
       <div className="card">
         {pred?.locked_at ? (

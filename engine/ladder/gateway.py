@@ -165,8 +165,8 @@ class FileStore(MemoryStore):
 
 class DbStore:
     """Platform runs: llm_answer (cache) and llm_call (usage log) in the platform database (migration 006)."""
-    def __init__(self, conn, run_id=None):
-        self.conn, self.run_id, self.calls = conn, run_id, []
+    def __init__(self, conn, run_id=None, gate_run_id=None):
+        self.conn, self.run_id, self.gate_run_id, self.calls = conn, run_id, gate_run_id, []
 
     def get(self, key):
         r = self.conn.execute('SELECT answer FROM llm_answer WHERE key = %s AND deleted_at IS NULL', (key,)).fetchone()
@@ -179,10 +179,10 @@ class DbStore:
     def log(self, row):
         self.calls.append(row)
         self.conn.execute(
-            """INSERT INTO llm_call (run_id, stage, task, prompt_version, model, status, cache_hit, batch, input_tokens, cache_read_tokens,
+            """INSERT INTO llm_call (run_id, gate_run_id, stage, task, prompt_version, model, status, cache_hit, batch, input_tokens, cache_read_tokens,
                                      cache_write_tokens, output_tokens, cost_usd, duration_ms, note)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-            (self.run_id, row.get('stage'), row.get('task'), row.get('prompt_version'), row.get('model'), row.get('status'), bool(row.get('cache_hit')),
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (self.run_id, self.gate_run_id, row.get('stage'), row.get('task'), row.get('prompt_version'), row.get('model'), row.get('status'), bool(row.get('cache_hit')),
              bool(row.get('batch')), row.get('input_tokens', 0), row.get('cache_read_tokens', 0), row.get('cache_write_tokens', 0),
              row.get('output_tokens', 0), row.get('cost_usd'), row.get('duration_ms'), (row.get('note') or '')[:500]))
 

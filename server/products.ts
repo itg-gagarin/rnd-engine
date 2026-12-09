@@ -10,7 +10,7 @@ import { purgeFile } from './files.js';
 import { BUYER_TABLES, PRICE_BOOKS } from './standards.js';
 import type { User } from './auth.js';
 
-const COLS = 'id::int, code, name, buyer, buyer_table, price_book, in_sample, notes, rnd_sheet, created_at, updated_at';
+const COLS = 'id::int, code, name, buyer, buyer_table, price_book, in_sample, notes, rnd_sheet, holdout, created_at, updated_at';
 const EDITABLE = ['code', 'name', 'buyer', 'buyer_table', 'price_book', 'in_sample', 'notes', 'rnd_sheet'] as const;
 
 function text(x: unknown, what: string, max: number, required: boolean): string {

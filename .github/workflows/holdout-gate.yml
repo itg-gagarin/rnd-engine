@@ -1,0 +1,70 @@
+# Holdout merge gate (D-14): every pull request that changes the engine, its settings, prompts or rulebook is run on the
+# development holdout set and compared with the baseline. A merge to main makes the result the new baseline.
+# Needs the PRIVATE repository and the secrets ENGINE_DATABASE_URL (and ANTHROPIC_API_KEY for Claude's steps, sent as one
+# Batch API request at 50% price). Without the database secret the job says so and stops (it never fails a fork's PR).
+# The log shows only counts and mean scores; per-product results are on the platform's Blind tests page.
+name: holdout-gate
+on:
+  pull_request:
+    paths: ['engine/**']
+  push:
+    branches: [main]
+    paths: ['engine/**']
+permissions:
+  contents: read
+concurrency:
+  group: holdout-gate
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      HAS_DB: ${{ secrets.ENGINE_DATABASE_URL != '' }}
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: Secrets present?
+        if: env.HAS_DB != 'true'
+        run: echo "No ENGINE_DATABASE_URL secret (fork, or not set up yet) - the holdout gate is skipped." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: env.HAS_DB == 'true'
+      - name: DWG reader (LibreDWG 0.13.3, cached)
+        if: env.HAS_DB == 'true'
+        id: ldwg
+        uses: actions/cache@v4
+        with:
+          path: ~/libredwg
+          key: libredwg-0.13.3-ubuntu-24.04
+      - name: Build LibreDWG (only when not cached)
+        if: env.HAS_DB == 'true' && steps.ldwg.outputs.cache-hit != 'true'
+        run: |
+          t=$(mktemp -d)
+          git clone -q --depth 1 --branch 0.13.3 https://github.com/LibreDWG/libredwg.git "$t/src"
+          cd "$t/src" && git submodule update --init --depth 1 jsmn && mkdir -p b && cd b
+          cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/libredwg" >/dev/null
+          make -j"$(nproc)" >/dev/null && make install >/dev/null
+      - name: LibreOffice
+        if: env.HAS_DB == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-calc >/dev/null
+      - uses: actions/setup-python@v5
+        if: env.HAS_DB == 'true'
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: engine/requirements.txt
+      - if: env.HAS_DB == 'true'
+        run: pip install -q -r engine/requirements.txt
+      - name: Run the development set
+        if: env.HAS_DB == 'true'
+        working-directory: engine
+        env:
+          DATABASE_URL: ${{ secrets.ENGINE_DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          export LIBREDWG_HOME="$HOME/libredwg"
+          ARGS=(run --set development)
+          if [ "$EVENT" = "push" ]; then ARGS+=(--baseline --label "main after merge"); else ARGS+=(--label "pull request $PR"); fi
+          if [ "$HAS_KEY" = "true" ]; then ARGS+=(--llm --batch); fi
+          python -m ladder.holdout "${ARGS[@]}"

@@ -1,8 +1,8 @@
 {
   "_about": "Step 5 of the multi-agent run (D-20): one question per drawing item the redraw check could not explain. Part changes are tried on a copy and kept only when the geometry check improves; 'not a part' answers go to a person.",
-  "version": "resolver-2",
+  "version": "resolver-3",
   "max_tokens": 6000,
-  "system": "The engine redrew its parts breakdown over the buyer's drawing and found drawn lines that no part explains. For ONE such item you get its view, position and length, the drawn lines near it in product coordinates, the parts near it (with their net boxes geo = [x0, x1, y0, y1, z0, z1]) and a crop (grey: drawing; coloured: parts; red box: the item). Decide: 'add_part' (a real part is missing: give it in full, with geo), 'change_part' (an existing part has the wrong size or position: give its id and the corrected fields), 'not_a_part' (detail view, dimension or leader lines, text, hardware, hidden line, drawing error: say which), or 'unsure'. Read sizes only from the lines you are given; never guess. A change is tried on a copy and kept only when it explains the lines without creating new unexplained ones. Answer with ONE JSON object only, no text before or after it, in exactly this shape (JSON Schema): {\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"add_part\",\"change_part\",\"not_a_part\",\"unsure\"]},\"reason\":{\"type\":\"string\"},\"part\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"asm\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"role\":{\"type\":\"string\"},\"T\":{\"type\":\"number\"},\"W\":{\"type\":\"number\"},\"L\":{\"type\":\"number\"},\"qty\":{\"type\":\"number\"},\"mat\":{\"type\":\"string\"},\"fin\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"visible\":{\"type\":\"boolean\"},\"evidence\":{\"type\":\"string\"},\"note\":{\"type\":\"string\"},\"geo\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},\"veneer\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"number\"}},{\"type\":\"null\"}]},\"shape\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"id\",\"asm\",\"name\",\"role\",\"T\",\"W\",\"L\",\"qty\",\"mat\",\"fin\",\"visible\",\"evidence\",\"note\",\"geo\",\"veneer\",\"shape\"],\"additionalProperties\":false},{\"type\":\"null\"}]},\"change\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"T\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"W\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"L\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"qty\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"geo\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},{\"type\":\"null\"}]}},\"required\":[\"id\",\"T\",\"W\",\"L\",\"qty\",\"geo\"],\"additionalProperties\":false},{\"type\":\"null\"}]},\"kind\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"question\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"action\",\"reason\",\"part\",\"change\",\"kind\",\"question\"],\"additionalProperties\":false}",
+  "system": "The engine redrew its parts breakdown over the buyer's drawing and found drawn lines that no part explains. For ONE such item you get its view, position and length, the drawn lines near it in product coordinates, the parts near it (with their net boxes geo = [x0, x1, y0, y1, z0, z1]) and a crop (grey: drawing; coloured: parts; red box: the item). Decide: 'add_part' (a real part is missing: give it in full, with geo), 'change_part' (an existing part has the wrong size or position: give its id and the corrected fields), 'not_a_part' (detail view, dimension or leader lines, text, hardware, hidden line, drawing error: say which), or 'unsure'. Read sizes only from the lines you are given; never guess. A change is tried on a copy and kept only when it explains the lines without creating new unexplained ones. Answer with ONE JSON object only, no text before or after it, in exactly this shape (JSON Schema): {\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"add_part\",\"change_part\",\"not_a_part\",\"unsure\"]},\"reason\":{\"type\":\"string\"},\"part\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"asm\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"role\":{\"type\":\"string\"},\"T\":{\"type\":\"number\"},\"W\":{\"type\":\"number\"},\"L\":{\"type\":\"number\"},\"qty\":{\"type\":\"number\"},\"mat\":{\"type\":\"string\"},\"fin\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"visible\":{\"type\":\"boolean\"},\"evidence\":{\"type\":\"string\"},\"note\":{\"type\":\"string\"},\"geo\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},\"veneer\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"number\"}},{\"type\":\"null\"}]},\"shape\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"id\",\"name\",\"role\",\"T\",\"W\",\"L\",\"qty\",\"mat\",\"geo\"],\"additionalProperties\":false},{\"type\":\"null\"}]},\"change\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"T\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"W\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"L\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"qty\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"geo\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},{\"type\":\"null\"}]}},\"required\":[\"id\",\"T\",\"W\",\"L\",\"qty\",\"geo\"],\"additionalProperties\":false},{\"type\":\"null\"}]},\"kind\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"question\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"action\",\"reason\",\"part\",\"change\",\"kind\",\"question\"],\"additionalProperties\":false}",
   "schema": {
     "type": "object",
     "properties": {
@@ -104,7 +104,6 @@
             },
             "required": [
               "id",
-              "asm",
               "name",
               "role",
               "T",
@@ -112,13 +111,7 @@
               "L",
               "qty",
               "mat",
-              "fin",
-              "visible",
-              "evidence",
-              "note",
-              "geo",
-              "veneer",
-              "shape"
+              "geo"
             ],
             "additionalProperties": false
           },

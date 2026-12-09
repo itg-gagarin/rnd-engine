@@ -238,6 +238,7 @@ def _fix_geo(geo):
 
 def clean_part(p, used_ids):
     p = {k: v for k, v in p.items() if v is not None}
+    p.setdefault('asm', ''); p.setdefault('evidence', 'P'); p.setdefault('note', ''); p.setdefault('visible', False)   # optional in the answer
     p['geo'] = _fix_geo(p.get('geo'))
     if not p['geo']: p.pop('geo')
     if p.get('role') == 'assembly': p['mat'] = 'asm'; p.pop('geo', None)

@@ -181,8 +181,8 @@ Input: the buyer DWG only (plus the files in `engine/standards/`). Six steps in 
 - **A computer:** `python -m ladder.setkey` (hidden prompt, saved in the gitignored `.env`), then `python -m ladder.llm ping` and `python -m ladder.agent_trial --live`.
 - **Not** in Vercel (the platform's API never calls Claude), the Tuning screen, any file in the repository, or chat.
 
-### 10.2 Cost (estimate until the live trial)
-Scripted estimate on the synthetic nightstand (text at 3.2 characters per token, pictures by pixel area; prompt cache on the rulebook prefix): readers 0.08, planner 0.03, drafter 0.20-0.48, resolve loop 0.02-0.20, reviser 0.03 USD; **about 0.34 USD per run without thinking tokens, 0.80 USD if thinking is twice the answer**; 5-10 minutes per run (the drafter's answer is the longest). The live trial replaces these numbers with the real ones; set `llm.budget_usd_per_run` after it.
+### 10.2 Cost and result of the live trial (9 Dec 2026, synthetic nightstand, same-buyer patterns)
+**1.48 USD and 6.5 minutes per run** (drafter 0.79, resolve loop 0.22, reviser 0.20, planner 0.16, readers 0.12), twice the scripted estimate. Reading and planning worked (facts quoted, size and views right). **The drafted breakdown did not: part score 0.41 and selling price -43 % against R&D, where the hand-written parts file scores 0.93 and -6.5 %.** The resolve loop kept no change: the redraw check found only 6 unexplained items although parts were missing or mis-sized, because overlapping boxes of other parts explain the same lines. So the geometry gate alone does not catch a wrong breakdown; the draft must not be used for prices until the holdout gate says otherwise.
 
 ### 10.3 Risks
 - The synthetic drawing was drawn FROM a parts list: every part is a clean rectangle, so the trial is a best case. Real buyer drawings (hatching, hidden lines, dimensions, several sheets) will score lower and cost more (more lines, more resolve items).

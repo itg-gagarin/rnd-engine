@@ -14,7 +14,7 @@ pass 2 finds every answer in the cache.
 
 Prompts are versioned files in standards/prompts/<task>.json ({version, system, schema}); the version is part of the cache key.
 The API key is read only from the environment / .env (ladder.llm.load_env); this module never prints or stores it."""
-import base64, hashlib, json, os, time
+import base64, hashlib, json, os, threading, time
 from dataclasses import dataclass, field
 
 from . import settings as ST
@@ -25,6 +25,8 @@ ENGINE_VERSION = '1.1'
 EFFORTS = ('low', 'medium', 'high', 'xhigh', 'max')
 FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 MAX_TOKENS_PER_CALL_FLOOR = 1024
+MAX_TOKENS_NON_STREAMING = 21000   # above this the SDK asks for streaming: a prompt file asking for more is streamed
+MAX_TOKENS_STREAMING = 64000
 
 
 class BudgetExceeded(Exception):
@@ -197,6 +199,8 @@ class Gateway:
     cost: float = 0.0
     pending: dict = field(default_factory=dict)
     _client_err: str = ''
+    by_stage: dict = field(default_factory=dict)        # tokens and USD per step, for the run page and the trial
+    _lock: object = field(default_factory=threading.Lock, repr=False)   # readers run in parallel (D-20 step 2)
 
     def _get_client(self):
         if self.client is None and not self._client_err:
@@ -223,7 +227,9 @@ class Gateway:
     def params(self, prompt, model, effort, question, images):
         content = [{'type': 'image', 'source': {'type': 'base64', 'media_type': mt, 'data': base64.standard_b64encode(b).decode()}}
                    for mt, b in images] + [{'type': 'text', 'text': question}]
-        return dict(model=model, max_tokens=max(MAX_TOKENS_PER_CALL_FLOOR, ST.get('llm', 'max_tokens')),
+        mt = prompt.get('max_tokens') or ST.get('llm', 'max_tokens')
+        cap = MAX_TOKENS_STREAMING if mt > MAX_TOKENS_NON_STREAMING else MAX_TOKENS_NON_STREAMING
+        return dict(model=model, max_tokens=min(cap, max(MAX_TOKENS_PER_CALL_FLOOR, mt)),
                     system=[{'type': 'text', 'text': standards_prefix(), 'cache_control': {'type': 'ephemeral'}},   # frozen, cached
                             {'type': 'text', 'text': prompt['system']}],                                         # per task, after the breakpoint
                     messages=[{'role': 'user', 'content': content}],
@@ -231,7 +237,12 @@ class Gateway:
 
     def _log(self, **row):
         row.setdefault('cost_usd', None)
-        self.store.log(row)
+        with self._lock:
+            self.store.log(row)
+            st = self.by_stage.setdefault(row.get('stage') or '-', dict(calls=0, tokens=0, cost_usd=0.0))
+            st['calls'] += 1
+            st['tokens'] += sum(int(row.get(k) or 0) for k in ('input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens'))
+            st['cost_usd'] = round(st['cost_usd'] + (row.get('cost_usd') or 0), 6)
 
     def ask(self, task, question, key_inputs, images=(), stage='', simple=False, drawing_content=False):
         """Ask Claude one question. images: [(media_type, bytes)]. drawing_content=True when the question text itself quotes the
@@ -259,12 +270,17 @@ class Gateway:
         if self.tokens >= cap or (usd and self.cost >= usd):
             raise BudgetExceeded(f'token budget reached ({self.tokens} of {cap} tokens, {self.cost:.2f} USD) - the remaining questions go to a person')
         p = self.params(prompt, model, effort, question, images)
+        if prompt.get('timeout_s') and hasattr(client, 'with_options'):     # long answers (the drafter) get more time
+            client = client.with_options(timeout=float(prompt['timeout_s']))
         t0 = time.time()
         try:
-            if ST.get('llm', 'use_fallbacks'):
-                msg = client.beta.messages.create(**p, betas=[FALLBACK_BETA], fallbacks='default')
+            extra = dict(betas=[FALLBACK_BETA], fallbacks='default') if ST.get('llm', 'use_fallbacks') else {}
+            api = client.beta.messages if extra else client.messages
+            if p['max_tokens'] > MAX_TOKENS_NON_STREAMING:          # long answers (the drafter): streamed, so no HTTP timeout
+                with api.stream(**p, **extra) as st:
+                    msg = st.get_final_message()
             else:
-                msg = client.messages.create(**p)
+                msg = api.create(**p, **extra)
         except Exception as e:           # SDK errors never contain the key
             self._log(**base, status='error', duration_ms=int(1000 * (time.time() - t0)), note=f'{type(e).__name__}: {str(e)[:200]}')
             return Answer('error', note=f'{type(e).__name__}: {str(e)[:300]}', key=k)
@@ -280,7 +296,8 @@ class Gateway:
         usage = self._usage(msg)
         served = getattr(msg, 'model', None) or base['model']
         cost = cost_usd(served, usage, batch=batch)
-        self.tokens += sum(usage.values()); self.cost += cost or 0
+        with self._lock:
+            self.tokens += sum(usage.values()); self.cost += cost or 0
         row = dict(base, model=served, batch=batch, duration_ms=ms, cost_usd=cost, **usage)
         stop = getattr(msg, 'stop_reason', None)
         if stop == 'refusal':
@@ -300,7 +317,8 @@ class Gateway:
         if errs:
             self._log(**row, status='invalid', note='; '.join(errs)[:300])
             return Answer('invalid', note='the answer did not have the agreed shape: ' + '; '.join(errs[:3]), key=k)
-        self.store.put(k, data, dict(base, model=served))
+        with self._lock:
+            self.store.put(k, data, dict(base, model=served))
         self._log(**row, status='answered')
         return Answer('answered', data, key=k)
 
@@ -337,4 +355,4 @@ class Gateway:
         return dict(calls=len(calls), answered=sum(c.get('status') == 'answered' for c in calls),
                     cache_hits=sum(bool(c.get('cache_hit')) for c in calls), refused=sum(c.get('status') == 'refused' for c in calls),
                     invalid=sum(c.get('status') == 'invalid' for c in calls), errors=sum(c.get('status') == 'error' for c in calls),
-                    tokens=self.tokens, cost_usd=round(self.cost, 4), pending=len(self.pending))
+                    tokens=self.tokens, cost_usd=round(self.cost, 4), pending=len(self.pending), by_stage=self.by_stage)

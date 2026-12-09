@@ -1,0 +1,102 @@
+"""Multi-agent run (D-20): the code checks around every Claude answer, and one whole run on the synthetic product with a
+scripted Claude (no key, no network). Needs LibreDWG (dwgread) for the run tests; skipped otherwise.
+Run from engine/:  python -m unittest tests.test_agents -v"""
+import copy, json, os, shutil, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from ladder import agents as AG, agent_trial as AT, entities as EN, gateway as G, settings as ST   # noqa: E402
+
+SYN = os.path.join(HERE, '..', 'products', '_example_synthetic')
+HAVE_DWG = bool(shutil.which('dwgread') or os.environ.get('LIBREDWG_HOME'))
+
+
+def ent_stub():
+    return dict(texts=[dict(id='N001', text='MATERIAL LIST\nTOP: CORE PANEL MDF 6 + MAHOGANY VENEER', at=None)],
+                dims=[dict(id='D001', value=610.0, text=None, at=[0, 0])],
+                groups=[dict(id='G3', w=610.0, h=610.0, box=[0, 0, 610, 610], seg_idx=[])])
+
+
+class Checks(unittest.TestCase):
+    def test_quote_must_be_in_the_cited_text(self):
+        texts = {t['id']: t for t in ent_stub()['texts']}
+        self.assertTrue(AG.check_quote(dict(text_id='N001', quote='core panel  mdf 6'), texts))      # case and spacing ignored
+        self.assertFalse(AG.check_quote(dict(text_id='N001', quote='MDF 9'), texts))                 # not written there
+        self.assertFalse(AG.check_quote(dict(text_id='N999', quote='MDF 6'), texts))                 # no such text
+
+    def test_numbers_must_match_a_dimension_or_an_extent(self):
+        e = ent_stub()
+        self.assertTrue(AG.check_number(610.4, 'dimension', 'D001', e))
+        self.assertFalse(AG.check_number(612, 'dimension', 'D001', e))
+        self.assertTrue(AG.check_number(610, 'extent', 'G3.w', e))
+        self.assertFalse(AG.check_number(457, 'extent', 'G3.h', e))
+        self.assertFalse(AG.check_number(610, 'extent', 'G9.w', e))
+
+    def test_the_product_on_the_drawing_is_never_its_own_pattern(self):
+        picked = AG.pick_examples('NI1-06261-2 NIGHTSTAND (SYNTHETIC TEST)', 'nightstand', 'BJS')
+        self.assertNotIn('NI1-06261', [e['code'] for e in picked])
+        self.assertEqual(picked[0]['code'], 'NI2-01041')                 # same type and buyer first
+        self.assertTrue(any(e['geo'] for e in picked))                   # and one pattern that shows the geometry format
+
+    def test_answer_changes_apply_to_a_copy(self):
+        bom = dict(parts=[dict(id='P1', name='side', role='side', T=15, W=400, L=500, qty=2, geo=[[0, 15, 0, 400, 0, 500]])])
+        c = AG.apply_answer(bom, dict(action='change_part', reason='drawn 520', change=dict(id='P1', T=None, W=None, L=520, qty=None, geo=None)))
+        self.assertEqual(c['parts'][0]['L'], 520); self.assertEqual(bom['parts'][0]['L'], 500)
+        a = AG.apply_answer(bom, dict(action='add_part', reason='x', part=dict(id='9', name='rail', role='rail', T=18, W=40, L=500, qty=1, mat='MX', geo=[[500, 0, 0, 40, 0, 18]])))
+        self.assertEqual(a['parts'][-1]['geo'], [[0, 500, 0, 40, 0, 18]])     # boxes put in order
+        self.assertIsNone(AG.apply_answer(bom, dict(action='not_a_part', reason='detail')))
+
+    def test_long_answers_are_streamed(self):
+        p = G.load_prompt('drafter')
+        self.assertGreater(G.Gateway().params(p, 'claude-opus-5-5', 'medium', 'q', [])['max_tokens'], G.MAX_TOKENS_NON_STREAMING)
+        self.assertLessEqual(G.Gateway().params(G.load_prompt('reader'), 'claude-opus-5-5', 'medium', 'q', [])['max_tokens'], G.MAX_TOKENS_NON_STREAMING)
+
+
+@unittest.skipUnless(HAVE_DWG, 'LibreDWG not installed')
+class OnTheSyntheticDrawing(unittest.TestCase):
+    def test_step1_finds_the_four_views_where_the_person_put_them(self):
+        from ladder import run_product as RP
+        tmp = tempfile.mkdtemp()
+        inv, segs, dj = RP.convert(os.path.join(SYN, 'synthetic_NI1.dwg'), tmp, lambda m: None)
+        ent, pngs = EN.write(tmp, dj, segs, inv)
+        self.assertEqual(len(ent['groups']), 4); self.assertEqual(len(pngs), 1)
+        plan_views = [dict(group='G3', name='front', axes=['X', 'Z'], sign=[1, 1]), dict(group='G4', name='side', axes=['Y', 'Z'], sign=[1, 1])]
+        views, problems = AG.make_views(plan_views, dict(W=610, D=457, H=610), ent, segs)
+        person = json.load(open(os.path.join(SYN, 'views.json')))['views']
+        self.assertEqual(problems, [])
+        for v in ('front', 'side'):
+            self.assertEqual([round(x, 1) for x in views[v]['origin']], person[v]['origin'])
+
+    def test_a_whole_draft_with_a_scripted_claude(self):
+        r = AT.run_variant('same-buyer', live=False)
+        self.assertIsNone(r['blocked'])
+        d = r['draft']
+        self.assertEqual(d['by'], 'claude'); self.assertFalse(d['accepted'])
+        self.assertEqual(d['resolve_kept'], 2)                            # the two parts left out of the draft came back
+        self.assertGreater(d['resolve_undone'], 0)                        # duplicates were tried and undone
+        self.assertLessEqual(d['unexplained_left'], 2)                    # only the two label boxes (not parts) remain
+        self.assertIn('2 readers', r['usage']['by_stage'])
+        self.assertGreaterEqual(r['score']['agg']['part'], 0.9)
+        out = os.path.join(SYN, 'out_agents_same-buyer')
+        facts = json.load(open(os.path.join(out, 'facts.json')))
+        self.assertEqual(len(facts['dropped']), 1)                       # the misquoted slide was dropped
+        plan = json.load(open(os.path.join(out, 'plan.json')))
+        self.assertEqual(plan['size'], dict(W=610, D=457, H=610))
+        self.assertTrue(any('Hc' in u for u in plan['unchecked']))       # a number with the wrong evidence stays unchecked
+        shutil.rmtree(out, ignore_errors=True)
+
+    def test_no_draft_while_drawing_content_is_off(self):
+        from ladder import run_product as RP
+        tmp = tempfile.mkdtemp()
+        j = json.load(open(os.path.join(SYN, 'product.json')))
+        job = dict(name='t', dwg=os.path.join(SYN, j['dwg']), out=os.path.join(tmp, 'out'), buyer_table=j['buyer_table'], price_book=j['price_book'])
+        jp = os.path.join(tmp, 'product.json'); json.dump(job, open(jp, 'w'))
+        d = json.load(open(ST.DEFAULT_PATH)); d.setdefault('llm', {})['send_drawing_content'] = False
+        sp = os.path.join(tmp, 's.json'); json.dump(d, open(sp, 'w'))
+        S = RP.run(jp, settings=sp, use_llm=True, gateway=G.Gateway(client=AT.ScriptedClaude(json.load(open(os.path.join(SYN, j['bom']))))))
+        self.assertIn('send_drawing_content', S['blocked'])
+        self.assertIsNone(S.get('draft'))
+
+
+if __name__ == '__main__':
+    unittest.main()

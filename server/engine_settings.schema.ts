@@ -357,6 +357,20 @@ const schema = {
       "min": null,
       "max": null,
       "meaning": "true = if Claude declines a request, the API retries it on another model (server-side fallback)."
+    },
+    "agents": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "true = a run with a DWG but no parts file asks the agents (readers, planner, drafter, resolver; D-20) to draft the breakdown. Needs send_drawing_content."
+    },
+    "resolve_rounds": {
+      "type": "number",
+      "default": 2,
+      "min": 0,
+      "max": 5,
+      "meaning": "Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves."
     }
   },
   "gate": {

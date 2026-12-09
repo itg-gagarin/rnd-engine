@@ -48,6 +48,7 @@ def apply(bom, buyer, Finding):
             except Exception as e:
                 continue
             old = p[h['field']]
+            if not isinstance(new, (int, float)): continue      # the habit needs a layout number this product does not have
             new = round(new, 1)
             dual.append(dict(part=p['name'], field=h['field'], drawn_cost=old, rnd_style=new, habit=h['text'], seen_on=h['seen_on']))
             if abs(new - old) < ST.get('habits', 'ignore_below_mm'): continue

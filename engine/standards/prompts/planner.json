@@ -1,0 +1,209 @@
+{
+  "_about": "Step 3 of the multi-agent run (D-20): which group is which view, and 10-15 key numbers, each tied to a dimension or a group's measured extent. The engine checks every number against the drawing.",
+  "version": "planner-1",
+  "max_tokens": 8000,
+  "system": "You plan the costing of one furniture product from its drawing. You get the drawn groups (id, width w and height h in drawing units = mm, the dimensions and texts inside), every dimension (id, measured value, written text), the readers' checked facts and their guesses of what each group shows, and the sheet pictures. Product axes: X across the width from the left, Y from the front backwards, Z up from the floor. 1) Choose the views: for each group that shows the whole product or a full section, give its name (front, side, plan, section), its axes (front: [X, Z]; side: [Y, Z]; plan: [X, Y]) and the sign of each axis on the paper (+1 when the product axis grows to the right / upwards on the paper, -1 when it grows to the left / downwards). A side view seen from the right has Y growing to the left on paper in first-angle projection; check with the drawn parts. A plan drawn as a cut (a section seen from above, the top removed) gets zrange [z0, z1]: the height band it shows, e.g. [0, 572] below a top at 572; a plan of the whole product gets null; front and side views get null. Leave out details, title blocks and frames. 2) Give the overall size W, D, H and 10-15 key numbers that decide the construction (top thickness, leg or base height, carcass height, inside width and depth, drawer faces and depths, frame thicknesses). Every number needs evidence: 'dimension' with the dimension id when a dimension shows it, or 'extent' with ref 'G3.w' or 'G3.h' when it is the measured width or height of a group. Never give a number you cannot tie to a dimension or an extent; ask instead. 3) Write questions for R&D for anything the drawing does not settle.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "product_type": {
+        "type": "string"
+      },
+      "views": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "group": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string",
+              "enum": [
+                "front",
+                "side",
+                "plan",
+                "section"
+              ]
+            },
+            "axes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "X",
+                  "Y",
+                  "Z"
+                ]
+              }
+            },
+            "sign": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "enum": [
+                  -1,
+                  1
+                ]
+              }
+            },
+            "zrange": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "group",
+            "name",
+            "axes",
+            "sign",
+            "zrange"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "size": {
+        "type": "object",
+        "properties": {
+          "W": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number"
+              },
+              "evidence": {
+                "type": "string",
+                "enum": [
+                  "dimension",
+                  "extent"
+                ]
+              },
+              "ref": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "evidence",
+              "ref"
+            ],
+            "additionalProperties": false
+          },
+          "D": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number"
+              },
+              "evidence": {
+                "type": "string",
+                "enum": [
+                  "dimension",
+                  "extent"
+                ]
+              },
+              "ref": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "evidence",
+              "ref"
+            ],
+            "additionalProperties": false
+          },
+          "H": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number"
+              },
+              "evidence": {
+                "type": "string",
+                "enum": [
+                  "dimension",
+                  "extent"
+                ]
+              },
+              "ref": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "evidence",
+              "ref"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "W",
+          "D",
+          "H"
+        ],
+        "additionalProperties": false
+      },
+      "key_numbers": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "type": "number"
+            },
+            "evidence": {
+              "type": "string",
+              "enum": [
+                "dimension",
+                "extent"
+              ]
+            },
+            "ref": {
+              "type": "string"
+            },
+            "why": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "value",
+            "evidence",
+            "ref",
+            "why"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "questions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "product_type",
+      "views",
+      "size",
+      "key_numbers",
+      "questions"
+    ],
+    "additionalProperties": false
+  },
+  "timeout_s": 300
+}

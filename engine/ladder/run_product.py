@@ -132,7 +132,8 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     if use_llm:
         gw = gateway or Gateway(store=FileStore(os.path.join(ROOT, '.llm_cache', 'answers.json'), os.path.join(out, 'llm_calls.json')))
     # ---------------- stage 0b (step 2): read the notes and pictures once; suggestions for the person who acknowledges them
-    if gw is not None and inv:
+    agents_on = bom is None and not J.get('key_numbers') and ST.get('llm', 'agents') and ST.get('llm', 'send_drawing_content')
+    if gw is not None and inv and not agents_on:        # the agents' readers (D-20 step 2) read the notes themselves
         from . import notes_reader as NR
         try:
             n2 = NR.read(inv, gw, dwg_sha)
@@ -159,6 +160,23 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                             ' - add them to standards/templates (pull request + holdout gate), or upload a parts file')
             return finish()
         bom = g['bom']
+    # ---------------- multi-agent run (D-20): a DWG alone -> readers, planner, drafter, resolve loop; the result is a draft
+    if bom is None and gw is not None and inv and dwg_json and ST.get('llm', 'agents') and ST.get('llm', 'send_drawing_content'):
+        from . import agents as AG
+        try:
+            d = AG.run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=views, res=res, cres=cres)
+        except BudgetExceeded as e:
+            S['blocked'] = f'Claude: {e}'; return finish()
+        for k, v in d['stages'].items(): done(k, **v)
+        S['questions'] = d['questions']
+        if d.get('blocked'):
+            S['blocked'] = d['blocked']; return finish()
+        S['draft'] = d['draft']; bom = d['bom']; views = d['views']
+        json.dump(dict(views=views), open(os.path.join(out, 'views_draft.json'), 'w'), indent=1)
+    if bom is None and not J.get('key_numbers') and gw is not None and ST.get('llm', 'agents') and not ST.get('llm', 'send_drawing_content'):
+        S['blocked'] = ('no parts file: drafting the breakdown with Claude (D-20) sends the drawing to Claude, which is off '
+                        '(llm.send_drawing_content, D-02 amendment waiting for the DX lead) - upload a parts file instead')
+        return finish()
     if bom is None and gw is not None and inv:
         from . import generate as GEN
         try:
@@ -212,7 +230,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     else:
         sug = None
         done('3-4 redraw and reconcile', skipped='no views file or no DWG: the parts were NOT checked against the drawing')
-    if stage4_block and gw is not None:
+    if stage4_block and gw is not None and not S.get('draft'):      # a draft already had its resolve loop (D-20 step 5)
         from . import exceptions as EX
         try:
             e6 = EX.ask(EX.items(clo, rows6), views, segs, b, gw, dwg_sha, labels=(inv or {}).get('labelled_dims') or [])
@@ -220,7 +238,12 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
             S['blocked'] = f'Claude: {e}'; return finish()
         json.dump(e6, open(os.path.join(out, 'exception_proposals.json'), 'w'), indent=1, default=str)
         done('6 exceptions (Claude)', status=e6['status'], asked=e6.get('asked', 0), proposals=len(e6['proposals']), **({'note': '; '.join(e6['notes'])} if e6.get('notes') else {}))
-    if stage4_block:
+    if stage4_block and S.get('draft'):
+        # a Claude draft is costed even with items left unexplained: they are listed as questions and flags, the costing is a
+        # proposal a person accepts (D-20). A person's own parts file still stops here until every item is explained.
+        flags += [dict(sev='FLAG', code='D20', msg=f'draft: drawn item not explained by any part - {x}', part=None) for x in stage4_block]
+        S['draft']['unexplained_left'] = len(stage4_block)
+    elif stage4_block:
         STU.write(out, b, views, segs, rec_parts, flags, log_all, checked=True)
         S['blocked'] = f"stage 4: {len(stage4_block)} unexplained items - add the missing part or write a resolution: " + '; '.join(stage4_block[:12])
         return finish()

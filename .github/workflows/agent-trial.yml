@@ -1,0 +1,72 @@
+# Cost and effectiveness trial of the multi-agent run (D-20) on the SYNTHETIC product only: no buyer drawing is sent.
+# Start: GitHub > Actions > agent-trial > Run workflow. Needs the ANTHROPIC_API_KEY secret for mode "live".
+# The log and the job summary show calls, tokens and USD per step and the score against the synthetic R&D sheet;
+# never the key. The drafted parts files of the synthetic product are kept as an artifact for 7 days.
+name: agent-trial
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: live (real Claude calls, costs money) or estimate (scripted, free)
+        type: choice
+        options: [live, estimate]
+        default: live
+      variant:
+        description: which known parts files the drafter may use as its pattern
+        type: choice
+        options: [both, same-buyer, other-buyer]
+        default: both
+permissions:
+  contents: read
+concurrency:
+  group: agent-trial
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: DWG reader (LibreDWG 0.13.3, cached after the first run)
+        id: ldwg
+        uses: actions/cache@v4
+        with:
+          path: ~/libredwg
+          key: libredwg-0.13.3-ubuntu-24.04
+      - name: Build LibreDWG (only when not cached)
+        if: steps.ldwg.outputs.cache-hit != 'true'
+        run: |
+          t=$(mktemp -d)
+          git clone -q --depth 1 --branch 0.13.3 https://github.com/LibreDWG/libredwg.git "$t/src"
+          cd "$t/src" && git submodule update --init --depth 1 jsmn && mkdir -p b && cd b
+          cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/libredwg" >/dev/null
+          make -j"$(nproc)" >/dev/null && make install >/dev/null
+      - name: LibreOffice (recalculates the MBF)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-calc >/dev/null
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: engine/requirements.txt
+      - run: pip install -q -r engine/requirements.txt
+      - name: Run the trial
+        working-directory: engine
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODE: ${{ inputs.mode }}
+          VARIANT: ${{ inputs.variant }}
+        run: |
+          export LIBREDWG_HOME="$HOME/libredwg"
+          flag=""; [ "$MODE" = "live" ] && flag="--live"
+          python -m ladder.agent_trial $flag --variant "$VARIANT" | tee trial.txt
+          { echo '### Multi-agent trial ('"$MODE"')'; echo '```'; tail -n 40 trial.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the trial files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-trial-${{ inputs.mode }}
+          retention-days: 7
+          path: |
+            engine/products/_example_synthetic/agent_trial.json
+            engine/products/_example_synthetic/out_agents_*/*.json
+            engine/products/_example_synthetic/out_agents_*/*.png
+            engine/products/_example_synthetic/out_agents_*/MBF_costing.xlsx

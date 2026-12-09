@@ -1,0 +1,207 @@
+"""Cost and effectiveness trial of the multi-agent run (D-20) on the SYNTHETIC product only (no buyer drawing is sent).
+
+  python -m ladder.agent_trial                  estimate, no key: a scripted Claude gives the reference answers, and the
+                                                tokens are estimated from what WOULD be sent (text at 3.2 characters per
+                                                token, pictures at width x height / 784, at most 4,784)
+  python -m ladder.agent_trial --live           real calls through the gateway (needs ANTHROPIC_API_KEY); real tokens and USD
+  --variant same-buyer | other-buyer | both     which known parts files the drafter may use as its pattern:
+                                                same-buyer = NI2 + DR1 (BJS, as NI1); other-buyer = AW 4050 only
+
+What it reports, per variant: calls, tokens and USD per step and in total, minutes, and how good the draft is:
+  the score against the product's R&D sheet (identified / size / part, as ladder.score), the price difference against
+  R&D, beside the same scores for the hand-written parts file; the parts drafted; lines left unexplained; changes the
+  resolve loop kept and undid. The synthetic DWG was drawn FROM a parts list, so it is an easy drawing: read the
+  result as a best case for real buyer drawings, not as accuracy.
+Writes products/_example_synthetic/out_agents_<variant>/ and agent_trial.json beside it."""
+import argparse, copy, io, json, os, re, shutil, sys, time
+
+from . import settings as ST
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+PRODUCT = os.path.join(ROOT, 'products', '_example_synthetic', 'product.json')
+VARIANTS = {'same-buyer': ['NI2-01041', 'DR1-06261'], 'other-buyer': ['AW 4050']}
+CHARS_PER_TOKEN = 3.2
+
+
+# ------------------------------------------------------------------ scripted Claude (estimate mode and tests)
+def _img_tokens(b):
+    from PIL import Image
+    w, h = Image.open(io.BytesIO(b)).size
+    s = min(1.0, 2576 / max(w, h))
+    return min(4784, int(w * s * h * s / 784))
+
+
+class ScriptedClaude:
+    """Answers each agent task with the reference answer for the synthetic product, and records the size of every request.
+    ref: the hand-written parts file; missing: part ids left out of the draft so the resolve loop has work to do."""
+
+    def __init__(self, ref, missing=('P28', 'P45'), thinking_factor=0.0):
+        from types import SimpleNamespace as NS
+        self.NS, self.ref, self.missing, self.tf = NS, ref, set(missing), thinking_factor
+        self.requests, self.prefix_seen = [], set()
+        self.beta = NS(messages=NS(create=self._create, stream=self._stream))
+        self.messages = NS(create=self._create, stream=self._stream)
+
+    def _stream(self, **kw):
+        msg = self._create(**kw)
+
+        class _S:
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+            def get_final_message(s): return msg
+        return _S()
+
+    def with_options(self, **kw):
+        return self
+
+    def _task(self, kw):
+        t = kw['system'][1]['text']
+        for name, key in (('reader', 'ONE sheet'), ('planner', 'You plan the costing'), ('drafter', 'You draft the parts'), ('resolver', 'ONE such item')):
+            if key in t: return name
+        return 'other'
+
+    def answer(self, task, kw):
+        q = ''.join(c.get('text', '') for c in kw['messages'][0]['content'] if c['type'] == 'text')
+        ref = self.ref
+        if task == 'reader':
+            return dict(facts=[dict(kind='material', statement='top: MDF 6 core with mahogany veneer', value='MDF 6', text_id='N001', quote='CORE PANEL MDF 6 + MAHOGANY VENEER'),
+                               dict(kind='material', statement='front frame in solid mahogany', value='solid mahogany', text_id='N001', quote='FRONT FRAME SOLID MAHOGANY'),
+                               dict(kind='hardware', statement='bolts JCBC M6 x 35', value='M6 x 35', text_id='N002', quote='BAUT JCBC M6 x 35'),
+                               dict(kind='hardware', statement='slide 35 x 350', value='35 x 350', text_id='N002', quote='SLIDE 35 X 999')],      # a wrong quote: must be dropped
+                        groups=[dict(id='G1', shows='plan', note='base cut'), dict(id='G2', shows='plan', note='case cut'),
+                                dict(id='G3', shows='front', note=''), dict(id='G4', shows='side', note='')], unreadable=None)
+        if task == 'planner':
+            return dict(product_type='nightstand',
+                        views=[dict(group='G3', name='front', axes=['X', 'Z'], sign=[1, 1], zrange=None), dict(group='G4', name='side', axes=['Y', 'Z'], sign=[1, 1], zrange=None),
+                               dict(group='G2', name='plan', axes=['X', 'Y'], sign=[1, 1], zrange=[0, 572]), dict(group='G1', name='plan', axes=['X', 'Y'], sign=[1, 1], zrange=[0, 380])],
+                        size=dict(W=dict(value=610, evidence='extent', ref='G3.w'), D=dict(value=457, evidence='extent', ref='G4.w'), H=dict(value=610, evidence='extent', ref='G3.h')),
+                        key_numbers=[dict(name='Hc', value=192, evidence='extent', ref='G3.h', why='a wrong reference: must stay unchecked')], questions=['top thickness 38: confirm'])
+        if task == 'drafter':
+            keep = ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'fin', 'visible', 'evidence', 'note', 'geo', 'veneer', 'shape')
+            parts = [dict({k: p.get(k) for k in keep}, asm=p.get('asm') or '', geo=p.get('geo') or [], evidence=p.get('evidence') or 'P', note=p.get('note') or '',
+                          visible=bool(p.get('visible')), fin=p.get('fin')) for p in ref['parts'] if p['id'] not in self.missing]
+            return dict(parts=parts, hardware=[dict(name=h[0], qty=h[1], source=h[3] or '') for h in ref['hardware']], carton=ref['carton'],
+                        finishing=ref.get('finishing'), finishing_system=ref.get('finishing_system'), material_note=ref.get('material_note'),
+                        notes_ack=[dict(id=k, text=v) for k, v in ref['notes_ack'].items()], questions=['drawer box depth: confirm'],
+                        layout=dict({k: ref['layout'].get(k) for k in ('top_T', 'feet_H', 'Hc', 'W_in', 'D_in', 'front_frame_T', 'case_label', 'top_side_frame_W', 'top_W')}, n_posts=ref['layout'].get('n_posts', 0),
+                                    drawer_from=ref['layout'].get('drawer_from', 'rule'), base_corner_blocks=bool(ref['layout'].get('base_corner_blocks')),
+                                    drawers=[{k: dr.get(k) for k in ('face_W', 'face_H', 'box_depth', 'n', 'box_W_confirm', 'box_H_confirm')} for dr in ref['layout'].get('drawers', [])]))
+        if task == 'resolver':
+            miss = [p for p in ref['parts'] if p['id'] in self.missing and p.get('geo')]
+            it = json.loads(re.search(r'Item: (\{.*\})', q).group(1))
+            ctr = {k: (sum(v) / 2 if isinstance(v, list) else v) for k, v in it['at'].items()}
+
+            def dist(p):        # nearest drawn box of a missing part to the item, in the view's two axes
+                ix = {'X': 0, 'Y': 1, 'Z': 2}
+                return min(sum(max(b[2 * ix[k]] - c, 0, c - b[2 * ix[k] + 1]) for k, c in ctr.items()) for b in p['geo'])
+            miss = [p for p in miss if dist(p) <= 30]
+            if miss:
+                p = min(miss, key=dist)
+                return dict(action='add_part', reason='drawn outline matches a missing part', kind=None, question=None, change=None,
+                            part={k: p.get(k) for k in ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'fin', 'visible', 'evidence', 'note', 'geo', 'veneer', 'shape')})
+            return dict(action='not_a_part', reason='detail box', kind='detail', question=None, change=None, part=None)
+        return {}
+
+    def _create(self, **kw):
+        task = self._task(kw)
+        data = self.answer(task, kw)
+        text = json.dumps(data)
+        prefix = kw['system'][0]['text']
+        rest = kw['system'][1]['text'] + ''.join(c.get('text', '') for c in kw['messages'][0]['content'] if c['type'] == 'text')
+        imgs = sum(_img_tokens(__import__('base64').b64decode(c['source']['data'])) for c in kw['messages'][0]['content'] if c['type'] == 'image')
+        pre = int(len(prefix) / CHARS_PER_TOKEN)
+        cw = pre if kw['model'] not in self.prefix_seen else 0
+        cr = 0 if cw else pre
+        self.prefix_seen.add(kw['model'])
+        inp = int(len(rest) / CHARS_PER_TOKEN) + imgs
+        out = int(len(text) / CHARS_PER_TOKEN * (1 + self.tf))
+        self.requests.append(dict(task=task, input=inp, images=imgs, out=out, cache_write=cw, cache_read=cr, max_tokens=kw['max_tokens']))
+        NS = self.NS
+        return NS(content=[NS(type='text', text=text)], stop_reason='end_turn', model=kw['model'], stop_details=None,
+                  usage=NS(input_tokens=inp, output_tokens=out, cache_read_input_tokens=cr, cache_creation_input_tokens=cw))
+
+
+# ------------------------------------------------------------------ one trial run
+def trial_settings(path, live):
+    s = json.load(open(ST.DEFAULT_PATH, encoding='utf-8'))
+    s.setdefault('llm', {})
+    s['llm'].update(send_drawing_content=True, agents=True, cache_answers=live, max_tokens_per_run=600000)
+    if not s['llm'].get('budget_usd_per_run'): s['llm']['budget_usd_per_run'] = 10       # a hard stop for the trial
+    json.dump(s, open(path, 'w'), indent=1)
+    return path
+
+
+def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT):
+    from . import run_product as RP
+    from .gateway import FileStore, Gateway
+    base = os.path.dirname(product)
+    J = json.load(open(product, encoding='utf-8'))
+    out = os.path.join(base, f'out_agents_{variant}')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(os.path.join(out, 'work'), exist_ok=True)
+    job = {k: v for k, v in J.items() if k not in ('bom', 'views', 'resolutions', 'prediction')}
+    job.update(out=os.path.basename(out), drafter_examples=VARIANTS[variant], name=J['name'] + f' - agents ({variant})')
+    jp = os.path.join(base, f'product_agents_{variant}.json')
+    json.dump(job, open(jp, 'w'), indent=1)
+    sp = trial_settings(os.path.join(out, 'trial_settings.json'), live)
+    client = None
+    if not live:
+        client = ScriptedClaude(json.load(open(os.path.join(base, J['bom']), encoding='utf-8')), thinking_factor=thinking_factor)
+    gw = Gateway(store=FileStore(os.path.join(out, 'answers.json'), os.path.join(out, 'llm_calls.json')), client=client)
+    t0 = time.time()
+    try:
+        S = RP.run(jp, settings=sp, use_llm=True, gateway=gw)
+    finally:
+        os.remove(jp)
+    return dict(variant=variant, mode='live' if live else 'estimate', minutes=round((time.time() - t0) / 60, 2), blocked=S.get('blocked'),
+                usage=gw.summary(), score=S.get('score'), draft=S.get('draft'), questions=len(S.get('questions') or []),
+                stages={k: v for k, v in S['stages'].items() if k.startswith(('1 ', '2 ', '3 ', '4 ', '5 '))})
+
+
+def baseline(product=PRODUCT):
+    """The hand-written parts file's own score (no Claude): the bar the draft is compared with."""
+    p = os.path.join(os.path.dirname(product), 'out', 'run_summary.json')
+    if not os.path.exists(p):
+        from . import run_product as RP
+        RP.run(product)
+    S = json.load(open(p, encoding='utf-8'))
+    return dict(score=S.get('score'))
+
+
+def table(rep):
+    L = []
+    b = (rep['baseline'].get('score') or {})
+    ba, bp = b.get('agg') or {}, (b.get('price') or {}).get('selling') or {}
+    L.append(f"Hand-written parts file: part {ba.get('part')}, size {ba.get('size')}, identified {ba.get('identified')}, selling price vs R&D {bp.get('diff_pct')} %")
+    for r in rep['runs']:
+        u = r['usage']; s = r.get('score') or {}; a = s.get('agg') or {}; pr = (s.get('price') or {}).get('selling') or {}
+        L.append(f"\n[{r['variant']}] {r['mode']}: {u['calls']} calls, {u['tokens']:,} tokens, {u['cost_usd']:.3f} USD, {r['minutes']} min"
+                 + (f"  BLOCKED: {r['blocked']}" if r['blocked'] else ''))
+        for st, v in sorted(u['by_stage'].items()):
+            L.append(f"   {st:<28} {v['calls']:>3} calls {v['tokens']:>9,} tokens {v['cost_usd']:>8.4f} USD")
+        d = r.get('draft') or {}
+        L.append(f"   draft: {d.get('parts')} parts, patterns {d.get('patterns')}, resolve kept {d.get('resolve_kept')} / undid {d.get('resolve_undone')}, "
+                 f"unexplained left {d.get('unexplained_left')}, questions {r['questions']}")
+        if a: L.append(f"   score vs R&D: part {a.get('part')}, size {a.get('size')}, identified {a.get('identified')}, precision {a.get('precision')}; selling price vs R&D {pr.get('diff_pct')} %")
+    return '\n'.join(L)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--live', action='store_true'); ap.add_argument('--variant', default='both', choices=['same-buyer', 'other-buyer', 'both'])
+    ap.add_argument('--thinking-factor', type=float, default=0.0, help='estimate only: thinking tokens as a multiple of the answer')
+    a = ap.parse_args(argv)
+    from .llm import load_env
+    load_env()
+    if a.live and not os.environ.get('ANTHROPIC_API_KEY'):
+        raise SystemExit('ANTHROPIC_API_KEY is not set (GitHub secret, or python -m ladder.setkey on a computer)')
+    variants = list(VARIANTS) if a.variant == 'both' else [a.variant]
+    rep = dict(baseline=baseline(), runs=[run_variant(v, a.live, a.thinking_factor) for v in variants],
+               note='synthetic product only; the DWG was drawn from a parts list (an easy drawing): a best case, not accuracy')
+    json.dump(rep, open(os.path.join(os.path.dirname(PRODUCT), 'agent_trial.json'), 'w'), indent=1, default=str)
+    print(table(rep))
+    return rep
+
+
+if __name__ == '__main__':
+    main()

@@ -20,3 +20,6 @@ dist/
 .vercel/
 # Claude answer cache for command-line runs (D-14)
 engine/.llm_cache/
+engine/products/*/out_agents_*/
+engine/products/*/product_agents_*.json
+engine/products/*/agent_trial.json

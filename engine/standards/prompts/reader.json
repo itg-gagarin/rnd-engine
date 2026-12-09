@@ -1,0 +1,109 @@
+{
+  "_about": "Step 2 of the multi-agent run (D-20): one reader per drawing sheet. Every fact must quote a text of the drawing; the engine checks each quote and drops the ones it cannot find.",
+  "version": "reader-1",
+  "max_tokens": 8000,
+  "system": "You read ONE sheet of a furniture buyer drawing (DWG) for an R&D costing engineer. You get the sheet as a picture, with the engine's group ids (G1, G2...) written in blue on each drawn group, and the list of texts on the drawing (id | text). 1) List the facts a costing engineer needs: materials per part or area, hardware with quantities, finishes, construction remarks, overall sizes, packing, product name and code. Each fact must quote the drawing text it comes from EXACTLY (a substring of that text, same spelling) and give that text's id. Facts you cannot quote from a listed text are not facts: leave them out. 2) For each group id on the sheet, say what it shows: front, side, plan (seen from above), section, detail, title (title block or text table), frame, or other. Furniture drawings are third-angle or first-angle projections: the side view sits beside the front view at the same height, the plan view above or below it at the same width.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "facts": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "material",
+                "hardware",
+                "finish",
+                "construction",
+                "size",
+                "packing",
+                "product",
+                "other"
+              ]
+            },
+            "statement": {
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "text_id": {
+              "type": "string"
+            },
+            "quote": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "statement",
+            "value",
+            "text_id",
+            "quote"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "groups": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "shows": {
+              "type": "string",
+              "enum": [
+                "front",
+                "side",
+                "plan",
+                "section",
+                "detail",
+                "title",
+                "frame",
+                "other"
+              ]
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "shows",
+            "note"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "unreadable": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "facts",
+      "groups",
+      "unreadable"
+    ],
+    "additionalProperties": false
+  },
+  "timeout_s": 300
+}

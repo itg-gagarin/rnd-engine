@@ -82,6 +82,8 @@ SPEC = {
         'send_drawing_content': (False, None, None, 'true = notes, embedded pictures and crops of the drawing may be sent to Claude (D-02 amendment; needs the DX lead).'),
         'cache_answers': (True, None, None, 'true = an answer is reused when the same question is asked about the same files and versions (no second call).'),
         'use_fallbacks': (True, None, None, 'true = if Claude declines a request, the API retries it on another model (server-side fallback).'),
+        'agents': (True, None, None, 'true = a run with a DWG but no parts file asks the agents (readers, planner, drafter, resolver; D-20) to draft the breakdown. Needs send_drawing_content.'),
+        'resolve_rounds': (2, 0, 5, 'Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves.'),
     },
     'gate': {
         'max_mean_drop_points': (2, 0, 20, 'Merge gate: the development set\'s mean part and size scores may fall at most this many points.'),

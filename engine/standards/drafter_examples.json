@@ -1,0 +1,29 @@
+{
+  "_about": "Known parts files the drafter (D-20 step 4) may use as patterns. The drafter never uses a product whose code appears on the drawing being costed (no in-sample copying). Paths are relative to engine/.",
+  "examples": [
+    {
+      "code": "NI2-01041",
+      "type": "nightstand",
+      "buyer": "BJS",
+      "file": "products/ni2_01041/bom_final.json"
+    },
+    {
+      "code": "AW 4050",
+      "type": "nightstand",
+      "buyer": "AW",
+      "file": "products/aw4050/bom_pass4.json"
+    },
+    {
+      "code": "NI1-06261",
+      "type": "nightstand",
+      "buyer": "BJS",
+      "file": "products/ni1_06261/bom_final_v06.json"
+    },
+    {
+      "code": "DR1-06261",
+      "type": "dresser",
+      "buyer": "BJS",
+      "file": "products/dr1_06261/bom_final_v09.json"
+    }
+  ]
+}

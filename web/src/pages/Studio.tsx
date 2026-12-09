@@ -15,8 +15,29 @@ interface BPart { id: string; asm: string | null; name: string; role: string; T:
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
 interface CLine { kind: string; name: string; asm?: string | null; material_usd: number | null; finishing_usd: number | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
 interface Costing { lines: CLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
-interface Detail { run: { id: number; status: string; until_stage: number; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
-  outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string } }
+interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
+  outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string }; llm_calls: LlmCall[] }
+interface LlmCall { stage: string; task: string; status: string; cache_hit: boolean; input_tokens: number; cache_read_tokens: number; cache_write_tokens: number; output_tokens: number; cost_usd: number | null }
+interface Draft { by: string; accepted: boolean; accepted_by?: string; patterns: string[]; parts: number; unexplained_left: number; resolve_kept: number; resolve_undone: number }
+
+/** Tokens and USD of a run's Claude calls, per step (from the usage log in Neon, D-15). */
+function Spend({ calls }: { calls: LlmCall[] }) {
+  if (!calls.length) return null;
+  const tok = (c: LlmCall) => c.input_tokens + c.cache_read_tokens + c.cache_write_tokens + c.output_tokens;
+  const by: Record<string, { n: number; t: number; usd: number }> = {};
+  for (const c of calls) { const k = c.stage.replace(/ round \d+$/, ''); const x = (by[k] ||= { n: 0, t: 0, usd: 0 }); x.n++; x.t += tok(c); x.usd += c.cost_usd || 0; }
+  const total = Object.values(by).reduce((a, x) => ({ n: a.n + x.n, t: a.t + x.t, usd: a.usd + x.usd }), { n: 0, t: 0, usd: 0 });
+  return (
+    <div>
+      <h5><span>Claude spend</span><span>{total.usd.toFixed(3)} USD</span></h5>
+      <div className="spend">
+        <span className="h">Step</span><span className="h n">Calls</span><span className="h n">Tokens</span><span className="h n">USD</span>
+        {Object.entries(by).map(([k, x]) => <span key={k} style={{ display: 'contents' }}><span>{k}</span><span className="n">{x.n}</span><span className="n">{x.t.toLocaleString()}</span><span className="n">{x.usd.toFixed(4)}</span></span>)}
+        <span><b>Total</b></span><span className="n">{total.n}</span><span className="n"><b>{total.t.toLocaleString()}</b></span><span className="n"><b>{total.usd.toFixed(4)}</b></span>
+      </div>
+    </div>
+  );
+}
 
 const usd = (v: number | null | undefined, d = 2) => (v == null ? '-' : `${v.toFixed(d)}`);
 const lvKey = (l: Level | null) => (l === 'not checked' ? 'nc' : l || 'nc');
@@ -72,7 +93,14 @@ export function Studio({ me }: { me: Me }) {
   const asms = [...new Set(shown.map((p) => p.asm || 'Loose parts'))];
   const sp = bd?.parts.find((p) => p.id === sel) || null;
   const lineCost = (pid: string) => { const l = partCost[pid]; return l ? (l.material_usd || 0) + (l.finishing_usd || 0) : null; };
-  const step: 'read' | 'rules' | 'redraw' | 'done' = run.status === 'queued' ? 'read' : run.status === 'running' ? 'rules' : 'done';
+  const step: 'queued' | 'running' | 'done' = run.status === 'queued' ? 'queued' : run.status === 'running' ? 'running' : 'done';
+  const draft: Draft | undefined = run.summary?.draft;
+  const questions: string[] = run.summary?.questions || [];
+  const canAccept = me.permissions.includes('products.edit');
+  const accept = async () => {
+    setError('');
+    try { await api(`/runs/${run.id}/accept-draft`, { method: 'POST' }); await load(); } catch (e) { setError((e as Error).message); }
+  };
 
   return (
     <div>
@@ -94,13 +122,22 @@ export function Studio({ me }: { me: Me }) {
         <Link to={`/runs/${run.id}`} className="muted" style={{ fontSize: 12.5 }}>Run details →</Link>
       </div>
       {error && <div className="blockbar failed"><span>{error}</span></div>}
+      {draft && (
+        <div className="draftbar">
+          <span><b>Claude draft.</b> {draft.parts} parts drafted from the drawing, patterned on {draft.patterns.join(', ') || 'no known product'};
+            the drawing check kept {draft.resolve_kept} fixes and undid {draft.resolve_undone}; {draft.unexplained_left} drawn item{draft.unexplained_left === 1 ? '' : 's'} still unexplained.</span>
+          <span className="sp" />
+          {draft.accepted ? <span className="muted">Accepted{draft.accepted_by ? ` by ${draft.accepted_by}` : ''}: it is now this product's parts file.</span>
+            : canAccept && <button onClick={accept}>Accept as this product's parts file</button>}
+        </div>
+      )}
       {run.status === 'blocked' && <div className="blockbar"><span><b>Needs a person.</b> {run.blocked_reason}</span><Link to={`/runs/${run.id}`}><button>Resolve</button></Link></div>}
       {run.status === 'failed' && <div className="blockbar failed"><span><b>Failed.</b> {run.error}</span><Link to={`/runs/${run.id}`}>Details</Link></div>}
 
       {active ? (
         <div className="state">
           <h2>{run.status === 'queued' ? 'Waiting for the engine' : 'The engine is working'}</h2>
-          <p className="muted">{run.status === 'queued' ? run.dispatch_note : 'Usually 1-3 minutes. This page updates by itself.'}</p>
+          <p className="muted">{run.status === 'queued' ? run.dispatch_note : run.use_llm ? 'With Claude drafting, usually 5-10 minutes. This page updates by itself.' : 'Usually 1-3 minutes. This page updates by itself.'}</p>
           <Flow step={step} />
         </div>
       ) : (
@@ -218,6 +255,11 @@ export function Studio({ me }: { me: Me }) {
                     <div className="kv">{Object.entries(run.summary.stages['4 reconcile'].explained as Record<string, number>).map(([v, s]) => <span key={v} style={{ display: 'contents' }}><span>{v.replace(/_/g, ' ')}</span><span>{Math.round(s * 100)}%</span></span>)}</div>
                   </div>
                 )}
+                {questions.length > 0 && (
+                  <div><h5><span>Questions for R&amp;D</span><span>{questions.length}</span></h5>
+                    <ul className="reasons">{questions.slice(0, 12).map((q, i) => <li key={i}>{q}</li>)}</ul></div>
+                )}
+                <Spend calls={d.llm_calls || []} />
                 {bd?.open_general?.length ? (
                   <div><h5><span>Open questions</span><span>{bd.open_general.length}</span></h5>
                     <ul className="reasons">{bd.open_general.slice(0, 8).map((q, i) => <li key={i}>{q}</li>)}</ul></div>

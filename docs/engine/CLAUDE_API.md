@@ -9,6 +9,10 @@
 - Decision D-02 (new paid vendor) needs the DX lead's approval before regular use.
 
 ## What is sent
+## Hosted (GitHub) and the multi-agent trial (D-20)
+- Hosted runs read the key from the GitHub secret `ANTHROPIC_API_KEY` (repository Settings > Secrets and variables > Actions). Check it: Actions > `claude-check` > Run workflow.
+- Cost and effectiveness trial on the synthetic product: Actions > `agent-trial` > Run workflow (mode `live`), or on a computer `python -m ladder.agent_trial --live`. Without `--live` it is a free estimate with a scripted Claude. It prints calls, tokens and USD per step, minutes, and the draft's score against the synthetic R&D sheet beside the hand-written parts file's. Only the synthetic test drawing is sent.
+
 Every call goes through one gateway, `engine/ladder/gateway.py` (D-14): answer cache, prompt caching, schema check, token and cost caps, usage log. Architecture: `docs/ARCHITECTURE.md` sections 9.1 and 9.7.
 
 - **Always allowed (D-02):** the reviser's parts list and open flags.

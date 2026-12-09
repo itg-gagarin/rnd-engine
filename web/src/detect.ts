@@ -24,10 +24,11 @@ export async function detect(file: File): Promise<Dropped> {
 }
 
 /** How far the engine can go with these files. */
-export function plan(files: Dropped[]) {
+export function plan(files: Dropped[], useLlm = false) {
   const has = (k: Kind) => files.some((f) => f.kind === k);
   if (!has('dwg')) return { ok: false, until: 0, text: 'Add the buyer drawing (.dwg).' };
-  if (!has('parts') && !has('key_numbers')) return { ok: true, until: 0, text: 'Drawing only: the engine reads the notes, lists and pictures and stops there. Add the parts file (or key numbers) for the breakdown and the costing.' };
+  if (!has('parts') && !has('key_numbers') && useLlm) return { ok: true, until: 5, text: 'Drawing only, with Claude: the agents read the drawing, plan it and draft the breakdown; the engine redraws it over the DWG, keeps only the fixes that the drawing confirms, and builds the costing. The result is a draft for you to accept.' };
+  if (!has('parts') && !has('key_numbers')) return { ok: true, until: 0, text: 'Drawing only: the engine reads the notes, lists and pictures and stops there. Tick "Use Claude" to draft the breakdown and the costing from the drawing alone, or add the parts file.' };
   if (!has('views')) return { ok: true, until: 2, text: 'No views file: parts and materials only, without the redraw check and the costing. Add the views file for the full run.' };
   return { ok: true, until: 5, text: 'Full run: read the drawing, size the parts, redraw them over the DWG, check, and build the MBF costing.' };
 }

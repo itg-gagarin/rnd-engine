@@ -115,5 +115,7 @@ describe('Ask Claude (D-14)', () => {
     expect(a).toMatchObject({ calls: 2, cache_hits: 1, runs: 1, tokens: 9800, problems: 0 });
     expect(a.cost_usd).toBeCloseTo(0.052);
     expect(a.median_cost_usd_per_run).toBeCloseTo(0.052);
+    expect(a.all_time).toMatchObject({ calls: 2, tokens: 9800 });                        // money and tokens since the start
+    expect(a.by_stage).toEqual([expect.objectContaining({ stage: '0b notes', calls: 2, tokens: 9800 })]);
   });
 });

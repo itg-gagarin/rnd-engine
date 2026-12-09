@@ -37,11 +37,19 @@ export async function overview() {
   const [perRun] = await q(
     `SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY c)::float AS median_cost_usd FROM
        (SELECT sum(cost_usd) AS c FROM llm_call WHERE run_id IS NOT NULL AND deleted_at IS NULL AND created_at > now() - interval '30 days' GROUP BY run_id) t`);
+  const [allTime] = await q(        // every call ever made (soft-deleted rows included: the money was spent)
+    `SELECT count(*)::int AS calls, coalesce(sum(cost_usd), 0)::float AS cost_usd,
+            coalesce(sum(input_tokens + cache_read_tokens + cache_write_tokens + output_tokens), 0)::bigint AS tokens FROM llm_call`);
+  const byStage = await q(
+    `SELECT split_part(coalesce(stage, '-'), ' round', 1) AS stage, count(*)::int AS calls, coalesce(sum(cost_usd), 0)::float AS cost_usd,
+            coalesce(sum(input_tokens + cache_read_tokens + cache_write_tokens + output_tokens), 0)::bigint AS tokens
+       FROM llm_call WHERE deleted_at IS NULL AND created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 1`);
   const used = Number(size.bytes), limit = limitBytes();
   return {
     storage: { used_bytes: used, limit_bytes: limit, share: used / limit, warn: used / limit >= WARN_SHARE, warn_share: WARN_SHARE,
                files: files.map((f) => ({ ...f, bytes: Number(f.bytes) })) },
     runs: Object.fromEntries(runs.map((r) => [r.status, r.n])), stuck, failed, counts, stuck_minutes: STUCK_MINUTES,
-    claude: { ...claude, tokens: Number(claude.tokens), median_cost_usd_per_run: perRun.median_cost_usd },
+    claude: { ...claude, tokens: Number(claude.tokens), median_cost_usd_per_run: perRun.median_cost_usd,
+              all_time: { ...allTime, tokens: Number(allTime.tokens) }, by_stage: byStage.map((x) => ({ ...x, tokens: Number(x.tokens) })) },
   };
 }

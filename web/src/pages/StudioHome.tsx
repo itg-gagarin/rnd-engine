@@ -11,22 +11,31 @@ import '../studio.css';
 interface Preview { name: string; buyer: string | null; buyer_table: string | null; price_book: string | null; buyer_tables: string[]; price_books: string[] }
 interface Recent { product_id: number; code: string; run_id: number | null; status: string | null; blocked_reason: string | null; created_at: string | null; selling: number | null; product_created: string }
 
-export function Flow({ step }: { step?: 'read' | 'rules' | 'redraw' | 'done' | 'idle' }) {
-  const cls = (s: string) => (!step || step === 'idle' ? '' : step === 'done' ? 'on' : s === step ? 'run' : ['read', 'rules', 'redraw'].indexOf(s) < ['read', 'rules', 'redraw'].indexOf(step) ? 'on' : 'wait');
+// The engine's flow (owner's diagram, D-20): code steps in green, Claude steps in amber. step: how far a run is.
+const STEPS: [string, string, string, 'code' | 'agent'][] = [
+  ['extract', 'Extract', 'lines, dimensions, texts from DWG + DXF', 'code'],
+  ['readers', 'Reader agents', 'one per sheet; each fact quotes the drawing', 'agent'],
+  ['planner', 'Planner agent', 'views + key numbers, each tied to a dimension', 'agent'],
+  ['draft', 'Draft + redraw', 'parts from known products, redrawn over the DWG', 'agent'],
+  ['resolve', 'Resolve loop', 'fixes kept only if the drawing confirms them', 'agent'],
+  ['cost', 'Cost', 'rules, buyer table, price book, LibreOffice', 'code'],
+];
+export function Flow({ step }: { step?: 'queued' | 'running' | 'done' | 'idle' }) {
+  const st = (i: number) => (!step || step === 'idle' ? '' : step === 'done' ? 'on' : step === 'queued' ? (i === 0 ? 'run' : 'wait') : 'run');
+  const out = step === 'done' ? 'on' : step && step !== 'idle' ? 'wait' : '';
   return (
     <div className="flow">
-      <div className="col"><div className="lab">Input</div><div className={`box ${step && step !== 'idle' ? 'on' : ''}`}>DWG file<small>+ parts / views files</small></div></div>
+      <div className="col"><div className="lab">Input</div><div className={`box ${step && step !== 'idle' ? 'on' : ''}`}>Buyer DWG<small>parts / views files optional</small></div></div>
       <div className="arrow">→</div>
-      <div className="col"><div className="lab">Process</div>
-        <div className={`box ${cls('read')}`}>LibreDWG<small>read lines, notes, pictures</small></div>
-        <div className={`box ${cls('rules')}`}>Rules + R&amp;D engine<small>size, material, buyer habits</small></div>
-        <div className={`box ${cls('redraw')}`}>Redraw check<small>parts over the drawing</small></div>
+      <div className="col"><div className="lab">Process <span className="faint">· code · <span className="agent-t">Claude</span></span></div>
+        {STEPS.map(([k, t, d, kind], i) => <div key={k} className={`box ${kind} ${st(i)}`}>{t}<small>{d}</small></div>)}
       </div>
       <div className="arrow">→</div>
       <div className="col"><div className="lab">Output</div>
-        <div className={`box ${step === 'done' ? 'on' : step && step !== 'idle' ? 'wait' : ''}`}>Breakdown<small>with a confidence per part</small></div>
-        <div className={`box ${step === 'done' ? 'on' : step && step !== 'idle' ? 'wait' : ''}`}>Redraw<small>to check by eye, downloadable</small></div>
-        <div className={`box ${step === 'done' ? 'on' : step && step !== 'idle' ? 'wait' : ''}`}>MBF costing<small>downloadable Excel</small></div>
+        <div className={`box ${out}`}>Breakdown<small>with a confidence per part</small></div>
+        <div className={`box ${out}`}>Redraw<small>to check by eye, downloadable</small></div>
+        <div className={`box ${out}`}>MBF costing<small>downloadable Excel, marked unvalidated</small></div>
+        <div className={`box ${out}`}>Spend<small>tokens and USD per step</small></div>
       </div>
     </div>
   );
@@ -67,7 +76,7 @@ export function StudioHome({ me }: { me: Me }) {
     });
   }, []);
 
-  const p = plan(files);
+  const p = plan(files, useLlm);
   const start = async () => {
     setError('');
     try {
@@ -88,13 +97,13 @@ export function StudioHome({ me }: { me: Me }) {
       <div className="hero">
         <span className="eyebrow">DWG → breakdown → MBF</span>
         <h1>From buyer drawing to costing,<br />checked against the drawing</h1>
-        <p>Drop the drawing. The engine reads it, sizes every part with R&amp;D's rules, redraws the parts over the DWG so you can check them, and builds the MBF costing.</p>
+        <p>Drop the drawing. Claude reads it and drafts the breakdown; the engine checks every part against the drawing, applies R&amp;D's rules, redraws the parts so you can check them, and builds the MBF costing.</p>
       </div>
       {canRun ? (
         <div className={`drop ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}>
-          <div className="big">Drop the DWG here, with the parts and views files if you have them</div>
-          <div className="muted">.dwg, plus the engine's .json files. Nothing to type: the costing is named after the drawing.</div>
+          <div className="big">Drop the buyer DWG here</div>
+          <div className="muted">.dwg, plus the engine's parts and views .json files if you have them. Nothing to type: the costing is named after the drawing.</div>
           <div className="row">
             <button className="ghost" onClick={() => input.current?.click()} disabled={!!busy}>Choose files</button>
             <input ref={input} type="file" multiple accept=".dwg,.json" hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
@@ -113,7 +122,7 @@ export function StudioHome({ me }: { me: Me }) {
             </div>
           )}
           <label className="check" style={{ justifyContent: 'center', marginTop: '.6rem' }}><input type="checkbox" checked={useLlm} onChange={(e) => setUseLlm(e.target.checked)} />
-            Ask Claude about the notes and open items (needs the API key; suggestions only)</label>
+            Use Claude: draft the breakdown from the drawing alone (or answer open items when you add a parts file). Tokens and USD are shown on the result.</label>
         </div>
       ) : <p className="muted" style={{ textAlign: 'center' }}>Your role can view costings but not start them.</p>}
       {error && <p className="error" style={{ textAlign: 'center' }}>{error}</p>}

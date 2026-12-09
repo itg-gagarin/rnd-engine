@@ -46,15 +46,15 @@ Approved 9 Dec 2026 and built the same day. What remains is input, not code: the
 | E5 | Step 6: only the step-5 exceptions, with crops, go to Claude; answers become proposals on the run page | fewer, targeted questions per run | E1, E3, E4 | **built; off until the D-02 amendment** |
 | E6 | Cost trial: Claude Opus 5.5 at lower effort, then Claude Haiku 5.5, for simple flags, kept only if the development set shows no drop | lower cost per run | E1, E2 | **built (`ladder.holdout compare`); needs the key and the holdout set** |
 
-## Multi-agent slices (D-20, proposed 9 Dec 2026; architecture in `docs/ARCHITECTURE.md` section 10) - waiting for owner approval
+## Multi-agent slices (D-20; approved by the owner 9 Dec 2026; architecture in `docs/ARCHITECTURE.md` section 10)
 | # | Slice | What a user can try | Needs | Status |
 |---|---|---|---|---|
-| M0 | Claude key: GitHub secret + `claude-check` workflow | Actions > claude-check shows "ok" | owner adds the secret | workflow built |
-| M1 | Step 1 `entities.json`: texts, dimension values, lines per sheet; views found from sheets where possible | the run page lists sheets and dimensions found | none | planned |
-| M2 | Step 2 reader agents per sheet with citation check -> `facts.json` | notes pre-filled with the DWG text each fact quotes | M1, D-02 amendment | planned |
-| M3 | Step 3 planner with dimension check -> `plan.json`; unchecked numbers become questions | key numbers filled from the drawing, each with its dimension | M1, D-02 amendment | planned |
-| M4 | Step 5 resolve loop with geometry gate (2 rounds, leftovers -> questions) | fewer questions in the blocked panel; each kept change shows its before / after check | D-02 amendment; D-20 question 2 | planned |
-| M5 | Studio: DWG alone; six steps on the run page; questions in the blocked panel | drop one DWG and press Start | M1-M4; R&D formulas for a price | planned |
+| M0 | Claude key: GitHub secret + `claude-check` workflow; `agent-trial` workflow (cost and score, synthetic product) | Actions > claude-check shows "ok"; Actions > agent-trial shows tokens, USD and score | owner adds the secret | **built**; waiting for the secret |
+| M1 | Step 1 `entities.json`: texts, dimension values, drawn groups per sheet, sheet pictures | the run's files include entities.json and the sheet pictures | none | **built**, tested on the synthetic DWG |
+| M2 | Step 2 reader agents per sheet with citation check -> `facts.json` | facts with the drawing text each quotes | M1, D-02 amendment | **built**, tested with a scripted Claude |
+| M3 | Step 3 planner with dimension / extent check -> `plan.json`; views computed in code | size and key numbers, each tied to the drawing | M1, D-02 amendment | **built**, tested with a scripted Claude |
+| M4 | Step 4 drafter (patterns from known products) + step 5 resolve loop with geometry gate (2 rounds, leftovers -> questions) | a breakdown and a costing from a DWG alone; each kept change shows its before / after check | D-02 amendment | **built**, tested with a scripted Claude (22 -> 2 unexplained, 2 kept, 8 undone) |
+| M5 | Studio: DWG alone with "Use Claude"; six-step flow; draft banner with Accept; questions for R&D; Claude spend per step; Admin spend since the start and per step | drop one DWG and press Start | M1-M4 | **built**, API tests pass |
 
 ## Platform risks
 - The repository is public today (D-07): the engine job cannot run safely in GitHub Actions until it is private.

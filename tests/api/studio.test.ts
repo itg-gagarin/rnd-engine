@@ -1,6 +1,7 @@
 // Costing studio API (server/studio.ts): start from a dropped drawing, recent costings.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { nameFromFile } from '../../server/studio.js';
+import { db } from '../../server/db.js';
 import { addUser, call, closeDb, cookieFor, resetDb, upload } from '../helpers.js';
 
 beforeEach(resetDb);
@@ -48,5 +49,48 @@ describe('studio buyer detection', () => {
     const unknown = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'HOLLAN NS.dwg' } })).data.product;
     expect(unknown).toMatchObject({ buyer_table: null });
     expect((await call('POST', '/api/studio/preview', { cookie: c, body: { file_name: 'subjsx.dwg' } })).data.buyer).toBeNull();   // word boundary
+  });
+});
+
+describe('studio with Claude drafting (D-20)', () => {
+  it('a drawing alone starts a full run only when Claude drafts it', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const p = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'BJS - NI1.dwg' } })).data.product;
+    await upload(c, p.id, 'dwg', 'BJS - NI1.dwg', Buffer.alloc(10, 1));
+    const no = await call('POST', `/api/products/${p.id}/runs`, { cookie: c, body: { until: 5 } });
+    expect(no.status).toBe(409);
+    expect(no.data.error).toMatch(/parts file/);
+    const yes = await call('POST', `/api/products/${p.id}/runs`, { cookie: c, body: { until: 5, use_llm: true } });
+    expect(yes.status).toBe(201);
+    expect(yes.data.run).toMatchObject({ until_stage: 5, use_llm: true });
+  });
+
+  it('a person accepts a draft once; its parts and views become the product files; a viewer cannot', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const p = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'BJS - NI1.dwg' } })).data.product;
+    await upload(c, p.id, 'dwg', 'BJS - NI1.dwg', Buffer.alloc(10, 1));
+    const run = (await call('POST', `/api/products/${p.id}/runs`, { cookie: c, body: { until: 5, use_llm: true } })).data.run;
+    const put = async (name: string, obj: unknown) => {
+      const bytes = Buffer.from(JSON.stringify(obj));
+      const f = (await db().query(`INSERT INTO product_file (product_id, run_id, kind, file_name, size_bytes, sha256, part_size, part_count, status)
+                      VALUES ($1, $2, 'output', $3, $4, $5, 3145728, 1, 'ready') RETURNING id::int`, [p.id, run.id, name, bytes.length, 'a'.repeat(64)])).rows[0];
+      await db().query('INSERT INTO file_part (file_id, idx, content) VALUES ($1, 0, $2)', [f.id, bytes]);
+    };
+    // not finished yet, and not a draft: refused
+    expect((await call('POST', `/api/runs/${run.id}/accept-draft`, { cookie: c })).status).toBe(409);
+    await db().query(`UPDATE run SET status = 'done', summary = $2 WHERE id = $1`, [run.id, JSON.stringify({ draft: { by: 'claude', accepted: false, parts: 1 } })]);
+    expect((await call('POST', `/api/runs/${run.id}/accept-draft`, { cookie: c })).data.error).toMatch(/parts file is missing/);
+    await put('parts_resolved.json', { parts: [{ id: 'P1', name: 'top', role: 'top_skin' }] });
+    await put('views_draft.json', { views: { front: { axes: ['X', 'Z'], origin: [0, 0], sign: [1, 1], box: [0, 0, 1, 1] } } });
+    expect((await call('POST', `/api/runs/${run.id}/accept-draft`, { cookie: cookieFor(await addUser('viewer')) })).status).toBe(403);
+    const ok = await call('POST', `/api/runs/${run.id}/accept-draft`, { cookie: c });
+    expect(ok.status).toBe(200);
+    const files = (await db().query("SELECT kind, file_name FROM product_file WHERE product_id = $1 AND run_id IS NULL AND kind IN ('parts', 'views') ORDER BY kind", [p.id])).rows;
+    expect(files.map((f) => f.kind)).toEqual(['parts', 'views']);
+    expect(files[0].file_name).toMatch(/Claude draft, run \d+/);
+    expect((await call('GET', `/api/runs/${run.id}`, { cookie: c })).data.run.summary.draft).toMatchObject({ accepted: true, accepted_by: 'Test admin' });
+    expect((await call('POST', `/api/runs/${run.id}/accept-draft`, { cookie: c })).data.error).toMatch(/already accepted/);
+    // the next run uses the accepted files, so it no longer needs Claude
+    expect((await call('POST', `/api/products/${p.id}/runs`, { cookie: c, body: { until: 5 } })).status).toBe(201);
   });
 });

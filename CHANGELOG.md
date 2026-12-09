@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.4, 9 Dec 2026 (not released yet): costing from the drawing alone, with Claude
+- Drop only the buyer drawing and tick "Use Claude": Claude reads each sheet, plans the views and key sizes, drafts the full parts breakdown from the products the engine already knows, and fixes it against the drawing; the engine then builds the MBF costing. No parts or views file needed.
+- Every Claude answer is checked against the drawing first: a note it cannot quote is dropped, a size it cannot tie to a dimension or a drawn outline is not used, and a fix is kept only when the redraw matches the drawing better.
+- The result is marked "Claude draft". Check it, then press "Accept as this product's parts file"; the next run uses it without Claude. Questions for R&D are listed beside the drawing.
+- Money and tokens: each costing shows Claude's spend per step; the Admin page shows the last 30 days, the total since the start, and the spend per step.
+- Sending the drawing to Claude stays switched off on the platform until the DX lead approves it; the cost trial uses only the synthetic test drawing.
+
 ## 1.3, 9 Dec 2026 (not released yet): Costing studio
 - New home screen: drop the drawing (and the parts and views files) and the costing starts. Nothing to type: it is named after the drawing, and the buyer is recognised from the file name (you can change it before starting).
 - Results on one screen: every part with a confidence level and the reason, the parts drawn over the drawing (click a part to see its size, cost, rules applied and why), the cost summary, and downloads of the MBF costing (Excel) and the redraw (DXF, PNG).

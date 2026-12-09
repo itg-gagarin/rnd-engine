@@ -21,6 +21,7 @@ import * as r_products__id__prediction from './routes/products/[id]/prediction.j
 import * as r_products__id__resolutions from './routes/products/[id]/resolutions.js';
 import * as r_products__id__runs from './routes/products/[id]/runs.js';
 import * as r_products_index from './routes/products/index.js';
+import * as r_runs__id__accept_draft from './routes/runs/[id]/accept-draft.js';
 import * as r_runs__id__cancel from './routes/runs/[id]/cancel.js';
 import * as r_runs__id__index from './routes/runs/[id]/index.js';
 import * as r_studio_preview from './routes/studio/preview.js';
@@ -56,6 +57,7 @@ export const ROUTES: [string, RouteModule, string][] = [
   ['/api/products/:id/resolutions', r_products__id__resolutions, 'products/[id]/resolutions.ts'],
   ['/api/products/:id/runs', r_products__id__runs, 'products/[id]/runs.ts'],
   ['/api/products', r_products_index, 'products/index.ts'],
+  ['/api/runs/:id/accept-draft', r_runs__id__accept_draft, 'runs/[id]/accept-draft.ts'],
   ['/api/runs/:id/cancel', r_runs__id__cancel, 'runs/[id]/cancel.ts'],
   ['/api/runs/:id', r_runs__id__index, 'runs/[id]/index.ts'],
   ['/api/studio/preview', r_studio_preview, 'studio/preview.ts'],

@@ -5,7 +5,9 @@
 //  - a name already in use gets " (2)", " (3)" ... so every drop is its own product
 //  - the buyer table and price book are detected from the file name (e.g. "BJS - ..."), or chosen on the drop screen
 //    ("none" = no buyer table: Tier 2 rules only flag). They change the price, so the screen always shows them.
-import { db } from './db.js';
+import { audit } from './audit.js';
+import { db, tx } from './db.js';
+import { checkJson, storeBytes } from './files.js';
 import { HttpError } from './http.js';
 import { createProduct } from './products.js';
 import { BUYER_TABLES, PRICE_BOOKS, buyerFromName } from './standards.js';
@@ -51,4 +53,37 @@ export function preview(fileName: unknown) {
   const name = nameFromFile(fileName);
   const hint = buyerFromName(name);
   return { name, buyer: hint?.buyer ?? null, buyer_table: hint?.buyer_table ?? null, price_book: hint?.price_book ?? null, buyer_tables: BUYER_TABLES, price_books: PRICE_BOOKS };
+}
+
+/** Accept a Claude draft (D-20): its parts file and views file become the product's own current files (new versions),
+ *  so the next run uses them without Claude. Claude's proposals are accepted by a person (CLAUDE.md, This app). */
+export async function acceptDraft(actor: User, runId: number) {
+  return tx(async (c) => {
+    const r = (await c.query('SELECT id::int, product_id::int, status, summary FROM run WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [runId])).rows[0];
+    if (!r) throw new HttpError(404, 'This run does not exist.');
+    const draft = r.summary?.draft;
+    if (!draft) throw new HttpError(409, 'This run is not a Claude draft: its parts file is already the product\'s own.');
+    if (draft.accepted) throw new HttpError(409, 'This draft was already accepted.');
+    if (!['done', 'blocked'].includes(r.status)) throw new HttpError(409, 'Wait for the run to finish before accepting its draft.');
+    const read = async (name: string) => {
+      const f = (await c.query("SELECT id::int FROM product_file WHERE run_id = $1 AND file_name = $2 AND deleted_at IS NULL AND status = 'ready' ORDER BY id DESC LIMIT 1", [runId, name])).rows[0];
+      if (!f) return null;
+      const parts = await c.query('SELECT content FROM file_part WHERE file_id = $1 ORDER BY idx', [f.id]);
+      return Buffer.concat(parts.rows.map((x) => x.content as Buffer));
+    };
+    const partsBytes = await read('parts_resolved.json');
+    const viewsBytes = await read('views_draft.json');
+    if (!partsBytes) throw new HttpError(409, 'The draft parts file is missing from this run (it may have been cleared): run the draft again.');
+    const bad = checkJson('parts', partsBytes.toString('utf8')) || (viewsBytes && checkJson('views', viewsBytes.toString('utf8')));
+    if (bad) throw new HttpError(409, `The draft cannot be used as it is: ${bad}`);
+    const code = (await c.query('SELECT code FROM product WHERE id = $1', [r.product_id])).rows[0].code;
+    const why = `accepted Claude draft of run ${runId}`;
+    const pf = await storeBytes(c, actor, r.product_id, 'parts', `${code} parts (Claude draft, run ${runId}).json`, partsBytes, why);
+    const vf = viewsBytes ? await storeBytes(c, actor, r.product_id, 'views', `${code} views (Claude draft, run ${runId}).json`, viewsBytes, why) : null;
+    await c.query(
+      `UPDATE run SET summary = jsonb_set(summary, '{draft}', (summary->'draft') || jsonb_build_object('accepted', true, 'accepted_by', $2::text, 'accepted_at', now())),
+              updated_at = now(), updated_by = $3 WHERE id = $1`, [runId, actor.name, actor.id]);
+    await audit(c, { actor: actor.id, action: 'draft.accept', entity: 'run', entityId: runId, after: { parts_file: pf.id, views_file: vf?.id ?? null } });
+    return { parts_file_id: pf.id, views_file_id: vf?.id ?? null };
+  });
 }

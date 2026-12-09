@@ -59,9 +59,10 @@ def fetch_file(conn, file_id):
 
 def build_folder(conn, run, folder):
     """Write product.json and the run's input files into folder. Returns the path of product.json."""
-    p = conn.execute('SELECT code, name, buyer_table, price_book, in_sample, rnd_sheet FROM product WHERE id = %s', (run['product_id'],)).fetchone()
-    code, name, buyer_table, price_book, in_sample, rnd_sheet = p
-    job = dict(name=f'{code} {name}', buyer_table=buyer_table, price_book=price_book, in_sample=bool(in_sample), out='out')
+    p = conn.execute('SELECT code, name, buyer_table, price_book, in_sample, rnd_sheet, buyer FROM product WHERE id = %s', (run['product_id'],)).fetchone()
+    code, name, buyer_table, price_book, in_sample, rnd_sheet, buyer = p
+    job = dict(name=f'{code} {name}', buyer_table=buyer_table, price_book=price_book, in_sample=bool(in_sample), out='out',
+               buyer=buyer or None)          # the drafter (D-20) prefers patterns of the same buyer
     pred = conn.execute('SELECT identified, mat, size, part, price_pct, locked_at FROM prediction WHERE product_id = %s AND deleted_at IS NULL',
                         (run['product_id'],)).fetchone()
     if pred:
@@ -94,7 +95,7 @@ def output_files(out):
     """Files worth keeping: the top of out/, plus the inventory, stage-4 data and decoded pictures from out/work."""
     keep = [(f, os.path.join(out, f)) for f in sorted(os.listdir(out)) if os.path.isfile(os.path.join(out, f))]
     work = os.path.join(out, 'work')
-    for f in ('inventory.json', 'stage4.json'):
+    for f in ['inventory.json', 'stage4.json', 'entities.json'] + sorted(x for x in os.listdir(work) if x.startswith('sheet_') and x.endswith('.png')) if os.path.isdir(work) else []:
         if os.path.exists(os.path.join(work, f)): keep.append((f'work/{f}', os.path.join(work, f)))
     img = os.path.join(work, 'img')
     if os.path.isdir(img):

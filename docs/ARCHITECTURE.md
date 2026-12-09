@@ -161,28 +161,31 @@ R&D's 8-10 holdout products; DX lead approval of D-02 (with the amendment for dr
 5. **First live trial:** start one synthetic run with "Ask Claude" and compare the Claude card's tokens and cost with the estimate (frozen prefix about 7,700 tokens: about 0.03 USD uncached, 0.0015 USD from the prompt cache, per call on Claude Opus 5.5).
 6. **Refusals:** server-side fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) re-runs a declined request on another model; if the whole chain declines, the question goes to a person. Switch off with `llm.use_fallbacks`.
 
-## 10. Multi-agent run (owner's diagram, 9 Dec 2026; proposed as D-20, waiting for approval)
-Input: the buyer DWG only (plus the files in `engine/standards/`). Six steps in the worker; Claude only in steps 2, 3 and 5, always through the gateway (9.1); every Claude answer is checked by code before it is used.
+## 10. Multi-agent run (D-20, approved by the owner 9 Dec 2026; built, tested with a scripted Claude; live trial waiting for the key in GitHub)
+Input: the buyer DWG only (plus the files in `engine/standards/`). Six steps in the worker; Claude only in steps 2-5, always through the gateway (9.1); every Claude answer is checked by code before it is used. The result is a **draft**: the studio shows "Claude draft" and a person accepts it as the product's parts file.
 
-| Step | Diagram | What exists | What is new | Blocked by |
-|---|---|---|---|---|
-| 1 Extract (code) | lines, dimensions, text from DWG + DXF -> `entities.json` | `inventory.py` (texts, pictures, counts), DWG lines for the redraw; views come from a hand-written views file | one `entities.json`: texts, **dimension values**, lines, split **per sheet** (layout or title-block frame); views found from the sheets where possible, else the views file is still asked for | none |
-| 2 Reader agents | one per sheet, in parallel; each fact must quote a DWG text -> `facts.json` | `notes_reader.py`: one call per file, suggestions only | per-sheet calls (parallel, Batch for regression); **citation check in code**: a fact whose quote is not in `entities.json` is dropped and listed | D-02 amendment (drawing content) |
-| 3 Planner agent | 10-15 key numbers with evidence; each must equal a DWG dimension -> `plan.json` | `generate.suggest` (suggestion only) + key numbers form | **dimension check in code** (equal to a dimension value within 0.5 mm, or the sum of a chain shown in the evidence); checked numbers go to step 4, unchecked ones become questions | D-02 amendment |
-| 4 Generate + redraw (code) | parts from R&D formulas, redraw over the DWG -> `parts.json` + exceptions | `generate.py`, stage 4 reconcile | nothing new in code | **R&D's carcass formulas** (template draft) |
-| 5 Resolve loop | one resolver per exception; geometry gate keeps or undoes; at most 2 rounds; leftovers -> questions | `exceptions.py`: crops + proposals, a person accepts | the loop and the **geometry gate**: each proposed change is tried on a copy, stage 4 is run again, and the change is kept only if unexplained items fall and none are added | D-02 amendment; who accepts (D-20 question 2) |
-| 6 Cost (code) | R&D formulas, price book, LibreOffice -> `MBF.xlsx`, price marked unvalidated | stage 5 | nothing new | none |
-| Web | upload DWG, Start run; blocked panel (person answers -> run again); run page | Costing studio (D-19), review panel (P4), run page | studio accepts a **DWG alone** (parts and views files become optional); run page shows the six steps; questions from steps 3 and 5 in the blocked panel | step 4 formulas for a priced result |
-| Shared | Neon, Anthropic API, Langfuse, GitHub | Neon (`llm_call` log: tokens, cost per step), GitHub settings PRs + CI | score per run beside its cost on the Admin screen | **Langfuse is a new vendor** (D-15 kept it out; DX lead approval needed, and it would receive prompt text that holds drawing content) |
-| Offline evaluation | holdout 8-10 blind products, `ladder.score`, regress each prompt / settings PR | `holdout.py`, `holdout-gate.yml` (D-16) | nothing new | R&D's holdout products; private repository |
+| Step | What it does | Code | Check in code |
+|---|---|---|---|
+| 1 Extract (code) | texts, dimension values, drawn groups (views, details, title block, frames) per sheet; one picture per sheet with the group ids | `engine/ladder/entities.py` -> `work/entities.json`, `work/sheet_S*.png` | groups found by joining touching lines on a grid (the synthetic drawing gives exactly its 4 views) |
+| 2 Reader agents | one per sheet, in parallel: facts from the notes, what each group shows | `agents.read_sheets`, prompt `reader.json` -> `facts.json` | a fact whose quote is not in the drawing text it names is dropped and listed |
+| 3 Planner agent | views (group, axes, sign, plan cut height), W/D/H, 10-15 key numbers | `agents.plan`, prompt `planner.json` -> `plan.json` | each number must equal a dimension (0.5 mm) or a group's measured width / height (1 mm); W, D, H unchecked = blocked; view origins and boxes computed from the groups, not taken from Claude |
+| 4 Drafter agent | the full parts breakdown (parts with net boxes, hardware, layout, carton, note acknowledgements) | `agents.draft`, prompt `drafter.json` (streamed, up to 64,000 tokens) -> `parts_draft.json` | patterns are the engine's known parts files of OTHER products (`standards/drafter_examples.json`; the product on the drawing is never its own pattern); boxes put in order; layout in the rulebook's shape |
+| 5 Resolve loop | for each drawn item no part explains: add or change a part | `agents.resolve`, prompt `resolver.json` -> `resolve_log.json`, `parts_resolved.json` | each change is tried on a copy with stages 1-4; kept only when unexplained items fall and none are added, else undone; 2 rounds (`llm.resolve_rounds`); "not a part" answers become questions |
+| 6 Cost (code) | rulebook, buyer table, price book, LibreOffice -> MBF | stage 5 of `run_product` | unchanged; a draft is costed with leftover items as flags |
+| Web | drop a DWG, tick "Use Claude", Start; draft banner with "Accept as this product's parts file"; questions for R&D; Claude spend per step | `web/src/pages/StudioHome.tsx`, `Studio.tsx`; `POST /api/runs/:id/accept-draft` | accepting stores the draft as new versions of the parts and views files (audited) |
+| Shared | Neon (`llm_call`: tokens and USD per call and step; Admin: last 30 days, since the start, per step), Anthropic API, GitHub | `server/admin.ts`, `server/runs.ts` | no prompt or answer text stored (D-15) |
+| Offline evaluation | holdout and merge gate (9.2); cost and effectiveness trial on the synthetic product | `ladder.holdout`, `ladder.agent_trial`, `.github/workflows/agent-trial.yml` | the trial scores the draft against the synthetic R&D sheet beside the hand-written parts file |
 
 ### 10.1 Where the Claude API key goes
-- **Hosted runs:** GitHub > repository Settings > Secrets and variables > Actions > New repository secret, name `ANTHROPIC_API_KEY`. Check it with GitHub > Actions > `claude-check` > Run workflow (one short call, no drawing content; the log shows `"ok": true` and the model, never the key).
-- **A computer:** `python -m ladder.setkey` (hidden prompt, saved in the gitignored `.env`), then `python -m ladder.llm ping`.
+- **Hosted runs and the trial:** GitHub > repository Settings > Secrets and variables > Actions > New repository secret, name `ANTHROPIC_API_KEY`. Check it with Actions > `claude-check` > Run workflow (one short call; the log shows `"ok": true` and the model, never the key). Then Actions > `agent-trial` > Run workflow (mode live) for the cost and effectiveness trial.
+- **A computer:** `python -m ladder.setkey` (hidden prompt, saved in the gitignored `.env`), then `python -m ladder.llm ping` and `python -m ladder.agent_trial --live`.
 - **Not** in Vercel (the platform's API never calls Claude), the Tuning screen, any file in the repository, or chat.
 
-### 10.2 Risks
-- Without R&D's construction formulas, step 4 stops every DWG-only run: the agents in steps 2-3 then produce facts and key numbers but no price. Runs with a parts file keep working as today.
-- Steps 2, 3 and 5 all send drawing content; until the DX lead approves the D-02 amendment, `llm.send_drawing_content` stays false and these steps are skipped (the run falls back to the parts and views files).
-- Per-sheet vision calls are the largest token cost; set `llm.budget_usd_per_run` before the first live run and measure on synthetic files first.
-- The geometry gate checks that lines are explained, not that sizes match R&D: a kept change can still be wrong. Results stay marked unvalidated until the holdout gate (D-06) is passed.
+### 10.2 Cost (estimate until the live trial)
+Scripted estimate on the synthetic nightstand (text at 3.2 characters per token, pictures by pixel area; prompt cache on the rulebook prefix): readers 0.08, planner 0.03, drafter 0.20-0.48, resolve loop 0.02-0.20, reviser 0.03 USD; **about 0.34 USD per run without thinking tokens, 0.80 USD if thinking is twice the answer**; 5-10 minutes per run (the drafter's answer is the longest). The live trial replaces these numbers with the real ones; set `llm.budget_usd_per_run` after it.
+
+### 10.3 Risks
+- The synthetic drawing was drawn FROM a parts list: every part is a clean rectangle, so the trial is a best case. Real buyer drawings (hatching, hidden lines, dimensions, several sheets) will score lower and cost more (more lines, more resolve items).
+- Steps 2-5 send drawing content; until the DX lead approves the D-02 amendment, `llm.send_drawing_content` stays false on the platform and a DWG-only run stops with that reason.
+- The geometry gate checks that lines are explained, not that sizes match R&D: a kept change can still be wrong. Results stay "unvalidated" until the holdout gate (D-06) is passed.
+- Header values a drawing does not show (packing set, price factors, veneer codes) come from the pattern product of the same buyer.

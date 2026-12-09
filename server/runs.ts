@@ -1,6 +1,7 @@
 // Engine runs (docs/SPEC.md 7.3). Rules (tests in tests/api/runs.test.ts):
 //  - a run needs the product's current drawing (DWG) and parts file; stages 3-4 also need the views file
-//    (only "stop after stage 0" runs on the drawing alone, to list the notes for the reader)
+//    (only "stop after stage 0" runs on the drawing alone, to list the notes for the reader), EXCEPT a run with Claude
+//    (use_llm) on a drawing alone: the agents draft the parts and views (D-20) and the result is a draft to accept
 //  - a run records exactly which files it used (input_files), so a later upload never changes an earlier result
 //  - one product has at most one queued or running run at a time
 //  - a queued or running run can be cancelled; a finished run cannot be changed
@@ -50,7 +51,9 @@ export async function startRun(actor: User, productId: number, body: Record<stri
         WHERE product_id = $1 AND deleted_at IS NULL AND status = 'ready' AND kind NOT IN ('other', 'output')
         ORDER BY kind, id DESC`, [productId]);
     const files: Record<string, number> = Object.fromEntries(cur.rows.map((x) => [x.kind, x.id]));
-    const missing = [!files.dwg && 'the drawing (DWG)', until > 0 && !files.parts && !files.key_numbers && 'the parts file (or key numbers)', until >= 4 && !files.views && 'the views file'].filter(Boolean);
+    const drafted = useLlm && !files.parts && !files.key_numbers;           // D-20: Claude drafts the parts and the views
+    const missing = [!files.dwg && 'the drawing (DWG)', until > 0 && !files.parts && !files.key_numbers && !drafted && 'the parts file (or key numbers)',
+                     until >= 4 && !files.views && !drafted && 'the views file'].filter(Boolean);
     if (missing.length) throw new HttpError(409, `Upload ${missing.join(' and ')} first.`);
     if (files.rnd_workbook && until === 5) {
       const sheet = (await c.query('SELECT rnd_sheet FROM product WHERE id = $1', [productId])).rows[0].rnd_sheet;

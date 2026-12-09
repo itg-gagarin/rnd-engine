@@ -8,7 +8,8 @@ interface Overview {
   runs: Record<string, number>; counts: { products: number; users: number }; stuck_minutes: number;
   stuck: { id: number; status: string; created_at: string; dispatch_note: string | null; code: string }[];
   failed: { id: number; error: string | null; finished_at: string; code: string }[];
-  claude: { calls: number; cache_hits: number; cost_usd: number; runs: number; tokens: number; problems: number; median_cost_usd_per_run: number | null };
+  claude: { calls: number; cache_hits: number; cost_usd: number; runs: number; tokens: number; problems: number; median_cost_usd_per_run: number | null;
+            all_time: { calls: number; cost_usd: number; tokens: number }; by_stage: { stage: string; calls: number; cost_usd: number; tokens: number }[] };
 }
 
 export function Admin() {
@@ -38,6 +39,13 @@ export function Admin() {
         <p>{d.claude.calls} questions in {d.claude.runs} runs · {d.claude.cache_hits} from the answer cache · {d.claude.tokens.toLocaleString()} tokens ·{' '}
           <b>{d.claude.cost_usd.toFixed(2)} USD</b> · median per run {d.claude.median_cost_usd_per_run == null ? '-' : `${d.claude.median_cost_usd_per_run.toFixed(4)} USD`}
           {d.claude.problems > 0 && <span className="error"> · {d.claude.problems} declined, invalid or failed</span>}</p>
+        <p className="muted">Since the start: {d.claude.all_time.calls} calls · {d.claude.all_time.tokens.toLocaleString()} tokens · <b>{d.claude.all_time.cost_usd.toFixed(2)} USD</b></p>
+        {d.claude.by_stage.length > 0 && (
+          <table>
+            <thead><tr><th>Step (last 30 days)</th><th className="num">Calls</th><th className="num">Tokens</th><th className="num">USD</th></tr></thead>
+            <tbody>{d.claude.by_stage.map((x) => <tr key={x.stage}><td>{x.stage}</td><td className="num">{x.calls}</td><td className="num">{x.tokens.toLocaleString()}</td><td className="num">{x.cost_usd.toFixed(4)}</td></tr>)}</tbody>
+          </table>
+        )}
         <p className="muted">Prices from engine/standards/llm_prices.json. No prompt or answer text is stored (D-15).</p>
       </div>
       <h3>Runs waiting or running for more than {d.stuck_minutes} minutes</h3>

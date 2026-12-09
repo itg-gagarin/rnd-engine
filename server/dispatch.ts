@@ -8,7 +8,7 @@ export async function dispatchRun(runId: number, fetchImpl: typeof fetch = fetch
   const token = (process.env.GITHUB_DISPATCH_TOKEN || '').trim();
   const repo = (process.env.GITHUB_REPOSITORY || '').trim();
   const ref = (process.env.ENGINE_WORKFLOW_REF || 'main').trim();
-  if (!token || !repo) return { started: false, note: 'Waiting for an engine worker (GitHub Actions is not connected: GITHUB_DISPATCH_TOKEN / GITHUB_REPOSITORY not set).' };
+  if (!token || !repo) return { started: false, note: 'Queued. The engine worker picks it up within a few seconds while it is on (weekdays 08:00-19:45 WIB, or started by hand: GitHub > Actions > engine-poller > Run workflow).' };
   try {
     const res = await fetchImpl(`https://api.github.com/repos/${repo}/actions/workflows/engine-run.yml/dispatches`, {
       method: 'POST',

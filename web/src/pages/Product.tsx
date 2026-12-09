@@ -95,43 +95,6 @@ export function Product({ me }: { me: Me }) {
         </div>}
       </div>
 
-      {(me.permissions.includes('tuning.edit') || me.permissions.includes('rnd.upload')) && (
-        <div className="card row">
-          <strong>Holdout set</strong>
-          <select value={d.product.holdout || 'none'} onChange={(e) => {
-            const v = e.target.value;
-            const reason = d.product.holdout === 'sealed' && v !== 'sealed' ? prompt('This product is in the sealed test set. Why take it out?') || '' : '';
-            run(() => api(`/products/${id}/holdout`, { method: 'PUT', body: { holdout: v, reason } }));
-          }}>
-            <option value="none">none</option>
-            <option value="development">development: gates every change</option>
-            <option value="sealed">sealed: final test, milestones only</option>
-          </select>
-          <span className="muted">Needs the DWG, parts file, views file, R&amp;D workbook and sheet name (D-14).</span>
-        </div>
-      )}
-
-      <h3>Blind test prediction</h3>
-      <div className="card">
-        {pred?.locked_at ? (
-          <p>Locked on {new Date(pred.locked_at).toLocaleString()} when R&amp;D's workbook was uploaded: identified {pred.identified}%, material {pred.mat}%,
-            size {pred.size}%, part score {pred.part}%, price within ±{pred.price_pct}%.</p>
-        ) : (
-          <>
-            <p className="muted">Write the scores you expect <b>before</b> R&amp;D's sheet is opened. Uploading R&amp;D's workbook locks them for good (test protocol step 2).</p>
-            <div className="row tight preds">
-              {[['identified', 'Identified %'], ['mat', 'Material %'], ['size', 'Size %'], ['part', 'Part score %'], ['price_pct', 'Price ± %']].map(([k, label]) => (
-                <label key={k}>{label}<input type="number" min={0} max={100} value={predForm[k] || ''} disabled={!edit} onChange={(e) => setPredForm({ ...predForm, [k]: e.target.value })} /></label>
-              ))}
-              {edit && <button onClick={() => run(() => api(`/products/${id}/prediction`, { method: 'PUT', body: Object.fromEntries(Object.entries(predForm).map(([k, v]) => [k, Number(v)])) }))}>
-                {pred ? 'Update prediction' : 'Save prediction'}</button>}
-            </div>
-          </>
-        )}
-      </div>
-
-      <h3>Key numbers (parts generator)</h3>
-      <KeyNumbers productId={d.product.id} canEdit={edit} onSaved={load} />
 
       <h3>Files</h3>
       <table>

@@ -236,8 +236,8 @@ export function StudioHome({ me }: { me: Me }) {
         <Card className="flex flex-col items-center justify-center gap-3 p-6 text-center">
           <span className="grid size-16 place-items-center rounded-full bg-accent text-primary"><ShieldCheck className="size-8" strokeWidth={1.5} /></span>
           <div className="text-lg font-bold">Checked, not trusted</div>
-          <p className="!m-0 max-w-[260px] text-sm text-muted-foreground">Every costing is an unvalidated draft for R&amp;D until the blind holdout test passes. Claude's drafts need a person to accept them.</p>
-          <Button asChild variant="default"><Link to="/tests" className="!text-white"><Cpu />Blind tests</Link></Button>
+          <p className="!m-0 max-w-[260px] text-sm text-muted-foreground">Every costing is a draft for R&amp;D. Compare it with a manual costing to see where the engine went wrong, and accept or edit Claude's drafts.</p>
+          <Button asChild variant="default"><Link to="/compare" className="!text-white"><Cpu />Compare with manual costings</Link></Button>
         </Card>
       </div>
     </div>

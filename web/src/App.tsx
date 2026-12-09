@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Activity as ActivityIcon, Bell, FlaskConical, FolderOpen, LayoutGrid, LogOut, Search, Settings2, ShieldCheck, SlidersHorizontal, Users as UsersIcon } from 'lucide-react';
+import { Activity as ActivityIcon, Bell, Bot, BookOpen, ChevronsLeft, ChevronsRight, FolderOpen, GitCompareArrows, LayoutGrid, LogOut, Search, Settings2, ShieldCheck, SlidersHorizontal, Users as UsersIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api, ApiError, type Me } from './api';
 import { Login } from './pages/Login';
+import { Compare, CompareList } from './pages/Compare';
+import { Standards } from './pages/Standards';
+import { Usage } from './pages/Usage';
 import { StudioHome } from './pages/StudioHome';
 import { Studio } from './pages/Studio';
 import { Products } from './pages/Products';
 import { Product } from './pages/Product';
 import { Run } from './pages/Run';
 import { Admin } from './pages/Admin';
-import { Tests } from './pages/Tests';
 import { Tuning } from './pages/Tuning';
 import { Users } from './pages/Users';
 import { Activity } from './pages/Activity';
@@ -20,6 +22,8 @@ export function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [state, setState] = useState<'loading' | 'out' | 'in' | 'error'>('loading');
   const [error, setError] = useState('');
+  const [open, setOpenState] = useState(() => localStorage.getItem('sidebar') !== 'icons');
+  const setOpen = (v: boolean) => { setOpenState(v); localStorage.setItem('sidebar', v ? 'names' : 'icons'); };
 
   const load = useCallback(async () => {
     try {
@@ -43,32 +47,51 @@ export function App() {
 
   const first = me.user.name.split(/\s+/)[0] || me.user.name;
   const initials = me.user.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  const nav: [string, string, typeof LayoutGrid, boolean][] = [
-    ['/', 'Costing studio', LayoutGrid, true], ['/library', 'Library', FolderOpen, true], ['/tests', 'Blind tests', FlaskConical, true],
-    ['/tuning', 'Tuning', SlidersHorizontal, can('tuning.edit')], ['/people', 'People', UsersIcon, can('users.view')],
-    ['/activity', 'Activity', ActivityIcon, can('audit.view')], ['/admin', 'Admin: storage and Claude spend', ShieldCheck, can('admin.view')],
+  // menu: [path, label, what it is for, icon, shown]
+  const nav: [string, string, string, typeof LayoutGrid, boolean][] = [
+    ['/', 'Costing studio', 'Drop a drawing, get the breakdown and the costing', LayoutGrid, true],
+    ['/library', 'Costings', 'Every costing and its files', FolderOpen, true],
+    ['/compare', 'Compare', 'Engine result vs a manual costing: where it went wrong', GitCompareArrows, true],
+    ['/standards', 'Standards', 'Upload buyer tables, price books, rules and known products', BookOpen, true],
+    ['/usage', 'Claude usage', 'Tokens and USD per agent, run and day', Bot, can('usage.view')],
+    ['/tuning', 'Engine settings', "Thresholds that decide when the engine trusts, flags or blocks", SlidersHorizontal, can('tuning.edit')],
+    ['/people', 'People', 'Who can log in, and their role', UsersIcon, can('users.view')],
+    ['/activity', 'Activity', 'Who changed what, and when', ActivityIcon, can('audit.view')],
+    ['/admin', 'Admin', 'Database space, worker, stuck runs', ShieldCheck, can('admin.view')],
   ];
+  const shown = nav.filter((n) => n[4]);
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6">
-      <div className="mx-auto flex max-w-[1500px] gap-5">
-        {/* sidebar: icon rail, as in the reference design */}
-        <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-[72px] shrink-0 flex-col items-center gap-2 rounded-[28px] bg-card py-4 shadow-[0_1px_2px_rgba(28,36,32,.05)] md:flex">
-          <Link to="/" title="Integra Costing studio" className="mb-3 grid size-11 grid-cols-2 gap-[3px] p-[9px]">
-            <i className="rounded-[3px] bg-ink" /><i className="rounded-[3px] bg-sage-2" /><i className="rounded-[3px] bg-sage-2" /><i className="rounded-[3px] bg-ink" />
+      <div className="mx-auto flex max-w-[1560px] gap-5">
+        {/* sidebar: icons only, or icons with names (the button at the bottom; remembered on this computer) */}
+        <aside className={cn('sticky top-6 hidden h-[calc(100vh-3rem)] shrink-0 flex-col gap-1 rounded-[28px] bg-card py-4 shadow-[0_1px_2px_rgba(28,36,32,.05)] transition-[width] duration-200 md:flex',
+          open ? 'w-[236px] px-3' : 'w-[72px] items-center px-0')}>
+          <Link to="/" title="Integra Costing studio" className={cn('mb-3 flex items-center gap-2.5 !text-foreground', open && 'px-1.5')}>
+            <span className="grid size-11 shrink-0 grid-cols-2 gap-[3px] p-[9px]">
+              <i className="rounded-[3px] bg-ink" /><i className="rounded-[3px] bg-sage-2" /><i className="rounded-[3px] bg-sage-2" /><i className="rounded-[3px] bg-ink" />
+            </span>
+            {open && <span className="leading-tight"><b className="block text-[15px]">Integra</b><span className="text-xs text-muted-foreground">Costing studio</span></span>}
           </Link>
-          {nav.filter((n) => n[3]).map(([to, label, Icon]) => (
-            <NavLink key={to} to={to} end={to === '/'} title={label} aria-label={label}
-              className={({ isActive }) => cn('grid size-11 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground',
-                isActive && 'bg-ink text-white hover:bg-ink hover:text-white')}>
-              <Icon className="size-[19px]" strokeWidth={1.8} />
+          {shown.map(([to, label, hint, Icon]) => (
+            <NavLink key={to} to={to} end={to === '/'} title={open ? hint : `${label}: ${hint}`} aria-label={label}
+              className={({ isActive }) => cn('flex h-11 items-center gap-3 rounded-full text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground',
+                open ? 'px-3.5' : 'w-11 justify-center', isActive && 'bg-ink text-white hover:bg-ink hover:text-white')}>
+              <Icon className="size-[19px] shrink-0" strokeWidth={1.8} />{open && <span className="truncate">{label}</span>}
             </NavLink>
           ))}
           <div className="flex-1" />
-          <span title={`${me.user.name} - ${me.user.role}`} className="mb-1 grid size-11 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{initials}</span>
-          <button data-shell onClick={logout} title="Log out" aria-label="Log out" className="!m-0 grid size-11 place-items-center rounded-full !bg-transparent !p-0 text-muted-foreground hover:!bg-secondary hover:text-foreground">
-            <LogOut className="size-[19px]" strokeWidth={1.8} />
+          <button data-shell onClick={() => setOpen(!open)} title={open ? 'Show icons only' : 'Show the menu names'} aria-label="Expand or collapse the menu"
+            className={cn('!m-0 flex h-11 items-center gap-3 rounded-full !bg-transparent !p-0 text-sm text-muted-foreground hover:!bg-secondary hover:text-foreground', open ? '!px-3.5' : 'w-11 justify-center')}>
+            {open ? <ChevronsLeft className="size-[19px]" /> : <ChevronsRight className="size-[19px]" />}{open && 'Collapse'}
           </button>
+          <div className={cn('flex items-center gap-3', open ? 'px-1.5' : 'flex-col')}>
+            <span title={`${me.user.name} - ${me.user.role}`} className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{initials}</span>
+            {open && <span className="min-w-0 flex-1 leading-tight"><b className="block truncate text-sm">{me.user.name}</b><span className="text-xs text-muted-foreground">{me.user.role}</span></span>}
+            <button data-shell onClick={logout} title="Log out" aria-label="Log out" className="!m-0 grid size-11 place-items-center rounded-full !bg-transparent !p-0 text-muted-foreground hover:!bg-secondary hover:text-foreground">
+              <LogOut className="size-[19px]" strokeWidth={1.8} />
+            </button>
+          </div>
         </aside>
 
         <div className="min-w-0 flex-1">
@@ -94,7 +117,7 @@ export function App() {
           )}
           {/* phones: the sidebar becomes a row of icons */}
           <nav className="mb-4 flex gap-1 overflow-x-auto rounded-2xl bg-card p-1.5 md:hidden">
-            {nav.filter((n) => n[3]).map(([to, label, Icon]) => (
+            {shown.map(([to, label, , Icon]) => (
               <NavLink key={to} to={to} end={to === '/'} aria-label={label} className={({ isActive }) => cn('grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground', isActive && 'bg-ink text-white')}>
                 <Icon className="size-[18px]" /></NavLink>
             ))}
@@ -108,7 +131,11 @@ export function App() {
           <Route path="/runs/:id" element={<Run me={me} />} />
           <Route path="/people" element={can('users.view') ? <Users me={me} /> : <Navigate to="/" />} />
           <Route path="/activity" element={can('audit.view') ? <Activity /> : <Navigate to="/" />} />
-          <Route path="/tests" element={<Tests />} />
+          <Route path="/compare" element={<CompareList />} />
+          <Route path="/compare/:id" element={<Compare />} />
+          <Route path="/standards" element={<Standards me={me} />} />
+          <Route path="/usage" element={can('usage.view') ? <Usage /> : <Navigate to="/" />} />
+          <Route path="/tests" element={<Navigate to="/compare" />} />
           <Route path="/tuning" element={can('tuning.edit') ? <Tuning /> : <Navigate to="/" />} />
           <Route path="/admin" element={can('admin.view') ? <Admin /> : <Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />

@@ -1,15 +1,18 @@
 // Costing studio workbench for one run: parts with confidence and cost (left), the redraw over the drawing (centre),
 // the selected part (right). Downloads: the MBF costing (Excel), the redraw (DXF) and the redraw picture (PNG).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, fetchBlob, type StoredFile } from '../files';
 import { RedrawViewer, type RView } from './RedrawViewer';
 import { Flow, STATUS_BADGE } from './StudioHome';
-import { Bot, Check, Download, Loader2 } from 'lucide-react';
+import { Bot, Check, CircleCheck, CircleDashed, CircleX, Download, GitCompareArrows, Loader2, Pencil, RotateCcw, Save } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { uploadFile } from '../files';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { STATUS_TEXT } from './Run';
 
 type Level = 'high' | 'medium' | 'low' | 'not checked';
@@ -18,7 +21,8 @@ interface BPart { id: string; asm: string | null; name: string; role: string; T:
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
 interface CLine { kind: string; name: string; asm?: string | null; material_usd: number | null; finishing_usd: number | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
 interface Costing { lines: CLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
-interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
+interface Step { step: string; status: string; at: string; info?: Record<string, unknown> }
+interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; progress: Step[] | null; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
   outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string }; llm_calls: LlmCall[] }
 interface LlmCall { stage: string; task: string; status: string; cache_hit: boolean; input_tokens: number; cache_read_tokens: number; cache_write_tokens: number; output_tokens: number; cost_usd: number | null }
 interface Draft { by: string; accepted: boolean; accepted_by?: string; patterns: string[]; parts: number; unexplained_left: number; resolve_kept: number; resolve_undone: number }
@@ -60,6 +64,11 @@ export function Studio({ me }: { me: Me }) {
   const [sel, setSel] = useState<string | null>(null);
   const [filter, setFilter] = useState<Level | 'all'>('all');
   const [error, setError] = useState('');
+  const [edits, setEdits] = useState<Record<string, Partial<Record<'T' | 'W' | 'L' | 'qty' | 'mat', string>>>>({});
+  const [busy, setBusy] = useState('');
+  const [sheet, setSheet] = useState('Tgl - Ket');
+  const [compares, setCompares] = useState<{ id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[]>([]);
+  const nav = useNavigate();
 
   const load = useCallback(async () => {
     try {
@@ -68,10 +77,12 @@ export function Studio({ me }: { me: Me }) {
       if (!['queued', 'running'].includes(x.run.status)) {
         const [b, c, r] = await Promise.all([readJson<Breakdown>(x.outputs, 'breakdown.json'), readJson<Costing>(x.outputs, 'costing.json'), readJson<{ views: RView[] }>(x.outputs, 'redraw.json')]);
         setBd(b); setCost(c); setRd(r);
+        api<{ compares: { id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[] }>('/compare').then((y) => setCompares(y.compares.filter((k) => k.source_run_id === x.run.id))).catch(() => {});
       }
     } catch (e) { setError((e as Error).message); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { setD(null); setSel(null); setEdits({}); setBd(null); setCost(null); setRd(null); }, [id]);   // another run: start clean
   const active = d && ['queued', 'running'].includes(d.run.status);
   useEffect(() => { if (!active) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [active, load]);
 
@@ -100,6 +111,31 @@ export function Studio({ me }: { me: Me }) {
   const draft: Draft | undefined = run.summary?.draft;
   const questions: string[] = run.summary?.questions || [];
   const canAccept = me.permissions.includes('products.edit');
+  const canEdit = me.permissions.includes('products.edit') && ['done', 'blocked'].includes(run.status);
+  const nEdits = Object.values(edits).reduce((n, e) => n + Object.values(e).filter((v) => v !== undefined && v !== '').length, 0);
+  const rerun = async () => {
+    setError(''); setBusy('Starting again…');
+    try { const r = await api<{ run: { id: number } }>(`/runs/${run.id}/rerun`, { method: 'POST' }); nav(`/studio/${r.run.id}`); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
+  };
+  const recost = async () => {
+    setError(''); setBusy('Saving the edits and costing again…');
+    try {
+      const list = Object.entries(edits).map(([id, e]) => ({ id, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined && v !== '')) }));
+      const r = await api<{ run: { id: number } }>(`/runs/${run.id}/recost`, { method: 'POST', body: { edits: list } });
+      setEdits({}); nav(`/studio/${r.run.id}`);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
+  };
+  const compare = async (f: File | undefined) => {
+    if (!f) return;
+    setError(''); setBusy(`Uploading ${f.name}…`);
+    try {
+      const up = await uploadFile(product.id, 'rnd_workbook', f, (share) => setBusy(`Uploading ${f.name} ${Math.round(share * 100)}%`));
+      setBusy('Starting the comparison…');
+      const r = await api<{ run: { id: number } }>(`/runs/${run.id}/compare`, { method: 'POST', body: { file_id: up.file.id, sheet } });
+      nav(`/compare/${r.run.id}`);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
+  };
+  const steps: Step[] = run.progress || run.summary?.progress || [];
   const accept = async () => {
     setError('');
     try { await api(`/runs/${run.id}/accept-draft`, { method: 'POST' }); await load(); } catch (e) { setError((e as Error).message); }
@@ -123,9 +159,13 @@ export function Studio({ me }: { me: Me }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => dl('MBF_costing.xlsx')} disabled={!out('MBF_costing.xlsx')}><Download />Costing (MBF .xlsx)</Button>
+        <Button variant="outline" onClick={() => dl('redraw.dwg')} disabled={!out('redraw.dwg')}><Download />Redraw (.dwg)</Button>
         <Button variant="outline" onClick={() => dl('redraw.dxf')} disabled={!out('redraw.dxf')}>Redraw (.dxf)</Button>
         <Button variant="outline" onClick={() => dl('redraw_vs_dwg.png')} disabled={!out('redraw_vs_dwg.png')}>Redraw picture (.png)</Button>
         <span className="flex-1" />
+        {busy && <span className="text-sm text-muted-foreground">{busy}</span>}
+        {nEdits > 0 && <Button onClick={recost} disabled={!!busy}><Save />Save {nEdits} edit{nEdits === 1 ? '' : 's'} and cost again</Button>}
+        {['done', 'blocked', 'failed'].includes(run.status) && me.permissions.includes('runs.start') && <Button variant="outline" onClick={rerun} disabled={!!busy}><RotateCcw />Run again</Button>}
         <Button asChild variant="ghost"><Link to={`/runs/${run.id}`} className="!text-foreground">Run details →</Link></Button>
       </div>
       {error && <div className="blockbar failed !mb-0"><span>{error}</span></div>}
@@ -136,6 +176,26 @@ export function Studio({ me }: { me: Me }) {
             the drawing check kept {draft.resolve_kept} fixes and undid {draft.resolve_undone}; {draft.unexplained_left} drawn item{draft.unexplained_left === 1 ? '' : 's'} still unexplained.</span>
           {draft.accepted ? <Badge variant="success">Accepted{draft.accepted_by ? ` by ${draft.accepted_by}` : ''}</Badge>
             : canAccept && <Button onClick={accept}><Check />Accept as this product's parts file</Button>}
+        </Card>
+      )}
+      {steps.length > 0 && (
+        <Card className="p-4">
+          <div className="mb-2 flex items-center justify-between text-sm"><b>Steps</b><span className="text-xs text-muted-foreground">{active ? 'live' : run.status === 'done' ? 'all steps finished' : 'stopped where marked'}</span></div>
+          <ol className="!m-0 flex !list-none flex-wrap gap-2 !p-0">
+            {steps.map((st, i) => {
+              const last = i === steps.length - 1;
+              const failedHere = last && run.status === 'failed';
+              const state = failedHere ? 'failed' : st.status;
+              return (
+                <li key={i} title={Object.entries(st.info || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}
+                  className={cn('flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs', state === 'done' && 'border-[#cfe0d5] bg-[#eef5f0] text-[#2f6b45]',
+                    state === 'running' && 'border-[#cbd8ea] bg-[#eef2f8] text-[#3f659c]', (state === 'stopped' || state === 'failed') && 'border-[#ecc4bd] bg-[#fbefec] text-[#a8392d]')}>
+                  {state === 'done' ? <CircleCheck className="size-3.5" /> : state === 'running' ? <Loader2 className="size-3.5 animate-spin" /> : state === 'stopped' || state === 'failed' ? <CircleX className="size-3.5" /> : <CircleDashed className="size-3.5" />}
+                  {st.step}<span className="text-[10px] opacity-60">{st.at}</span>
+                </li>
+              );
+            })}
+          </ol>
         </Card>
       )}
       {run.status === 'blocked' && <div className="blockbar !mb-0"><span><b>Needs a person.</b> {run.blocked_reason}</span><Button asChild size="sm"><Link to={`/runs/${run.id}`} className="!text-white">Resolve</Link></Button></div>}
@@ -225,12 +285,26 @@ export function Studio({ me }: { me: Me }) {
                   <h5><span>{sp.id} · {sp.asm || 'loose'}</span><span className={`pill ${lvKey(sp.confidence)}`}>{sp.confidence}</span></h5>
                   <h2 style={{ margin: 0 }}>{sp.name}</h2>
                 </div>
+                {canEdit && (
+                  <div>
+                    <h5><span>Edit this part</span><span><Pencil className="inline size-3" /> then save and cost again</span></h5>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {(['T', 'W', 'L', 'qty', 'mat'] as const).map((k) => (
+                        <label key={k} className="grid gap-0.5 !text-[11px]">{k === 'qty' ? 'Qty' : k === 'mat' ? 'Mat' : k}
+                          <Input className="h-8 px-2 text-xs" value={edits[sp.id]?.[k] ?? String(sp[k])}
+                            onChange={(e) => setEdits({ ...edits, [sp.id]: { ...edits[sp.id], [k]: e.target.value === String(sp[k]) ? undefined : e.target.value } })} /></label>
+                      ))}
+                    </div>
+                    <p className="!mt-1 !mb-0 text-[11px] text-muted-foreground">Material: M solid mahogany, MX mixwood, m MDF, p particle board, l LVL. Edited sizes are locked: the rules flag them but never change them.</p>
+                  </div>
+                )}
                 <div>
                   <h5><span>Costing size</span><span>mm</span></h5>
                   <div className="kv">
                     <span>T × W × L</span><span>{sp.T} × {sp.W} × {sp.L}</span>
                     <span>Quantity</span><span>{sp.qty}</span>
                     <span>Material</span><span>{sp.mat}{partCost[sp.id]?.wood ? ` (solid ${partCost[sp.id].wood})` : ''}</span>
+                    {partCost[sp.id] && <><span>Line cost</span><span><b>{usd((partCost[sp.id].material_usd || 0) + (partCost[sp.id].finishing_usd || 0), 3)} USD</b></span></>}
                     {partCost[sp.id] && <><span>Material cost</span><span>{usd(partCost[sp.id].material_usd, 3)}{partCost[sp.id].volume_m3 ? ` (${partCost[sp.id].volume_m3} m³)` : ''}</span>
                       <span>Finishing{partCost[sp.id].fin_code ? ` (${partCost[sp.id].fin_code})` : ''}</span><span>{usd(partCost[sp.id].finishing_usd, 3)}</span></>}
                   </div>
@@ -270,6 +344,21 @@ export function Studio({ me }: { me: Me }) {
                     <ul className="reasons">{questions.slice(0, 12).map((q, i) => <li key={i}>{q}</li>)}</ul></div>
                 )}
                 <Spend calls={d.llm_calls || []} />
+                {['done', 'blocked'].includes(run.status) && (
+                  <div>
+                    <h5><span>Compare with a manual costing</span><GitCompareArrows className="size-3.5" /></h5>
+                    {compares.map((k) => <Link key={k.id} to={`/compare/${k.id}`} className="mb-1 block text-sm">Comparison {k.id}: {k.diff_pct == null ? STATUS_TEXT[k.status] || k.status : `price ${k.diff_pct > 0 ? '+' : ''}${k.diff_pct} %, parts ${Math.round((k.part_score || 0) * 100)} %`}</Link>)}
+                    {me.permissions.includes('rnd.upload') ? (
+                      <div className="grid gap-1.5">
+                        <p className="!m-0 text-xs text-muted-foreground">Upload R&amp;D's MBF (Excel) for this product: the platform shows where the engine differs, costliest first.</p>
+                        <label className="grid gap-0.5 !text-[11px]">Sheet with the costing<Input className="h-8 text-xs" value={sheet} onChange={(e) => setSheet(e.target.value)} /></label>
+                        <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-3 py-1.5 text-sm font-semibold text-foreground hover:bg-secondary">
+                          <GitCompareArrows className="size-4" />Choose the manual costing (.xlsx)
+                          <input type="file" accept=".xlsx,.xlsm" hidden onChange={(e) => { compare(e.target.files?.[0]); e.target.value = ''; }} /></label>
+                      </div>
+                    ) : <p className="!m-0 text-xs text-muted-foreground">Only the R&amp;D lead or an admin can upload a manual costing.</p>}
+                  </div>
+                )}
                 {bd?.open_general?.length ? (
                   <div><h5><span>Open questions</span><span>{bd.open_general.length}</span></h5>
                     <ul className="reasons">{bd.open_general.slice(0, 8).map((q, i) => <li key={i}>{q}</li>)}</ul></div>

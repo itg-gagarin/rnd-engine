@@ -24,7 +24,7 @@ export async function uploadFile(productId: number, kind: string, file: File, on
     }
     onProgress((i + 1) / f.part_count);
   }
-  return api(`/files/${f.id}/complete`, { method: 'POST' });
+  return api<{ file: { id: number } }>(`/files/${f.id}/complete`, { method: 'POST' });
 }
 
 export interface StoredFile { id: number; file_name: string; part_count: number; content_type: string }

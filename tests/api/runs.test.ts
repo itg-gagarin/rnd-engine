@@ -23,7 +23,7 @@ describe('runs', () => {
     r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 0 } });
     expect(r.status).toBe(201);
     expect(r.data.run).toMatchObject({ status: 'queued', until_stage: 0 });
-    expect(r.data.run.dispatch_note).toMatch(/Waiting for an engine worker/);
+    expect(r.data.run.dispatch_note).toMatch(/engine worker picks it up/);
   });
 
   it('records the exact files used; a later upload does not change an earlier run', async () => {

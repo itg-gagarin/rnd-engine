@@ -4,9 +4,11 @@
 # The log shows only run ids and status. Free on a public repository; on a private one it uses about 24 h of Actions minutes
 # a day, so switch to engine-run.yml (dispatch per run) when the repository becomes private.
 name: engine-poller
+# Office hours only (Mon-Fri 08:00-19:45 WIB = 01:00-12:45 UTC): a worker that looks at the database every few seconds
+# keeps the Neon compute awake, and Neon's free plan has a monthly compute allowance. Run it by hand for a demo at other times.
 on:
   schedule:
-    - cron: '*/20 * * * *'
+    - cron: '0 1,7 * * 1-5'
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,0 +1,55 @@
+{
+  "_about": "Prompt for step 3 (D-14): suggest the key numbers from the drawing's labelled sizes and notes. A person confirms them before the parts are generated.",
+  "version": "key-numbers-1",
+  "system": "You read the labelled sizes and notes of a furniture buyer drawing and propose the key numbers a parametric parts generator needs. Use only values that are labelled or written in the notes; leave a number null when it is not shown. Give the label or note each value came from.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "product_type": {
+        "type": "string",
+        "enum": [
+          "nightstand",
+          "chest",
+          "dresser",
+          "side_table",
+          "other"
+        ]
+      },
+      "values": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "product_type",
+      "values"
+    ],
+    "additionalProperties": false
+  }
+}

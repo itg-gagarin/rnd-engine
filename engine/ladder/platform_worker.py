@@ -41,9 +41,9 @@ def claim(conn, run_id=None, worker='worker'):
             """UPDATE run SET status = 'running', started_at = now(), worker = %s
                 WHERE id = (SELECT id FROM run WHERE status = 'queued' AND deleted_at IS NULL AND (%s::bigint IS NULL OR id = %s::bigint)
                             ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
-            RETURNING id, product_id, until_stage, input_files, created_by""", (worker, run_id, run_id)).fetchone()
+            RETURNING id, product_id, until_stage, input_files, created_by, use_llm""", (worker, run_id, run_id)).fetchone()
     if not row: return None
-    return dict(zip(('id', 'product_id', 'until', 'input_files', 'created_by'), row))
+    return dict(zip(('id', 'product_id', 'until', 'input_files', 'created_by', 'use_llm'), row))
 
 
 def fetch_file(conn, file_id):
@@ -154,14 +154,16 @@ def finish(conn, run, status, summary=None, blocked=None, error=None, log=''):
 def execute(conn, run, engine=None):
     """Run the engine for a claimed run and store everything. `engine` can be replaced in tests."""
     from . import run_product as RP
-    engine = engine or (lambda path, until: RP.run(path, until=until))
+    from .gateway import DbStore, Gateway
+    gw = Gateway(store=DbStore(conn, run['id'])) if run.get('use_llm') else None      # Claude only when the run asked for it (D-14)
+    engine = engine or (lambda path, until, gateway=None: RP.run(path, until=until, use_llm=gateway is not None, gateway=gateway))
     folder = tempfile.mkdtemp(prefix=f'mbf_run_{run["id"]}_')
     buf = io.StringIO()
     try:
         job = build_folder(conn, run, folder)
         try:
             with contextlib.redirect_stdout(buf):
-                S = engine(job, run['until'])
+                S = engine(job, run['until'], gateway=gw)
         except SystemExit as e:              # the engine stops with a plain message (e.g. no parts file)
             finish(conn, run, 'failed', error=str(e.code), log=buf.getvalue()); return 'failed'
         out = os.path.join(folder, 'out')

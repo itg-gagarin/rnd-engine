@@ -1,6 +1,6 @@
 """Tests for the Claude reviser's safety rules (docs/engine/CLAUDE_API.md). No network: Claude is replaced by a fake.
 Run from engine/:  python -m unittest discover -s tests -v"""
-import os, unittest
+import os, sys, unittest
 from types import SimpleNamespace
 from unittest import mock
 
@@ -13,10 +13,12 @@ BOM = dict(product='TEST', size={'W': 600, 'D': 400, 'H': 650}, layout={}, parts
 FLAG = [dict(code='R3', msg='side panel W?', part='SIDE PANEL', rule='R3', sev='FLAG')]
 
 
-class FakeClient:
-    def __init__(self, text):
-        self.messages = SimpleNamespace(create=lambda **kw: SimpleNamespace(
-            content=[SimpleNamespace(text=text)], usage=SimpleNamespace(input_tokens=10, output_tokens=5)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fake_claude import FakeClaude, message                     # noqa: E402
+
+
+def FakeClient(text):
+    return FakeClaude(message(text=text))
 
 
 class ReviserTest(unittest.TestCase):
@@ -49,7 +51,7 @@ class ReviserTest(unittest.TestCase):
     def test_unreadable_reply_is_kept_not_applied(self):
         r = llm.revise({**BOM}, FLAG, apply=True, client=FakeClient('sorry, no json'))
         self.assertEqual(r['applied'], [])
-        self.assertIn('unreadable', r)
+        self.assertEqual(r['status'], 'invalid')
 
 
 if __name__ == '__main__':

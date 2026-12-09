@@ -8,6 +8,7 @@ interface Overview {
   runs: Record<string, number>; counts: { products: number; users: number }; stuck_minutes: number;
   stuck: { id: number; status: string; created_at: string; dispatch_note: string | null; code: string }[];
   failed: { id: number; error: string | null; finished_at: string; code: string }[];
+  claude: { calls: number; cache_hits: number; cost_usd: number; runs: number; tokens: number; problems: number; median_cost_usd_per_run: number | null };
 }
 
 export function Admin() {
@@ -31,6 +32,13 @@ export function Admin() {
             {!s.files.length && <tr><td colSpan={3} className="muted">No files yet.</td></tr>}</tbody>
         </table>
         <p className="muted">{d.counts.products} products · {d.counts.users} people · runs: {Object.entries(d.runs).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}</p>
+      </div>
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>Claude, last 30 days</h3>
+        <p>{d.claude.calls} questions in {d.claude.runs} runs · {d.claude.cache_hits} from the answer cache · {d.claude.tokens.toLocaleString()} tokens ·{' '}
+          <b>{d.claude.cost_usd.toFixed(2)} USD</b> · median per run {d.claude.median_cost_usd_per_run == null ? '-' : `${d.claude.median_cost_usd_per_run.toFixed(4)} USD`}
+          {d.claude.problems > 0 && <span className="error"> · {d.claude.problems} declined, invalid or failed</span>}</p>
+        <p className="muted">Prices from engine/standards/llm_prices.json. No prompt or answer text is stored (D-15).</p>
       </div>
       <h3>Runs waiting or running for more than {d.stuck_minutes} minutes</h3>
       <table>

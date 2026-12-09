@@ -7,11 +7,13 @@ import { ScoreTable } from './Score';
 
 interface RunRow {
   id: number; product_id: number; status: string; until_stage: number; dispatch_note: string | null; worker: string | null;
-  github_run_url: string | null; summary: any; blind: boolean | null; blocked_reason: string | null; error: string | null; log: string | null;
+  github_run_url: string | null; summary: any; blind: boolean | null; use_llm: boolean; blocked_reason: string | null; error: string | null; log: string | null;
   started_at: string | null; finished_at: string | null; created_at: string;
 }
 interface Output extends StoredFile { size_bytes: number }
-interface Detail { run: RunRow; outputs: Output[]; product: { id: number; code: string; name: string } }
+interface LlmCall { stage: string; task: string; model: string; status: string; cache_hit: boolean; batch: boolean; input_tokens: number; cache_read_tokens: number;
+  cache_write_tokens: number; output_tokens: number; cost_usd: number | null; duration_ms: number | null; note: string | null }
+interface Detail { run: RunRow; outputs: Output[]; product: { id: number; code: string; name: string }; llm_calls: LlmCall[] }
 
 export const STATUS_TEXT: Record<string, string> = {
   queued: 'Waiting for the engine', running: 'Engine running', blocked: 'Blocked: needs a person', done: 'Done', failed: 'Failed',
@@ -51,7 +53,7 @@ export function Run({ me }: { me: Me }) {
   }, [active, load]);
 
   if (!d) return <section>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
-  const { run, outputs, product } = d;
+  const { run, outputs, product, llm_calls } = d;
   const S = run.summary || {};
   const cost = S.stages?.['5 cost'];
   const pics = outputs.filter((o) => o.file_name.toLowerCase().endsWith('.png'));
@@ -81,8 +83,10 @@ export function Run({ me }: { me: Me }) {
       {run.blocked_reason && <div className="card alert"><b>Blocked.</b> {run.blocked_reason}</div>}
       {run.error && <div className="card alert"><b>Failed.</b> {run.error}</div>}
       {(run.status === 'blocked' || (run.status === 'done' && run.until_stage === 0)) && (
-        <Review productId={product.id} runId={run.id} until={run.until_stage} outputs={outputs} canEdit={me.permissions.includes('products.edit')} />
+        <Review productId={product.id} runId={run.id} until={run.until_stage} useLlm={run.use_llm} outputs={outputs} canEdit={me.permissions.includes('products.edit')} />
       )}
+
+      {(run.use_llm || llm_calls.length > 0) && <ClaudeCard calls={llm_calls} usage={S.llm_usage} />}
 
       {cost?.totals && (
         <div className="card totals">
@@ -120,5 +124,35 @@ export function Run({ me }: { me: Me }) {
       )}
       {run.log && <details className="log"><summary>Engine messages</summary><pre>{run.log}</pre></details>}
     </section>
+  );
+}
+
+function ClaudeCard({ calls, usage }: { calls: LlmCall[]; usage?: { tokens: number; cost_usd: number; cache_hits: number; answered: number } }) {
+  const tokens = calls.reduce((n, c) => n + c.input_tokens + c.cache_read_tokens + c.cache_write_tokens + c.output_tokens, 0);
+  const cost = calls.reduce((n, c) => n + (c.cost_usd || 0), 0);
+  const notSent = !calls.length;
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>Claude</h3>
+      {notSent ? (
+        <p className="muted">No call was made. Either nothing needed asking, the API key is not set, or sending drawing content is off
+          (setting <code>llm.send_drawing_content</code>, D-02). The stages table says which.</p>
+      ) : (
+        <>
+          <p>{calls.length} {calls.length === 1 ? 'question' : 'questions'} · {calls.filter((c) => c.cache_hit).length} answered from the cache · {tokens.toLocaleString()} tokens · <b>{cost.toFixed(4)} USD</b>
+            {usage && usage.tokens !== undefined && <span className="muted"> (engine count: {usage.tokens.toLocaleString()} tokens)</span>}</p>
+          <details><summary>Each call</summary>
+            <table>
+              <thead><tr><th>Stage</th><th>Task</th><th>Model</th><th>Result</th><th>Tokens in / cached / out</th><th>USD</th></tr></thead>
+              <tbody>{calls.map((c, i) => (
+                <tr key={i}><td>{c.stage}</td><td>{c.task}</td><td>{c.model}</td><td>{c.status}{c.cache_hit ? ' (cache)' : ''}{c.note ? ` - ${c.note}` : ''}</td>
+                  <td>{c.input_tokens} / {c.cache_read_tokens} / {c.output_tokens}</td><td>{c.cost_usd == null ? '' : c.cost_usd.toFixed(4)}</td></tr>
+              ))}</tbody>
+            </table>
+          </details>
+        </>
+      )}
+      <p className="muted">Claude's answers are suggestions: they never acknowledge a note or resolve a drawing item by themselves.</p>
+    </div>
   );
 }

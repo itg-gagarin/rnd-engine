@@ -1,7 +1,7 @@
 # Runs the engine for one platform run (docs/ARCHITECTURE.md, D-09). Started by the API with the run id only.
 # The worker reads the inputs from the database and writes the results back; it prints only the run id and status,
 # because this log is visible to everyone who can see the repository. KEEP THE REPOSITORY PRIVATE (D-07, D-09).
-# Secret needed: ENGINE_DATABASE_URL (Settings > Secrets and variables > Actions).
+# Secrets: ENGINE_DATABASE_URL; ANTHROPIC_API_KEY (optional, for runs that ask Claude). Settings > Secrets and variables > Actions.
 name: engine-run
 run-name: engine run ${{ inputs.run_id }}
 on:
@@ -50,6 +50,8 @@ jobs:
         working-directory: engine
         env:
           DATABASE_URL: ${{ secrets.ENGINE_DATABASE_URL }}
+          # Claude (D-14): used only for runs started with "Ask Claude"; without the secret those questions go to a person
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           RUN_ID: ${{ inputs.run_id }}
         run: |
           export LIBREDWG_HOME="$HOME/libredwg"

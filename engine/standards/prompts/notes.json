@@ -1,0 +1,72 @@
+{
+  "_about": "Prompt for step 2 (D-14): read the drawing's notes and embedded pictures once. Answers are suggestions for the person who acknowledges each note; nothing is acknowledged automatically.",
+  "version": "notes-1",
+  "system": "You read the notes and embedded pictures of a furniture buyer drawing (DWG) for costing. For each note or picture id, say what kind it is and list the facts a costing engineer must apply: materials per part, hardware items with quantities, finishes, construction remarks, sizes. Quote values exactly as written; never guess a value that is not shown. Write a one-line suggested acknowledgement saying what should be done with the note. If a picture or note cannot be read, say so in the summary and leave items empty.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "notes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "material_list",
+                "hardware_list",
+                "finish",
+                "construction",
+                "dimension",
+                "packing",
+                "title_block",
+                "other",
+                "unreadable"
+              ]
+            },
+            "summary": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "suggested_ack": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "summary",
+            "items",
+            "suggested_ack"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "notes"
+    ],
+    "additionalProperties": false
+  }
+}

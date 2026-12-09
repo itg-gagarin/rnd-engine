@@ -10,12 +10,12 @@ import { dispatchRun } from './dispatch.js';
 import { HttpError } from './http.js';
 import type { User } from './auth.js';
 
-const COLS = `id::int, product_id::int, status, until_stage, blind, input_files, dispatch_note, worker, github_run_url, summary, blocked_reason,
+const COLS = `id::int, product_id::int, status, until_stage, blind, use_llm, input_files, dispatch_note, worker, github_run_url, summary, blocked_reason,
   error, started_at, finished_at, created_at, created_by::int`;
 
 export async function listRuns(productId: number) {
   const r = await db().query(
-    `SELECT r.id::int, r.status, r.until_stage, r.blind, r.blocked_reason, r.error, r.created_at, r.finished_at, u.name AS started_by,
+    `SELECT r.id::int, r.status, r.until_stage, r.blind, r.use_llm, r.blocked_reason, r.error, r.created_at, r.finished_at, u.name AS started_by,
             r.summary->'stages'->'5 cost'->'totals'->>'selling' AS selling
        FROM run r LEFT JOIN app_user u ON u.id = r.created_by
       WHERE r.product_id = $1 AND r.deleted_at IS NULL ORDER BY r.id DESC LIMIT 50`, [productId]);
@@ -29,12 +29,17 @@ export async function getRun(id: number) {
     `SELECT id::int, file_name, content_type, size_bytes::int, part_count, status FROM product_file
       WHERE run_id = $1 AND deleted_at IS NULL AND status = 'ready' ORDER BY file_name`, [id]);
   const product = await db().query('SELECT id::int, code, name FROM product WHERE id = $1', [r.rows[0].product_id]);
-  return { run: r.rows[0], outputs: outputs.rows, product: product.rows[0] };
+  const llm = await db().query(
+    `SELECT stage, task, model, status, cache_hit, batch, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, cost_usd::float, duration_ms, note
+       FROM llm_call WHERE run_id = $1 AND deleted_at IS NULL ORDER BY id`, [id]);
+  return { run: r.rows[0], outputs: outputs.rows, product: product.rows[0], llm_calls: llm.rows };
 }
 
 export async function startRun(actor: User, productId: number, body: Record<string, unknown>) {
   const until = body.until === undefined ? 5 : Number(body.until);
   if (![0, 2, 4, 5].includes(until)) throw new HttpError(400, 'Stop after stage 0, 2, 4 or 5.');
+  if (body.use_llm !== undefined && typeof body.use_llm !== 'boolean') throw new HttpError(400, 'use_llm must be true or false.');
+  const useLlm = body.use_llm === true;
   const run = await tx(async (c) => {
     const p = (await c.query('SELECT id::int FROM product WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [productId])).rows[0];
     if (!p) throw new HttpError(404, 'This product does not exist or was deleted.');
@@ -52,9 +57,9 @@ export async function startRun(actor: User, productId: number, body: Record<stri
       if (!sheet) throw new HttpError(409, "Enter the R&D sheet name on the product (which sheet of R&D's workbook holds this product), or delete the workbook.");
     }
     const r = await c.query(
-      `INSERT INTO run (product_id, until_stage, input_files, created_by, updated_by) VALUES ($1, $2, $3, $4, $4) RETURNING ${COLS}`,
-      [productId, until, JSON.stringify(files), actor.id]);
-    await audit(c, { actor: actor.id, action: 'run.start', entity: 'run', entityId: r.rows[0].id, after: { product_id: productId, until, files } });
+      `INSERT INTO run (product_id, until_stage, input_files, use_llm, created_by, updated_by) VALUES ($1, $2, $3, $4, $5, $5) RETURNING ${COLS}`,
+      [productId, until, JSON.stringify(files), useLlm, actor.id]);
+    await audit(c, { actor: actor.id, action: 'run.start', entity: 'run', entityId: r.rows[0].id, after: { product_id: productId, until, files, use_llm: useLlm } });
     return r.rows[0];
   });
   const d = await dispatchRun(run.id);

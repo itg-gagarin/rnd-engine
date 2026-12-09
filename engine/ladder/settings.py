@@ -74,6 +74,19 @@ SPEC = {
         'max_tokens': (4000, 256, 32000, 'Longest answer the reviser may return.'),
         'timeout_s': (120, 10, 900, 'Seconds to wait for Claude before giving up.'),
         'auto_apply': (False, None, None, 'false = Claude\'s answers are saved as proposals for a person to accept. true = applied (still logged).'),
+        'effort': ('medium', None, None, 'Claude effort for normal questions: low, medium, high, xhigh or max (D-14 gateway).'),
+        'simple_model': ('same', None, None, 'Model for simple flags; "same" = llm.model. Change only after a holdout run shows no drop (slice E6).'),
+        'simple_effort': ('low', None, None, 'Effort for simple flags: low, medium, high, xhigh or max.'),
+        'max_tokens_per_run': (200000, 1000, 5000000, 'Token cap per run (input + output). Above it the run is blocked and the questions go to a person.'),
+        'budget_usd_per_run': (0, 0, 100, 'Cost cap per run in USD; 0 = not set (owner to decide). Above it the run is blocked.'),
+        'send_drawing_content': (False, None, None, 'true = notes, embedded pictures and crops of the drawing may be sent to Claude (D-02 amendment; needs the DX lead).'),
+        'cache_answers': (True, None, None, 'true = an answer is reused when the same question is asked about the same files and versions (no second call).'),
+        'use_fallbacks': (True, None, None, 'true = if Claude declines a request, the API retries it on another model (server-side fallback).'),
+    },
+    'gate': {
+        'max_mean_drop_points': (2, 0, 20, 'Merge gate: the development set\'s mean part and size scores may fall at most this many points.'),
+        'max_product_drop_points': (5, 0, 50, 'Merge gate: no single development product may fall more than this many points.'),
+        'max_cost_usd_per_run': (0, 0, 100, 'Merge gate: median cost per run in USD; 0 = not set (cost is reported, not gated).'),
     },
 }
 

@@ -1,0 +1,121 @@
+{
+  "_about": "Prompt for step 6 (D-14): only the findings the redraw check could not settle, each with a small crop of the drawing. Answers become proposals on the run page; a person decides.",
+  "version": "exceptions-1",
+  "system": "You check findings from a furniture costing engine that redrew its parts list over the buyer's DWG. For each finding you get the view, position, size and a crop of the drawing (grey: drawing lines; coloured: the engine's parts; red box: the finding). Decide what the lines are: 'missing_part' (a real part the parts list lacks), 'detail' (a detail or enlarged view drawn beside the product), 'hardware' (slides, bolts, fittings), 'dimension' (dimension or leader lines), 'text', 'turned' (a turned profile of an existing part), or 'unsure'. For missing_part, name the part and its sizes only if they can be read from the crop or the given labels; otherwise leave sizes null and say what R&D must answer. Never call a real part a detail.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "answers": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "missing_part",
+                "detail",
+                "hardware",
+                "dimension",
+                "text",
+                "turned",
+                "unsure"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "T": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "W": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "L": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "qty": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "T",
+                    "W",
+                    "L",
+                    "qty"
+                  ],
+                  "additionalProperties": false,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "question_for_rnd": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "verdict",
+            "reason",
+            "part",
+            "question_for_rnd"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "answers"
+    ],
+    "additionalProperties": false
+  }
+}

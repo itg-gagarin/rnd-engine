@@ -1,7 +1,7 @@
 """Tests for the platform worker (ladder.platform_worker) against a real PostgreSQL test database.
 Skipped unless TEST_DATABASE_URL points at a database whose name ends in _test (the tests wipe it).
 Run from engine/:  TEST_DATABASE_URL=postgres://.../mbf_test python -m unittest tests.test_platform_worker -v"""
-import glob, hashlib, io, json, os, shutil, unittest
+import glob, hashlib, io, json, os, shutil, sys, unittest
 from contextlib import redirect_stdout
 
 URL = os.environ.get('TEST_DATABASE_URL', '')
@@ -73,7 +73,7 @@ class WorkerTest(unittest.TestCase):
         run = self.W.claim(self.c, self.queue(files), 't')
         seen = {}
 
-        def fake_engine(job, until):
+        def fake_engine(job, until, gateway=None):
             j = json.load(open(job)); base = os.path.dirname(job)
             seen.update(j, until=until, dwg_ok=open(os.path.join(base, j['dwg']), 'rb').read() == open(os.path.join(SYN, 'synthetic_NI1.dwg'), 'rb').read())
             os.makedirs(os.path.join(base, 'out', 'work'))
@@ -96,20 +96,20 @@ class WorkerTest(unittest.TestCase):
 
     def test_blocked_failed_and_damaged_input(self):
         rid = self.queue({}); run = self.W.claim(self.c, rid, 't')
-        self.assertEqual(self.W.execute(self.c, run, engine=lambda j, u: dict(blocked='stage 4: 2 unexplained items')), 'blocked')
+        self.assertEqual(self.W.execute(self.c, run, engine=lambda j, u, gateway=None: dict(blocked='stage 4: 2 unexplained items')), 'blocked')
         self.assertEqual(self.row(rid)['blocked'], 'stage 4: 2 unexplained items')
         rid = self.queue({}); run = self.W.claim(self.c, rid, 't')
-        def boom(j, u): raise SystemExit('product.json has no "bom"')
+        def boom(j, u, gateway=None): raise SystemExit('product.json has no "bom"')
         self.assertEqual(self.W.execute(self.c, run, engine=boom), 'failed')
         self.assertIn('no "bom"', self.row(rid)['error'])
         fid = self.add_file('dwg', data=b'abc', name='x.dwg')
         self.c.execute("UPDATE file_part SET content = 'abd' WHERE file_id = %s", (fid,))
         rid = self.queue({'dwg': fid}); run = self.W.claim(self.c, rid, 't')
-        self.assertEqual(self.W.execute(self.c, run, engine=lambda j, u: {}), 'failed')
+        self.assertEqual(self.W.execute(self.c, run, engine=lambda j, u, gateway=None: {}), 'failed')
         self.assertIn('damaged', self.row(rid)['error'])
 
     def test_only_the_newest_3_runs_keep_output_files(self):
-        def eng(job, until):
+        def eng(job, until, gateway=None):
             os.makedirs(os.path.join(os.path.dirname(job), 'out')); open(os.path.join(os.path.dirname(job), 'out', 'MBF_costing.xlsx'), 'wb').write(b'x' * 10)
             return {}
         ids = []
@@ -124,7 +124,7 @@ class WorkerTest(unittest.TestCase):
         self.c.execute("UPDATE product SET rnd_sheet = 'Tgl - Ket' WHERE id = %s", (self.pid,))
         wb = self.add_file('rnd_workbook', os.path.join(SYN, 'fake_RnD_NI1.xlsx'))
         seen = {}
-        def eng(job, until):
+        def eng(job, until, gateway=None):
             j = json.load(open(job)); seen.update(j)
             return dict(score=dict(agg={}), stages={})
         run = self.W.claim(self.c, self.queue({'rnd_workbook': wb}), 't'); self.W.execute(self.c, run, engine=eng)
@@ -135,6 +135,30 @@ class WorkerTest(unittest.TestCase):
         self.assertTrue(self.c.execute('SELECT in_sample FROM product WHERE id = %s', (self.pid,)).fetchone()[0])
         run2 = self.W.claim(self.c, self.queue({'rnd_workbook': wb}), 't'); self.W.execute(self.c, run2, engine=eng)
         self.assertFalse(self.c.execute('SELECT blind FROM run WHERE id = %s', (run2['id'],)).fetchone()[0])     # a rerun is in-sample
+
+    def test_ask_claude_run_uses_the_database_cache_and_usage_log(self):
+        sys.path.insert(0, HERE)
+        from fake_claude import FakeClaude, message
+        from ladder import gateway as G
+        fake = FakeClaude(message({'changes': [], 'questions': ['which back panel?']}))
+        def eng(job, until, gateway=None):
+            gateway.client = fake
+            a = gateway.ask('reviser', 'q', key_inputs={'x': 1}, stage='5 reviser')
+            b = gateway.ask('reviser', 'q', key_inputs={'x': 1}, stage='5 reviser')
+            return dict(stages={}, llm_usage=gateway.summary(), statuses=[a.status, b.status])
+        rid = self.queue({})
+        self.c.execute('UPDATE run SET use_llm = true WHERE id = %s', (rid,))
+        run = self.W.claim(self.c, rid, 't')
+        self.assertTrue(run['use_llm'])
+        self.assertEqual(self.W.execute(self.c, run, engine=eng), 'done')
+        self.assertEqual(self.row(rid)['summary']['statuses'], ['answered', 'cached'])
+        self.assertEqual(self.c.execute('SELECT count(*) FROM llm_answer').fetchone()[0], 1)
+        calls = self.c.execute('SELECT status, cache_hit, run_id, cost_usd FROM llm_call ORDER BY id').fetchall()
+        self.assertEqual([(c[0], c[1], c[2]) for c in calls], [('answered', False, rid), ('cached', True, rid)])
+        self.assertGreater(float(calls[0][3]), 0)
+        rid2 = self.queue({}); run2 = self.W.claim(self.c, rid2, 't')
+        self.W.execute(self.c, run2, engine=lambda j, u, gateway=None: dict(stages={}, gw=gateway is None))
+        self.assertTrue(self.row(rid2)['summary']['gw'])                       # no Claude unless the run asked for it
 
     @unittest.skipUnless(shutil.which('dwgread') or os.environ.get('LIBREDWG_HOME'), 'needs LibreDWG (dwgread) for a real engine run')
     def test_real_engine_scores_against_the_fake_rnd_sheet(self):

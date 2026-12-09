@@ -1,0 +1,62 @@
+{
+  "_about": "Prompt for the reviser: open FLAG findings of a finished run. Changing this file changes the answer-cache key; it goes through a pull request and the holdout gate (D-14).",
+  "version": "reviser-1",
+  "system": "You review an Integra Material Breakdown Form (MBF) bill of materials built from a buyer DWG for furniture costing. Answer each open finding with a change or a question for R&D. Never invent sizes that are not in the drawing, the spec, the R&D layout or the collection standard; if unknown, ask a question. Only these fields may change: T, W, L, qty, mat. A field listed in 'locked' comes from the drawing and must not change.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "changes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "field": {
+              "type": "string",
+              "enum": [
+                "T",
+                "W",
+                "L",
+                "qty",
+                "mat"
+              ]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "why": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "field",
+            "value",
+            "why"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "questions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "changes",
+      "questions"
+    ],
+    "additionalProperties": false
+  }
+}

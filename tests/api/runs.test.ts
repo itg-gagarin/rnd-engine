@@ -97,3 +97,23 @@ describe('dispatch to GitHub Actions', () => {
     }
   });
 });
+
+describe('Ask Claude (D-14)', () => {
+  it('a run records whether it asks Claude; the run page lists its Claude calls; admin shows the cost', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const id = (await call('POST', '/api/products', { cookie: c, body: { code: 'L-1', name: 'x' } })).data.product.id;
+    await upload(c, id, 'dwg', 'a.dwg', Buffer.alloc(10, 1));
+    expect((await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 0, use_llm: 'yes' } })).status).toBe(400);
+    const run = (await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 0, use_llm: true } })).data.run;
+    expect(run.use_llm).toBe(true);
+    await db().query(`INSERT INTO llm_call (run_id, stage, task, model, status, cache_hit, input_tokens, output_tokens, cost_usd)
+                      VALUES ($1, '0b notes', 'notes', 'claude-opus-5-5', 'answered', false, 9000, 800, 0.052),
+                             ($1, '0b notes', 'notes', 'claude-opus-5-5', 'cached', true, 0, 0, null)`, [run.id]);
+    const g = (await call('GET', `/api/runs/${run.id}`, { cookie: c })).data;
+    expect(g.llm_calls.map((x: any) => [x.status, x.cache_hit])).toEqual([['answered', false], ['cached', true]]);
+    const a = (await call('GET', '/api/admin/overview', { cookie: c })).data.claude;
+    expect(a).toMatchObject({ calls: 2, cache_hits: 1, runs: 1, tokens: 9800, problems: 0 });
+    expect(a.cost_usd).toBeCloseTo(0.052);
+    expect(a.median_cost_usd_per_run).toBeCloseTo(0.052);
+  });
+});

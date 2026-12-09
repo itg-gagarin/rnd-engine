@@ -73,7 +73,7 @@ def convert(dwg, work, log):
     return inv, segs, base + '.json'
 
 
-def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False):
+def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gateway=None):
     t0 = time.time()
     from .llm import load_env
     load_env()          # LIBREDWG_HOME, ENGINE_SETTINGS, ANTHROPIC_API_KEY from a local .env (never committed)
@@ -98,7 +98,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False):
     views = views.get('views', views) if views else None
     res = _load(_rel(base, J.get('resolutions')), [])
     cres = _load(_rel(base, J.get('conv_resolutions')), [])
-    S = dict(product=J.get('name') or (bom or {}).get('product'), out=out, started=time.strftime('%Y-%m-%d %H:%M'), engine='1.0',
+    S = dict(product=J.get('name') or (bom or {}).get('product'), out=out, started=time.strftime('%Y-%m-%d %H:%M'), engine='1.1',
              rulebook=dict(file=os.path.basename(rb_path), version=RB.BOOK.get('version'), sha=_sha(rb_path)),
              settings=dict(file=ST.S['_path'], changed=[f'{s}.{k}' for s in ST.SPEC for k in ST.SPEC[s] if ST.S[s][k] != ST.defaults()[s][k]]),
              buyer_table=J.get('buyer_table'), price_book=J.get('price_book'), in_sample=bool(J.get('in_sample')), stages={}, blocked=None, outputs=[])
@@ -107,21 +107,39 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False):
     def done(stage, **kw):
         S['stages'][stage] = kw
 
+    gw = None
+
     def finish():
+        if gw is not None: S['llm_usage'] = gw.summary()
         S['seconds'] = round(time.time() - t0)
         json.dump(S, open(os.path.join(out, 'run_summary.json'), 'w'), indent=1, default=str)
         open(os.path.join(out, 'run_summary.md'), 'w', encoding='utf-8').write(summary_md(S))
         return S
 
     # ---------------- stage 0: read everything
-    inv, segs, dwg_json = None, None, None
+    inv, segs, dwg_json, dwg_sha = None, None, None, None
     if J.get('dwg'):
         inv, segs, dwg_json = convert(_rel(base, J['dwg']), work, log)
+        dwg_sha = hashlib.sha256(open(_rel(base, J['dwg']), 'rb').read()).hexdigest()
         done('0 read', notes=inv['summary']['n_notes'], must_read=inv['summary']['n_must_read'], pictures=inv['summary']['n_pictures'], segments=len(segs))
     else:
         inv = _load(os.path.join(work, 'inventory.json'))
         if inv: done('0 read', note='inventory from an earlier run (no dwg in product.json)')
     if inv: json.dump(inv, open(os.path.join(work, 'inventory.json'), 'w'), indent=1, default=str)
+
+    # ---------------- Claude through the gateway (D-14): only when asked for, and only via ladder/gateway.py
+    from .gateway import BudgetExceeded, FileStore, Gateway
+    if use_llm:
+        gw = gateway or Gateway(store=FileStore(os.path.join(ROOT, '.llm_cache', 'answers.json'), os.path.join(out, 'llm_calls.json')))
+    # ---------------- stage 0b (step 2): read the notes and pictures once; suggestions for the person who acknowledges them
+    if gw is not None and inv:
+        from . import notes_reader as NR
+        try:
+            n2 = NR.read(inv, gw, dwg_sha)
+        except BudgetExceeded as e:
+            S['blocked'] = f'Claude: {e}'; return finish()
+        json.dump(n2, open(os.path.join(out, 'notes_facts.json'), 'w'), indent=1, default=str)
+        done('0b notes (Claude)', status=n2['status'], read=len(n2['notes']), **({'note': n2['note']} if n2.get('note') else {}))
     if until == 0:          # reader step: notes, lists and pictures only (no parts file needed yet)
         if inv:
             open(os.path.join(out, 'notes_to_read.md'), 'w', encoding='utf-8').write(notes_md(inv))
@@ -167,6 +185,14 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False):
     else:
         sug = None
         done('3-4 redraw and reconcile', skipped='no views file or no DWG: the parts were NOT checked against the drawing')
+    if stage4_block and gw is not None:
+        from . import exceptions as EX
+        try:
+            e6 = EX.ask(EX.items(clo, rows6), views, segs, b, gw, dwg_sha, labels=(inv or {}).get('labelled_dims') or [])
+        except BudgetExceeded as e:
+            S['blocked'] = f'Claude: {e}'; return finish()
+        json.dump(e6, open(os.path.join(out, 'exception_proposals.json'), 'w'), indent=1, default=str)
+        done('6 exceptions (Claude)', status=e6['status'], asked=e6.get('asked', 0), proposals=len(e6['proposals']), **({'note': '; '.join(e6['notes'])} if e6.get('notes') else {}))
     if stage4_block:
         S['blocked'] = f"stage 4: {len(stage4_block)} unexplained items - add the missing part or write a resolution: " + '; '.join(stage4_block[:12])
         return finish()
@@ -198,9 +224,12 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False):
             ('polyfoam_stiker', 'POLYFOAM / STIKER'), ('corner_honeycomb', 'CORNER HONEYCOMB'), ('middle_styrofoam', 'MIDDLE STYROFOAM'), ('pengikat', 'PENGIKAT STRAPING BAND')) if p.get(k)]
         final['packing'] = dict(final.get('packing', {}), set_rows=dict(carton_rate=p.get('carton_rate', 25000), rows=rows))
     llm = None
-    if use_llm:
+    if gw is not None:
         from . import llm as LLM
-        llm = LLM.revise(final, [f for f in flags if f.get('sev') == 'FLAG'])
+        try:
+            llm = LLM.revise(final, [f for f in flags if f.get('sev') == 'FLAG'], gateway=gw)
+        except BudgetExceeded as e:
+            S['blocked'] = f'Claude: {e}'; return finish()
         json.dump(llm, open(os.path.join(out, 'llm_proposals.json'), 'w'), indent=1, default=str)
         if llm.get('applied'): log_all += llm['applied']
         S['llm'] = {k: llm.get(k) for k in ('status', 'model', 'n_changes', 'n_questions', 'applied_n', 'note')}

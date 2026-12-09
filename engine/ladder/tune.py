@@ -66,6 +66,24 @@ def check_all():
                 try: compile(h.get('expr', '0'), name, 'eval')
                 except SyntaxError as e: errs.append(f'layout_habit[{i}] expr {h.get("expr")!r}: {e.msg}')
                 if h.get('field') not in (None, 'T', 'W', 'L', 'qty'): errs.append(f'layout_habit[{i}] field {h.get("field")!r} must be T, W, L or qty')
+        if name == 'llm_prices.json':
+            for m, pr in d.get('models', {}).items():
+                for k in ('input', 'output', 'cache_read', 'cache_write_5m'):
+                    if not isinstance(pr.get(k), (int, float)) or pr[k] < 0: errs.append(f'models.{m}.{k} must be a number >= 0')
+        print(('NOT OK ' if errs else 'OK     ') + name + ('' if not errs else ':\n  - ' + '\n  - '.join(errs)))
+        bad = bad or bool(errs)
+    # prompts for the LLM gateway (D-14): each needs a version, a system text and a schema the API accepts
+    for f in sorted(glob.glob(os.path.join(std, 'prompts', '*.json'))):
+        name = os.path.relpath(f, std); errs = []
+        try:
+            d = json.load(open(f, encoding='utf-8'))
+        except json.JSONDecodeError as e:
+            print(f'NOT OK {name}: not valid JSON at line {e.lineno}, column {e.colno}: {e.msg}'); bad = 1; continue
+        for k in ('version', 'system', 'schema'):
+            if not d.get(k): errs.append(f'missing "{k}"')
+        txt = json.dumps(d.get('schema', {}))
+        for word in ('"type": [', '"minimum"', '"maximum"', '"minLength"', '"maxLength"'):
+            if word in txt: errs.append(f'schema uses {word.strip(chr(34))}, which structured outputs do not support (use anyOf)')
         print(('NOT OK ' if errs else 'OK     ') + name + ('' if not errs else ':\n  - ' + '\n  - '.join(errs)))
         bad = bad or bool(errs)
     return 1 if bad else 0

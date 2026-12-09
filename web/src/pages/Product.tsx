@@ -21,6 +21,7 @@ export function Product({ me }: { me: Me }) {
   const [kind, setKind] = useState('dwg');
   const [runs, setRuns] = useState<RunListRow[]>([]);
   const [until, setUntil] = useState(5);
+  const [useLlm, setUseLlm] = useState(false);
   const [pred, setPred] = useState<Prediction | null>(null);
   const [predForm, setPredForm] = useState<Record<string, string>>({});
   const edit = me.permissions.includes('products.edit');
@@ -169,7 +170,9 @@ export function Product({ me }: { me: Me }) {
             <option value={2}>Stop after stage 2 (parts and material only)</option>
             <option value={0}>Stage 0 only: list the notes in the drawing for the reader</option>
           </select>
-          <button onClick={() => run(async () => { const r = await api<{ run: { id: number } }>(`/products/${id}/runs`, { method: 'POST', body: { until } }); nav(`/runs/${r.run.id}`); })}>Start run</button>
+          <button onClick={() => run(async () => { const r = await api<{ run: { id: number } }>(`/products/${id}/runs`, { method: 'POST', body: { until, use_llm: useLlm } }); nav(`/runs/${r.run.id}`); })}>Start run</button>
+          <label className="check"><input type="checkbox" checked={useLlm} onChange={(e) => setUseLlm(e.target.checked)} />
+            Ask Claude about the notes and open items (suggestions only; needs the API key)</label>
         </div>
       )}
     </section>

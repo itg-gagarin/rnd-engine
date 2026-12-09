@@ -18,3 +18,5 @@ engine/products/*/rnd/
 node_modules/
 dist/
 .vercel/
+# Claude answer cache for command-line runs (D-14)
+engine/.llm_cache/

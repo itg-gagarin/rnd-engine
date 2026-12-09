@@ -28,10 +28,20 @@ export async function overview() {
   const [counts] = await q(
     `SELECT (SELECT count(*) FROM product WHERE deleted_at IS NULL)::int AS products,
             (SELECT count(*) FROM app_user WHERE deleted_at IS NULL)::int AS users`);
+  const [claude] = await q(
+    `SELECT count(*)::int AS calls, count(*) FILTER (WHERE cache_hit)::int AS cache_hits,
+            coalesce(sum(cost_usd), 0)::float AS cost_usd, count(DISTINCT run_id)::int AS runs,
+            coalesce(sum(input_tokens + cache_read_tokens + cache_write_tokens + output_tokens), 0)::bigint AS tokens,
+            count(*) FILTER (WHERE status IN ('refused', 'invalid', 'error'))::int AS problems
+       FROM llm_call WHERE deleted_at IS NULL AND created_at > now() - interval '30 days'`);
+  const [perRun] = await q(
+    `SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY c)::float AS median_cost_usd FROM
+       (SELECT sum(cost_usd) AS c FROM llm_call WHERE run_id IS NOT NULL AND deleted_at IS NULL AND created_at > now() - interval '30 days' GROUP BY run_id) t`);
   const used = Number(size.bytes), limit = limitBytes();
   return {
     storage: { used_bytes: used, limit_bytes: limit, share: used / limit, warn: used / limit >= WARN_SHARE, warn_share: WARN_SHARE,
                files: files.map((f) => ({ ...f, bytes: Number(f.bytes) })) },
     runs: Object.fromEntries(runs.map((r) => [r.status, r.n])), stuck, failed, counts, stuck_minutes: STUCK_MINUTES,
+    claude: { ...claude, tokens: Number(claude.tokens), median_cost_usd_per_run: perRun.median_cost_usd },
   };
 }

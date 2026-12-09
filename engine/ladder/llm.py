@@ -1,4 +1,4 @@
-"""Claude reviser: sends the open FLAG findings plus the parts list to Claude and gets back proposed changes or questions for R&D.
+"""Claude reviser (through the gateway, ladder/gateway.py): sends the open FLAG findings plus the parts list to Claude and gets back proposed changes or questions for R&D.
 
 The API key
   Read only from the environment variable ANTHROPIC_API_KEY. For a local run you may put it in a file called .env
@@ -13,15 +13,11 @@ What Claude may do
 
   python -m ladder.llm ping                                   check that the key works (one short call)
   python -m ladder.llm review out/bom_final.json out/changes.json [--apply]   ask Claude about a finished run's open flags"""
-import json, os, sys
+import hashlib, json, os, sys
 from . import settings as ST
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 FIELDS = {'T': (int, float), 'W': (int, float), 'L': (int, float), 'qty': (int, float), 'mat': (str,)}
-SYSTEM = ("You review an Integra Material Breakdown Form (MBF) bill of materials built from a buyer DWG for furniture costing. "
-          "Answer each open finding with a JSON change or a question for R&D. Never invent sizes that are not in the drawing, the spec, "
-          "the R&D layout or the collection standard; if unknown, return a question. Only these fields may change: T, W, L, qty, mat. "
-          "Reply with JSON only.")
 
 
 def load_env():
@@ -57,15 +53,7 @@ def build_prompt(bom, open_findings):
     fl = [dict(code=f.get('code'), msg=f.get('msg'), part=f.get('part'), rule=f.get('rule')) for f in open_findings]
     return (f"Product: {bom.get('product')}\nSize: {json.dumps(bom.get('size'))}\nLayout: {json.dumps(bom.get('layout'))}\n"
             f"Parts: {json.dumps(slim)}\nOpen findings: {json.dumps(fl)}\n"
-            'Return JSON: {"changes": [{"id": "P01", "field": "W", "value": 400, "why": "..."}], "questions": ["..."]}')
-
-
-def _parse(text):
-    try:
-        j = json.loads(text[text.find('{'): text.rfind('}') + 1])
-        return dict(changes=list(j.get('changes') or []), questions=list(j.get('questions') or []))
-    except Exception:
-        return dict(changes=[], questions=[], unreadable=text[:500])
+            'Answer every finding with a change or a question for R&D.')
 
 
 def validate(bom, changes):
@@ -85,31 +73,28 @@ def validate(bom, changes):
     return ok, bad
 
 
-def revise(bom, open_findings, apply=None, client=None):
-    """Ask Claude about the open flags. Returns a dict that is safe to save (never contains the key)."""
+def revise(bom, open_findings, apply=None, client=None, gateway=None, stage='5 reviser'):
+    """Ask Claude about the open flags, through the gateway (D-14). Returns a dict that is safe to save (never contains the key)."""
+    from .gateway import Gateway
     apply = ST.get('llm', 'auto_apply') if apply is None else apply
+    gw = gateway or Gateway(client=client)
     prompt = build_prompt(bom, open_findings)
-    base = dict(model=_model(), prompt=prompt, changes=[], rejected=[], questions=[], applied=[], n_flags=len(open_findings))
+    base = dict(model=gw._model_effort(False)[0], changes=[], rejected=[], questions=[], applied=[], n_flags=len(open_findings))
     if not open_findings: return dict(base, status='nothing to ask', note='no open flags')
-    if client is None:
-        client, err = _client()
-        if err: return dict(base, status='not sent', note=err + ' - the questions are returned for a person', questions=[f.get('msg') for f in open_findings])
-    try:
-        msg = client.messages.create(model=_model(), max_tokens=ST.get('llm', 'max_tokens'), system=SYSTEM, messages=[{'role': 'user', 'content': prompt}])
-    except Exception as e:      # the SDK error text never contains the key
-        return dict(base, status='error', note=f'{type(e).__name__}: {str(e)[:300]}', questions=[f.get('msg') for f in open_findings])
-    text = ''.join(getattr(c, 'text', '') for c in msg.content)
-    j = _parse(text)
-    ok, bad = validate(bom, j['changes'])
-    out = dict(base, status='answered', changes=ok, rejected=bad, questions=j['questions'], unreadable=j.get('unreadable'),
-               usage=dict(input_tokens=getattr(msg.usage, 'input_tokens', None), output_tokens=getattr(msg.usage, 'output_tokens', None)))
+    ans = gw.ask('reviser', prompt, key_inputs=dict(parts=hashlib.sha256(json.dumps(bom['parts'], sort_keys=True, default=str).encode()).hexdigest()),
+                 stage=stage)
+    if not ans.ok:
+        return dict(base, status={'not_sent': 'not sent', 'queued': 'queued'}.get(ans.status, ans.status), note=ans.note,
+                    questions=[f.get('msg') for f in open_findings])
+    ok, bad = validate(bom, ans.data['changes'])
+    out = dict(base, status='answered', from_cache=ans.status == 'cached', changes=ok, rejected=bad, questions=ans.data['questions'])
     if apply:
         for c in ok:
             p = next(x for x in bom['parts'] if x['id'] == c['id'])
             out['applied'].append(dict(pass_no='LLM', code='LLM', rule='Claude reviser (accepted automatically)', conf='Medium', part=p['name'], field=c['field'],
                                        old=p.get(c['field']), new=c['value'], msg=c.get('why', '')))
             p[c['field']] = c['value']; p['note'] = (p.get('note') or '') + f" | LLM {c['field']} -> {c['value']}: {c.get('why', '')[:120]}"
-    out.update(n_changes=len(ok), n_questions=len(j['questions']), applied_n=len(out['applied']))
+    out.update(n_changes=len(ok), n_questions=len(out['questions']), applied_n=len(out['applied']))
     return out
 
 

@@ -1,0 +1,340 @@
+"""LLM gateway (decision D-14): the ONLY place in the engine that calls Claude.
+
+Every call goes through five controls, in this order (docs/ARCHITECTURE.md section 9.1):
+  1. answer cache   same question about the same files and versions -> stored answer, no call
+  2. prompt caching the rulebook and house rules are a frozen prefix with one cache breakpoint
+  3. effort / model normal questions: llm.model at llm.effort; simple flags: llm.simple_model at llm.simple_effort
+  4. schema check   every answer is checked against the prompt's JSON schema; bad answers are rejected, never used
+  5. token / cost cap  above llm.max_tokens_per_run (or llm.budget_usd_per_run) the run is blocked for a person
+
+Plus: a usage log for every call (tokens, cost, cache hit; never the prompt or the answer text, D-15), drawing content
+only when llm.send_drawing_content is true (D-02 amendment), server-side fallback when Claude declines a request,
+and a batch mode for regression runs (Batch API, 50% price): pass 1 collects the questions, they are sent as one batch,
+pass 2 finds every answer in the cache.
+
+Prompts are versioned files in standards/prompts/<task>.json ({version, system, schema}); the version is part of the cache key.
+The API key is read only from the environment / .env (ladder.llm.load_env); this module never prints or stores it."""
+import base64, hashlib, json, os, time
+from dataclasses import dataclass, field
+
+from . import settings as ST
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+STD = os.path.join(ROOT, 'standards')
+ENGINE_VERSION = '1.1'
+EFFORTS = ('low', 'medium', 'high', 'xhigh', 'max')
+FALLBACK_BETA = 'server-side-fallback-2026-07-01'
+MAX_TOKENS_PER_CALL_FLOOR = 1024
+
+
+class BudgetExceeded(Exception):
+    """The run used its token or cost allowance: stop and hand the questions to a person."""
+
+
+@dataclass
+class Answer:
+    status: str                      # answered | cached | queued | not_sent | refused | invalid | error
+    data: dict | None = None
+    note: str = ''
+    key: str = ''
+
+    @property
+    def ok(self):
+        return self.status in ('answered', 'cached')
+
+
+# ------------------------------------------------------------------ prompts, prices, prefix
+def load_prompt(task):
+    p = os.path.join(STD, 'prompts', f'{task}.json')
+    with open(p, encoding='utf-8') as f:
+        d = json.load(f)
+    for k in ('version', 'system', 'schema'):
+        if k not in d: raise ValueError(f'{p}: missing "{k}"')
+    return d
+
+
+def load_prices():
+    with open(os.path.join(STD, 'llm_prices.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def _sha(text):
+    return hashlib.sha256(text.encode('utf-8') if isinstance(text, str) else text).hexdigest()
+
+
+def standards_prefix():
+    """The frozen part of every prompt: the rulebook in use and the house rules, serialised deterministically
+    (sorted keys, no dates, no run ids), so the cached prefix is byte-identical on every call."""
+    from . import rulebook as RB
+    with open(os.path.join(STD, 'house_rules.json'), encoding='utf-8') as f:
+        house = json.load(f)
+    text = ('Integra MBF costing engine. Rulebook (tiers: 1 apply, 2 buyer table only, 3 flag only) and house rules follow.\n'
+            'RULEBOOK ' + json.dumps(RB.BOOK, sort_keys=True, separators=(',', ':'), ensure_ascii=False) + '\n'
+            'HOUSE_RULES ' + json.dumps(house, sort_keys=True, separators=(',', ':'), ensure_ascii=False))
+    return text
+
+
+def versions():
+    """Everything that, when it changes, must make an old answer invalid (the cache key includes all of it)."""
+    from . import rulebook as RB
+    s = ST.snapshot(); s.pop('_path', None)
+    return dict(engine=ENGINE_VERSION, rulebook=RB.BOOK.get('version'), rulebook_sha=_sha(json.dumps(RB.BOOK, sort_keys=True))[:12],
+                settings_sha=_sha(json.dumps({k: v for k, v in s.items() if k != 'llm'}, sort_keys=True))[:12])
+
+
+def cost_usd(model, usage, batch=False, prices=None):
+    """Cost of one call from its usage, or None when the model is not in standards/llm_prices.json."""
+    prices = prices or load_prices()
+    p = prices['models'].get(model)
+    if not p: return None
+    c = (usage.get('input_tokens', 0) * p['input'] + usage.get('output_tokens', 0) * p['output']
+         + usage.get('cache_read_tokens', 0) * p['cache_read'] + usage.get('cache_write_tokens', 0) * p['cache_write_5m']) / 1e6
+    return round(c * (prices.get('batch_factor', 0.5) if batch else 1), 6)
+
+
+# ------------------------------------------------------------------ schema check
+def check_schema(data, schema, path='$'):
+    """The JSON-schema subset the prompts use (type, enum, anyOf, properties, required, additionalProperties false, items).
+    Returns a list of problems; empty = the answer has the promised shape."""
+    errs = []
+    if 'anyOf' in schema:
+        if not any(not check_schema(data, s, path) for s in schema['anyOf']):
+            errs.append(f'{path}: matches none of the allowed shapes')
+        return errs
+    t = schema.get('type')
+    kinds = {'object': dict, 'array': list, 'string': str, 'boolean': bool, 'null': type(None)}
+    if t == 'number':
+        ok = isinstance(data, (int, float)) and not isinstance(data, bool)
+    elif t == 'integer':
+        ok = isinstance(data, int) and not isinstance(data, bool)
+    elif t in kinds:
+        ok = isinstance(data, kinds[t])
+    else:
+        ok = True
+    if not ok:
+        return [f'{path}: expected {t}, got {type(data).__name__}']
+    if 'enum' in schema and data not in schema['enum']:
+        errs.append(f'{path}: {data!r} is not one of {schema["enum"]}')
+    if t == 'object':
+        props = schema.get('properties', {})
+        for k in schema.get('required', []):
+            if k not in data: errs.append(f'{path}: missing "{k}"')
+        for k, v in data.items():
+            if k in props: errs += check_schema(v, props[k], f'{path}.{k}')
+            elif schema.get('additionalProperties') is False: errs.append(f'{path}: unexpected "{k}"')
+    if t == 'array' and 'items' in schema:
+        for i, v in enumerate(data): errs += check_schema(v, schema['items'], f'{path}[{i}]')
+    return errs
+
+
+# ------------------------------------------------------------------ stores (answer cache + usage log)
+class MemoryStore:
+    """For tests and for runs that should not keep anything."""
+    def __init__(self):
+        self.answers, self.calls = {}, []
+
+    def get(self, key):
+        return self.answers.get(key)
+
+    def put(self, key, data, meta):
+        self.answers.setdefault(key, data)
+
+    def log(self, row):
+        self.calls.append(row)
+
+
+class FileStore(MemoryStore):
+    """Command-line runs: the cache lives in one JSON file (engine/.llm_cache/answers.json, gitignored);
+    the usage log goes to the run's out/llm_calls.json."""
+    def __init__(self, cache_path, log_path=None):
+        super().__init__()
+        self.cache_path, self.log_path = cache_path, log_path
+        if os.path.exists(cache_path):
+            with open(cache_path, encoding='utf-8') as f: self.answers = json.load(f)
+
+    def put(self, key, data, meta):
+        super().put(key, data, meta)
+        os.makedirs(os.path.dirname(self.cache_path), exist_ok=True)
+        with open(self.cache_path, 'w', encoding='utf-8') as f: json.dump(self.answers, f)
+
+    def log(self, row):
+        super().log(row)
+        if self.log_path:
+            with open(self.log_path, 'w', encoding='utf-8') as f: json.dump(self.calls, f, indent=1, default=str)
+
+
+class DbStore:
+    """Platform runs: llm_answer (cache) and llm_call (usage log) in the platform database (migration 006)."""
+    def __init__(self, conn, run_id=None):
+        self.conn, self.run_id, self.calls = conn, run_id, []
+
+    def get(self, key):
+        r = self.conn.execute('SELECT answer FROM llm_answer WHERE key = %s AND deleted_at IS NULL', (key,)).fetchone()
+        return r[0] if r else None
+
+    def put(self, key, data, meta):
+        self.conn.execute('INSERT INTO llm_answer (key, task, prompt_version, model, answer) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (key) DO NOTHING',
+                          (key, meta.get('task'), meta.get('prompt_version'), meta.get('model'), json.dumps(data)))
+
+    def log(self, row):
+        self.calls.append(row)
+        self.conn.execute(
+            """INSERT INTO llm_call (run_id, stage, task, prompt_version, model, status, cache_hit, batch, input_tokens, cache_read_tokens,
+                                     cache_write_tokens, output_tokens, cost_usd, duration_ms, note)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (self.run_id, row.get('stage'), row.get('task'), row.get('prompt_version'), row.get('model'), row.get('status'), bool(row.get('cache_hit')),
+             bool(row.get('batch')), row.get('input_tokens', 0), row.get('cache_read_tokens', 0), row.get('cache_write_tokens', 0),
+             row.get('output_tokens', 0), row.get('cost_usd'), row.get('duration_ms'), (row.get('note') or '')[:500]))
+
+
+# ------------------------------------------------------------------ the gateway
+@dataclass
+class Gateway:
+    store: object = field(default_factory=MemoryStore)
+    client: object = None
+    mode: str = 'live'                  # live | collect (pass 1 of a batch run) | off
+    tokens: int = 0
+    cost: float = 0.0
+    pending: dict = field(default_factory=dict)
+    _client_err: str = ''
+
+    def _get_client(self):
+        if self.client is None and not self._client_err:
+            from .llm import _client
+            self.client, err = _client()
+            self._client_err = err or ''
+        return self.client
+
+    def _model_effort(self, simple):
+        model = os.environ.get('MBF_MODEL') or ST.get('llm', 'model')
+        effort = ST.get('llm', 'effort')
+        if simple:
+            sm = ST.get('llm', 'simple_model')
+            model = model if sm in ('same', '') else sm
+            effort = ST.get('llm', 'simple_effort')
+        if effort not in EFFORTS: raise ValueError(f'llm effort {effort!r} must be one of {EFFORTS}')
+        return model, effort
+
+    def key(self, task, prompt, model, effort, question, key_inputs, images):
+        k = dict(task=task, prompt_version=prompt['version'], model=model, effort=effort, versions=versions(),
+                 key_inputs=key_inputs, question=_sha(question), images=[_sha(b) for _, b in images])
+        return _sha(json.dumps(k, sort_keys=True, default=str))
+
+    def params(self, prompt, model, effort, question, images):
+        content = [{'type': 'image', 'source': {'type': 'base64', 'media_type': mt, 'data': base64.standard_b64encode(b).decode()}}
+                   for mt, b in images] + [{'type': 'text', 'text': question}]
+        return dict(model=model, max_tokens=max(MAX_TOKENS_PER_CALL_FLOOR, ST.get('llm', 'max_tokens')),
+                    system=[{'type': 'text', 'text': standards_prefix(), 'cache_control': {'type': 'ephemeral'}},   # frozen, cached
+                            {'type': 'text', 'text': prompt['system']}],                                         # per task, after the breakpoint
+                    messages=[{'role': 'user', 'content': content}],
+                    output_config={'effort': effort, 'format': {'type': 'json_schema', 'schema': prompt['schema']}})
+
+    def _log(self, **row):
+        row.setdefault('cost_usd', None)
+        self.store.log(row)
+
+    def ask(self, task, question, key_inputs, images=(), stage='', simple=False, drawing_content=False):
+        """Ask Claude one question. images: [(media_type, bytes)]. drawing_content=True when the question text itself quotes the
+        drawing (notes, labels). Returns an Answer; raises BudgetExceeded at the cap."""
+        prompt = load_prompt(task)
+        model, effort = self._model_effort(simple)
+        base = dict(stage=stage, task=task, prompt_version=prompt['version'], model=model)
+        if (images or drawing_content) and not ST.get('llm', 'send_drawing_content'):
+            return Answer('not_sent', note='sending drawing content to Claude is off (llm.send_drawing_content, D-02 amendment): a person reads it')
+        k = self.key(task, prompt, model, effort, question, key_inputs, images)
+        if ST.get('llm', 'cache_answers'):
+            hit = self.store.get(k)
+            if hit is not None:
+                self._log(**base, status='cached', cache_hit=True)
+                return Answer('cached', hit, key=k)
+        if self.mode == 'off':
+            return Answer('not_sent', note='Claude is switched off for this run', key=k)
+        if self.mode == 'collect':
+            self.pending[k] = dict(params=self.params(prompt, model, effort, question, images), meta=dict(base), schema=prompt['schema'])
+            return Answer('queued', note='waiting for the batch', key=k)
+        client = self._get_client()
+        if client is None:
+            return Answer('not_sent', note=f'{self._client_err} - the question goes to a person', key=k)
+        cap, usd = ST.get('llm', 'max_tokens_per_run'), ST.get('llm', 'budget_usd_per_run')
+        if self.tokens >= cap or (usd and self.cost >= usd):
+            raise BudgetExceeded(f'token budget reached ({self.tokens} of {cap} tokens, {self.cost:.2f} USD) - the remaining questions go to a person')
+        p = self.params(prompt, model, effort, question, images)
+        t0 = time.time()
+        try:
+            if ST.get('llm', 'use_fallbacks'):
+                msg = client.beta.messages.create(**p, betas=[FALLBACK_BETA], fallbacks='default')
+            else:
+                msg = client.messages.create(**p)
+        except Exception as e:           # SDK errors never contain the key
+            self._log(**base, status='error', duration_ms=int(1000 * (time.time() - t0)), note=f'{type(e).__name__}: {str(e)[:200]}')
+            return Answer('error', note=f'{type(e).__name__}: {str(e)[:300]}', key=k)
+        return self._finish(k, base, prompt['schema'], msg, int(1000 * (time.time() - t0)), batch=False)
+
+    def _usage(self, msg):
+        u = getattr(msg, 'usage', None)
+        g = lambda n: int(getattr(u, n, 0) or 0)
+        return dict(input_tokens=g('input_tokens'), output_tokens=g('output_tokens'),
+                    cache_read_tokens=g('cache_read_input_tokens'), cache_write_tokens=g('cache_creation_input_tokens'))
+
+    def _finish(self, k, base, schema, msg, ms, batch):
+        usage = self._usage(msg)
+        served = getattr(msg, 'model', None) or base['model']
+        cost = cost_usd(served, usage, batch=batch)
+        self.tokens += sum(usage.values()); self.cost += cost or 0
+        row = dict(base, model=served, batch=batch, duration_ms=ms, cost_usd=cost, **usage)
+        stop = getattr(msg, 'stop_reason', None)
+        if stop == 'refusal':
+            det = getattr(msg, 'stop_details', None)
+            self._log(**row, status='refused', note=str(getattr(det, 'category', '') or ''))
+            return Answer('refused', note=f'Claude declined ({getattr(det, "category", None)}) - the question goes to a person', key=k)
+        if stop == 'max_tokens':
+            self._log(**row, status='invalid', note='answer cut off at max_tokens')
+            return Answer('invalid', note='the answer was cut off (llm.max_tokens too low)', key=k)
+        text = ''.join(getattr(b, 'text', '') for b in getattr(msg, 'content', []) if getattr(b, 'type', '') == 'text')
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            self._log(**row, status='invalid', note='not JSON')
+            return Answer('invalid', note='the answer was not JSON', key=k)
+        errs = check_schema(data, schema)
+        if errs:
+            self._log(**row, status='invalid', note='; '.join(errs)[:300])
+            return Answer('invalid', note='the answer did not have the agreed shape: ' + '; '.join(errs[:3]), key=k)
+        self.store.put(k, data, dict(base, model=served))
+        self._log(**row, status='answered')
+        return Answer('answered', data, key=k)
+
+    # ---------------- batch mode (regression runs, D-14): pass 1 collect -> submit -> wait -> pass 2 hits the cache
+    def submit_batch(self):
+        if not self.pending: return None
+        client = self._get_client()
+        if client is None: raise RuntimeError(self._client_err or 'no Claude client')
+        reqs = [{'custom_id': k, 'params': v['params']} for k, v in self.pending.items()]
+        return client.messages.batches.create(requests=reqs).id
+
+    def collect_batch(self, batch_id, poll_s=60, timeout_s=24 * 3600):
+        client = self._get_client()
+        t0 = time.time()
+        while True:
+            b = client.messages.batches.retrieve(batch_id)
+            if b.processing_status == 'ended': break
+            if time.time() - t0 > timeout_s: raise TimeoutError(f'batch {batch_id} not finished after {timeout_s} s')
+            time.sleep(poll_s)
+        done = {}
+        for r in client.messages.batches.results(batch_id):
+            item = self.pending.get(r.custom_id)
+            if not item: continue
+            if r.result.type == 'succeeded':
+                done[r.custom_id] = self._finish(r.custom_id, item['meta'], item['schema'], r.result.message, 0, batch=True)
+            else:
+                self._log(**item['meta'], status='error', batch=True, note=f'batch result {r.result.type}')
+                done[r.custom_id] = Answer('error', note=f'batch result {r.result.type}', key=r.custom_id)
+        self.pending = {k: v for k, v in self.pending.items() if k not in done}
+        return done
+
+    def summary(self):
+        calls = getattr(self.store, 'calls', [])
+        return dict(calls=len(calls), answered=sum(c.get('status') == 'answered' for c in calls),
+                    cache_hits=sum(bool(c.get('cache_hit')) for c in calls), refused=sum(c.get('status') == 'refused' for c in calls),
+                    invalid=sum(c.get('status') == 'invalid' for c in calls), errors=sum(c.get('status') == 'error' for c in calls),
+                    tokens=self.tokens, cost_usd=round(self.cost, 4), pending=len(self.pending))

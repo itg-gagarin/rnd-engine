@@ -85,6 +85,7 @@ def to_xlsx(c, path, title=''):
     Manual and engine values side by side; a field that differs is red on both sides."""
     import openpyxl
     from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     red, bold = PatternFill('solid', fgColor=RED), Font(bold=True)
     head = PatternFill('solid', fgColor='E6EDE8')
     wb = openpyxl.Workbook()
@@ -128,7 +129,7 @@ def to_xlsx(c, path, title=''):
         row = [p.get('manual') or '', *mv, p.get('engine') or 'MISSING in the engine', *ev, ', '.join(p.get('differs') or []) or 'same',
                p.get('cost_manual'), p.get('cost_engine'), p.get('cost_diff')]
         if with_conf: row += [p.get('confidence') or '', ' | '.join(p.get('reasons') or [])]
-        ws.append(row)
+        ws.append([ILLEGAL_CHARACTERS_RE.sub('', v) if isinstance(v, str) else v for v in row])
         r = ws.max_row
         for i, f in enumerate(fields):
             if f in (p.get('differs') or []) and p.get('manual'):
@@ -143,7 +144,7 @@ def to_xlsx(c, path, title=''):
     ws = wb.create_sheet('All lines'); header(ws, cols + ['Engine confidence', 'Why this confidence'], widths + [12, 70])
     for p in c.get('parts') or []: line(ws, p, True)
     ws = wb.create_sheet('Only in the engine'); header(ws, ['Engine part', 'Cost engine (USD)'], [40, 16])
-    for x in c.get('extra') or []: ws.append([x['engine'], x.get('cost_engine')])
+    for x in c.get('extra') or []: ws.append([ILLEGAL_CHARACTERS_RE.sub('', x['engine'] or ''), x.get('cost_engine')])
     for w in wb.worksheets:
         for row in w.iter_rows():
             for cell in row: cell.alignment = Alignment(vertical='top')

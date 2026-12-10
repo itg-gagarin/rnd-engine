@@ -13,6 +13,53 @@ def header(b):
     return h
 
 
+# Room in the MBF form (rev 30-10-26, sheet 'Tgl - Ket'): parts rows 18-142, veneer rows 145-194, hardware rows 197-263.
+PART_ROWS, VENEER_ROWS, HW_ROWS = 125, 50, 67
+
+
+def fit(C, V, HW):
+    """Fit the lines into the form's rows. An AI draft can be longer than any hand-written parts file (owner's failed
+    run, 10 Dec 2026). In order, only as far as needed: drop the blank rows between assemblies; merge lines that are the
+    same part in the same assembly (same name, sizes and material: quantities added); merge veneer and hardware lines of
+    the same item. Totals are unchanged. Still too long: a clear error saying which list and by how much."""
+    def merge(items, key, qty_at):
+        """qty_at: the positions that add up when two lines merge (a quantity; for veneer the face, back and edge
+        side counts, each priced linearly in the form: area x price x sides)"""
+        out, seen = [], {}
+        for it in items:
+            if it is None: out.append(None); continue
+            k = key(it)
+            if k in seen:
+                j = seen[k]; t = list(out[j])
+                for q in qty_at:
+                    t += [0] * (q + 1 - len(t))
+                    t[q] = (t[q] or 0) + ((it[q] if q < len(it) else 0) or 0)
+                out[j] = tuple(t)
+            else:
+                seen[k] = len(out); out.append(it)
+        return out
+    notes = []
+    if len(C) > PART_ROWS:
+        C = [c for c in C if c is not None]; notes.append('blank rows between assemblies dropped')
+    if len(C) > PART_ROWS:
+        groups, cur = [], []
+        for c in C:                                        # merge only inside an assembly (an assembly row starts a group)
+            if c[0] == 'asm' and cur: groups.append(cur); cur = []
+            cur.append(c)
+        groups.append(cur)
+        C = [x for g in groups for x in merge(g, lambda c: tuple(c[:5]) if c[0] == 'asm' else (c[0], c[1], c[2], c[3], c[5], c[6], c[8:]), [4])]
+        notes.append('repeated parts merged')
+    if len(V) > VENEER_ROWS:
+        V = merge(V, lambda v: tuple(v[:3]), [3, 4, 5]); notes.append('repeated veneer lines merged')
+    if len(HW) > HW_ROWS:
+        HW = merge(HW, lambda h: (str(h[0]).strip().lower(), h[2]), [1]); notes.append('repeated hardware merged')
+    over = [f'{what}: {n} lines, the form holds {room}' for what, n, room in
+            (('parts', len(C), PART_ROWS), ('veneer', len(V), VENEER_ROWS), ('hardware', len(HW), HW_ROWS)) if n > room]
+    if over:
+        raise ValueError('The breakdown does not fit the MBF form (' + '; '.join(over) + '). Check the draft for repeated or split parts.')
+    return C, V, HW, notes
+
+
 def spec_source(b):
     C, asm = [], None
     groups = {}
@@ -32,12 +79,13 @@ def spec_source(b):
             t = t + ('OFFCUT' if p.get('offcut') else '',)
             C.append(t + (p['fin_member'],) if p.get('fin_member') else t)
         C.append(None)
+    C, V, HW, fitted = fit(C, [tuple(v) for v in b['veneer']], [tuple(h) for h in b['hardware']])
     pk = b.get('packing', {})
     vb = pk.get('vboard')
     lines = ["M, MX, A, OFF = 'M', 'MX', 'asm', 'OFFCUT'", f"TITLE = {b.get('source_pass', 'engine')!r}",
              f"VFACE, VBACK, VEDGE = {b['veneer_codes']['face']}, {b['veneer_codes']['back']}, {b['veneer_codes']['edge']}",
-             f"C = {C!r}", f"V = {[tuple(v) for v in b['veneer']]!r}", f"HW = {[tuple(h) for h in b['hardware']]!r}",
-             f"NOTES = {[(b['product'] + ' - engine pass ladder output', None), ('Sumber', b.get('source_pass', ''))]!r}",
+             f"C = {C!r}", f"V = {V!r}", f"HW = {HW!r}",
+             f"NOTES = {[(b['product'] + ' - engine pass ladder output', None), ('Sumber', b.get('source_pass', ''))] + ([('Fitted to the form', ', '.join(fitted))] if fitted else [])!r}",
              f"HW_BLOCK = {b.get('hw_block', 'hardware')!r}", f"PRICE_FACTORS = {b.get('price_factors') or {}!r}",
              f"HEADER = {header(b)!r}",
              f"STYRO_FACTOR = {pk.get('styro_factor', 0.4)!r}", f"MIDDLE_N = {pk.get('middle', 8)!r}", f"VBOARD = {vb!r}", f"PACK_SET = {pk.get('set_rows')!r}"]
@@ -86,7 +134,10 @@ def build(b, out_xlsx, price_book=None):
     """Build the MBF; with price_book (path to standards/price_books/*.json) the book is added as a new price month."""
     fd, sp = tempfile.mkstemp(suffix='.py'); os.close(fd)
     open(sp, 'w').write(spec_source(b))
-    subprocess.run([sys.executable, os.path.join(HERE, 'mbf_builder.py'), out_xlsx, sp], check=True, capture_output=True)
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'mbf_builder.py'), out_xlsx, sp], capture_output=True, text=True)
+    if r.returncode:                                       # say why, not only "exit status 1" (owner, 10 Dec 2026)
+        last = [l for l in (r.stderr or '').strip().splitlines() if l.strip()][-1:] or ['no message']
+        raise RuntimeError(f'The MBF form could not be written: {last[0][:300]}')
     tidy(out_xlsx)
     if b.get('finishing_uplift') is not None:     # v0.8: template adds +15 % on finishing (AC273); BJS R&D sheets add none (NI1, DR1)
         import openpyxl

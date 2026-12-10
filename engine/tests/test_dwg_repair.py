@@ -14,7 +14,14 @@ class RepairTest(unittest.TestCase):
         self.assertEqual((o['a'], o['b'], o['c'], o['e'], o['f']), (None, [None, 1.0], None, None, [1, None, 2]))
         self.assertEqual(o['d'], 'C:\\qx')
         self.assertEqual(fixes[0], '3 broken numbers (nan / inf)')
-        self.assertEqual(len(fixes), 4)
+        self.assertEqual(o['g'], 'ok')                    # the control character is dropped
+        self.assertEqual(len(fixes), 5)
+
+    def test_control_characters_in_texts_are_removed_raw_or_escaped(self):
+        d, fixes = jfix.load('{"OBJECTS": [{"text": "a\x01b", "t2": "c\\u000bd", "ok": "tab\\tnew\\nline"}]}')
+        o = d['OBJECTS'][0]
+        self.assertEqual((o['text'], o['t2'], o['ok']), ('ab', 'cd', 'tab\tnew\nline'))
+        self.assertEqual(fixes, ['2 texts with control characters cleaned'])
 
     def test_valid_json_and_words_inside_texts_are_left_alone(self):
         t = '{"OBJECTS": [{"text": "nan, inf", "name": "infill", "v": 1e-5}]}'

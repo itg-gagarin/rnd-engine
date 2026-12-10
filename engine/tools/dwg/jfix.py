@@ -2,7 +2,8 @@ import os
 """Fill empty entity names in LibreDWG JSON from type numbers, then cache as jrender pickle.
 LibreDWG sometimes writes values that are not JSON (a broken number as nan / -nan / inf, an empty value ": ,", a bad
 escape in a text). Such a value is replaced by null (a bad escape by a plain backslash) and counted, so one damaged entity
-does not stop the whole drawing; the count is printed and kept in name.json.repairs."""
+does not stop the whole drawing; the count is printed and kept in name.json.repairs. Control characters inside texts
+(which Excel refuses, and which reached the MBF through the AI's part notes) are removed the same way."""
 import json,re,sys,pickle
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from jrender import H
@@ -11,13 +12,30 @@ BAD_NUM = re.compile(r'(?<=[\s\[:,])-?(?:nan|inf|infinity)(?:\([a-z]*\))?(?=\s*[
 MAX_FIXES = 5000
 
 
+CTRL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f]')
+
+
+def _clean(o, n):
+    """drop control characters from every text (escaped ones such as \\u0001 are only visible after parsing)"""
+    if isinstance(o, str):
+        c = CTRL.sub('', o)
+        if c != o: n[0] += 1
+        return c
+    if isinstance(o, list): return [_clean(x, n) for x in o]
+    if isinstance(o, dict): return {k: _clean(v, n) for k, v in o.items()}
+    return o
+
+
 def load(text):
     """(data, repairs): parse LibreDWG JSON, repairing values that are not JSON one by one."""
     text, n = BAD_NUM.subn('null', text)
     fixes = [f'{n} broken numbers (nan / inf)'] if n else []
     for _ in range(MAX_FIXES):
         try:
-            return json.loads(text, strict=False), fixes
+            d = json.loads(text, strict=False)
+            k = [0]; d = _clean(d, k)
+            if k[0]: fixes.append(f'{k[0]} texts with control characters cleaned')
+            return d, fixes
         except json.JSONDecodeError as e:
             i = e.pos
             line = text.count('\n', 0, i) + 1

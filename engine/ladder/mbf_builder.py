@@ -18,11 +18,19 @@ RED = Font(name='Arial', size=8, bold=True, color='C00000')
 NOTE = Font(name='Arial', size=8, color='404040')
 
 
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+
+def clean(v):
+    """Texts from a drawing can carry control characters Excel refuses (owner's failed run, 10 Dec 2026): drop them."""
+    return ILLEGAL_CHARACTERS_RE.sub('', v) if isinstance(v, str) else v
+
+
 def setv(cell, v):
     c = ws[cell]
     if isinstance(c, MergedCell):
         raise ValueError('merged ' + cell)
-    c.value = v
+    c.value = clean(v)
     return c
 
 
@@ -72,7 +80,7 @@ for item in C:
         if len(item) > 9 and item[9]:
             setv(f'V{r}', item[9])            # v0.8: finishing on a loose frame member (R&D BJS NI1 / DR1)
     c = setv(f'AC{r}', note)
-    c.font = RED if '[L]' in note else NOTE
+    c.font = RED if '[L]' in (note or '') else NOTE
     r += 1
 assert r <= 143, r
 last_comp = r - 1
@@ -96,7 +104,7 @@ for i, (name, q, price, note) in enumerate(HW):
     setv(f'B{hr}', name); setv(f'G{hr}', q)
     if price is not None: setv(f'H{hr}', price)
     if price is None or 'proxy' in note: ws[f'H{hr}'].fill = YEL
-    ws[f'B{hr}'].comment = Comment(note, 'Claude')
+    ws[f'B{hr}'].comment = Comment(clean(str(note or '')) or '-', 'Claude')
 # ---------------- packing: spec list; values from Hollan R&D (styrofoam 0.4, carton 20,000, corner / middle 8 @5,500, printing 15,000)
 setv('B266', 'CARTON FA'); setv('H266', 20000)
 setv('B267', 'STYROFOAM'); setv('D267', getattr(S, 'STYRO_FACTOR', 0.4)); setv('H267', 20000)
@@ -125,9 +133,9 @@ if _ps:
         ws[f'L{rr}'].value = f'=G{rr}*H{rr}'
 ns = wb.create_sheet('Catatan Claude', 0)
 for i, (a, b) in enumerate(NOTES, 1):
-    ns.cell(i, 1, a).font = Font(name='Arial', bold=True, size=12 if i == 1 else 10)
+    ns.cell(i, 1, clean(a)).font = Font(name='Arial', bold=True, size=12 if i == 1 else 10)
     if b:
-        c = ns.cell(i, 2, b); c.font = Font(name='Arial', size=10); c.alignment = Alignment(wrap_text=True, vertical='top')
+        c = ns.cell(i, 2, clean(b)); c.font = Font(name='Arial', size=10); c.alignment = Alignment(wrap_text=True, vertical='top')
 ns.column_dimensions['A'].width = 24; ns.column_dimensions['B'].width = 130
 wb.active = wb.sheetnames.index('Tgl - Ket')
 wb.save(OUT)

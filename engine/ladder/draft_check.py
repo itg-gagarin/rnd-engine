@@ -9,7 +9,8 @@ the price book, so it adds no product, buyer or R&D information:
   - thickness of a sheet board: snapped to the nearest thickness the price book stocks for that board when within
     draft_check.board_snap_mm (a drawn board includes its veneer), else the part is not costed;
   - size: numbers above 0, none larger than the product's (or its carton's) largest size plus draft_check.size_margin_mm;
-  - quantity: a whole number from 1 to draft_check.max_qty.
+  - quantity: a whole number from 1 to draft_check.max_qty;
+  - veneer sides: [face, backer], each 0, 1 or 2, else the role's standard (the rulebook's veneer rule).
 A part that fails is kept in the breakdown with qty 0 (so it is not costed) and a note, and the reason goes to R&D."""
 import json, os, re
 from . import settings as ST
@@ -58,6 +59,11 @@ def check(bom, price_book_path):
         code = ALIAS.get(str(mat).strip(), ALIAS.get(str(mat).strip().lower()))
         if code is None: why.append(f"material {mat!r} is not one the MBF can cost (M, MX, m, p, l)")
         elif code != mat: fixed.append(dict(id=p['id'], name=p['name'], field='mat', was=mat, now=code)); p['mat'] = code
+        v = p.get('veneer')                     # [face sides, backer sides], each 0, 1 or 2 (live 10 Dec: sizes written here gave 955 USD veneer)
+        if v is not None and not (isinstance(v, (list, tuple)) and len(v) == 2 and all(_num(x) in (0, 1, 2) for x in v)):
+            fixed.append(dict(id=p['id'], name=p['name'], field='veneer', was=v, now='rule default')); p.pop('veneer', None)
+        if p.get('veneer_total') is not None:
+            fixed.append(dict(id=p['id'], name=p['name'], field='veneer_total', was=p['veneer_total'], now='removed')); p.pop('veneer_total', None)
         dims = {k: _num(p.get(k)) for k in ('T', 'W', 'L')}
         if any(v is None or v <= 0 for v in dims.values()): why.append(f"size {p.get('T')} x {p.get('W')} x {p.get('L')} is not three numbers above 0")
         elif biggest and max(dims.values()) > biggest + margin: why.append(f"size {p['T']} x {p['W']} x {p['L']} is larger than the product and its carton ({biggest:g} mm)")

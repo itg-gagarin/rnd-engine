@@ -77,12 +77,15 @@ class Checks(unittest.TestCase):
         P['P03']['T'] = 7                                                   # particle board 7: not stocked, too far from 9
         P['P08']['L'] = 2400                                                # longer than the product
         P['P09']['qty'] = 0.5
+        P['P01']['veneer'] = [442, 578]                                    # sizes where side counts belong
         b, rep = DC.check(bad, pb)
         B = {p['id']: p for p in b['parts']}
         self.assertEqual((B['P02']['mat'], B['P02']['T']), ('p', 9))
         self.assertEqual({x['id'] for x in rep['not_costed']}, {'P03', 'P08', 'P09'})
         self.assertTrue(all(B[i]['qty'] == 0 for i in ('P03', 'P08', 'P09')))
         self.assertEqual(len(rep['questions']), 3)
+        self.assertNotIn('veneer', B['P01'])                               # falls back to the rule's sides
+        self.assertIn('veneer', {f['field'] for f in rep['fixed']})
 
     def test_long_answers_are_streamed(self):
         p = G.load_prompt('drafter')

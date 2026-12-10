@@ -4,6 +4,7 @@ import { Activity as ActivityIcon, Bell, Bot, BookOpen, ChevronsLeft, ChevronsRi
 import { cn } from '@/lib/utils';
 import { api, ApiError, type Me } from './api';
 import { Login } from './pages/Login';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Compare, CompareList } from './pages/Compare';
 import { Standards } from './pages/Standards';
 import { Usage } from './pages/Usage';
@@ -131,6 +132,7 @@ export function App() {
             ))}
           </nav>
       <main className={wide ? 'wide' : ''}>
+        <ErrorBoundary path={location.pathname}>
         <Routes>
           <Route path="/" element={<StudioHome me={me} />} />
           <Route path="/studio/:id" element={<Studio me={me} />} />
@@ -148,6 +150,7 @@ export function App() {
           <Route path="/admin" element={can('admin.view') ? <Admin /> : <Navigate to="/" />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+        </ErrorBoundary>
       </main>
         </div>
       </div>

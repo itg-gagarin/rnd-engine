@@ -23,15 +23,20 @@ MAX_SEGMENTS_PER_VIEW = 20000
 
 
 def _part_flags(flags, p):
+    """open flags on this part. A flag's part may be missing, empty or not a name (a list, a dict): never a crash."""
     keys = {p.get('id'), p.get('name')}
-    return [f for f in flags or [] if f.get('sev') in ('FLAG', 'BLOCK') and f.get('part') in keys]
+    return [f for f in flags or [] if isinstance(f, dict) and f.get('sev') in ('FLAG', 'BLOCK') and isinstance(f.get('part'), str) and f.get('part') in keys]
+
+
+def _msg(f):
+    return str(f.get('msg') or '') if isinstance(f, dict) else str(f)
 
 
 def confidence(p, support, flags, checked):
     """(level, reasons, open) for one part. open: the part's open flags (messages), shown apart from the level."""
     if p['role'] == 'assembly':
         return None, [], []
-    own = [f"{f.get('msg', '')[:160]}" for f in _part_flags(flags, p)[:4]]
+    own = [_msg(f)[:160] for f in _part_flags(flags, p)[:4]]
     if not checked:
         return 'not checked', ['the run stopped before the drawing check (stages 3-4)'], own
     reasons = []
@@ -59,17 +64,22 @@ def breakdown(bom, support_rows, flags, log, checked):
     sup = {r['id']: r for r in support_rows or []}
     changes = {}
     for c in log or []:
-        changes.setdefault(c.get('part'), []).append(dict(rule=c.get('rule'), code=c.get('code'), field=c.get('field'), old=c.get('old'), new=c.get('new')))
+        if not isinstance(c, dict): continue
+        key = c.get('part') if isinstance(c.get('part'), str) else str(c.get('part'))
+        changes.setdefault(key, []).append(dict(rule=c.get('rule'), code=c.get('code'), field=c.get('field'), old=c.get('old'), new=c.get('new')))
     parts, count = [], {}
     for p in bom['parts']:
-        level, reasons, own = confidence(p, sup.get(p['id']), flags, checked)
+        try:
+            level, reasons, own = confidence(p, sup.get(p.get('id')), flags, checked)
+        except Exception as e:                 # one odd part must not lose the whole list (owner, 10 Dec 2026: blank costing page)
+            level, reasons, own = ('not checked' if p.get('role') != 'assembly' else None), [f'confidence could not be worked out: {type(e).__name__}: {e}'[:200]], []
         if level: count[level] = count.get(level, 0) + 1
         parts.append(dict(id=p['id'], asm=p.get('asm'), name=p['name'], role=p['role'], T=p.get('T'), W=p.get('W'), L=p.get('L'), qty=p.get('qty'),
                           mat=p.get('mat'), visible=p.get('visible'), evidence=p.get('evidence'), drawn=p.get('geo') or [],
                           support=(sup.get(p['id']) or {}).get('best'), confidence=level, reasons=reasons, open=own,
                           dimensioned=(sup.get(p['id']) or {}).get('dimensioned') or {},
                           changes=changes.get(p['name'], []) + changes.get(p['id'], []), note=(p.get('note') or '')[:600]))
-    general = [f.get('msg', '')[:240] for f in flags or [] if f.get('sev') in ('FLAG', 'BLOCK') and not f.get('part')]
+    general = [_msg(f)[:240] for f in flags or [] if isinstance(f, dict) and f.get('sev') in ('FLAG', 'BLOCK') and not f.get('part')]
     return dict(parts=parts, counts=count, open_general=general[:30], checked=checked,
                 rule=dict(high=f'a written dimension states its size, or support >= {HIGH_SUPPORT}', medium=f'support {ST.get("reconcile", "part_support_flag_below")} - {HIGH_SUPPORT}',
                           low=f'support below {ST.get("reconcile", "part_support_flag_below")} or no position on the drawing'))

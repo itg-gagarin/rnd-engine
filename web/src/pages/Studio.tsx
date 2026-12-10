@@ -72,6 +72,7 @@ export function Studio({ me }: { me: Me }) {
   const [isolate, setIsolate] = useState(false);
   const [closedAsm, setClosedAsm] = useState<Record<string, boolean>>({});   // assembly headers folded in the parts list
   const [sheet, setSheet] = useState('Tgl - Ket');
+  const [fileErr, setFileErr] = useState('');
   const [compares, setCompares] = useState<{ id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[]>([]);
   const nav = useNavigate();
 
@@ -81,7 +82,10 @@ export function Studio({ me }: { me: Me }) {
       setD(x);
       if (!['queued', 'running'].includes(x.run.status)) {
         const [b, c, r] = await Promise.all([readJson<Breakdown>(x.outputs, 'breakdown.json'), readJson<Costing>(x.outputs, 'costing.json'), readJson<{ views: RView[] }>(x.outputs, 'redraw.json')]);
-        setBd(b); setCost(c); setRd(r);
+        // a studio file the engine could not build holds {error} instead (studio.write): show the message, treat it as missing
+        const bad = (x: unknown) => (x && typeof x === 'object' && 'error' in (x as object) ? String((x as { error: unknown }).error) : '');
+        setFileErr([bad(b) && `Parts list: ${bad(b)}`, bad(r) && `Redraw: ${bad(r)}`].filter(Boolean).join(' · '));
+        setBd(bad(b) ? null : b); setCost(c); setRd(bad(r) ? null : r);
         api<{ compares: { id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[] }>('/compare').then((y) => setCompares(y.compares.filter((k) => k.source_run_id === x.run.id))).catch(() => {});
       }
     } catch (e) { setError((e as Error).message); }
@@ -94,7 +98,7 @@ export function Studio({ me }: { me: Me }) {
     }
     document.getElementById(`prow-${sel}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [sel]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setD(null); setSel(null); setEdits({}); setBd(null); setCost(null); setRd(null); }, [id]);   // another run: start clean
+  useEffect(() => { setD(null); setSel(null); setEdits({}); setBd(null); setCost(null); setRd(null); setFileErr(''); }, [id]);   // another run: start clean
   const active = d && ['queued', 'running'].includes(d.run.status);
   useEffect(() => { if (!active) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [active, load]);
 
@@ -246,7 +250,8 @@ export function Studio({ me }: { me: Me }) {
             <div>
               <h5><span>Parts</span><span>{parts.length}</span></h5>
               {bd?.error && <p className="error">{bd.error}</p>}
-              {!bd && <p className="empty">No breakdown: the run stopped before the parts were sized{run.until_stage === 0 ? ' (drawing only: add the parts file)' : ''}.</p>}
+              {!bd && (fileErr ? <p className="empty">The parts list could not be shown: {fileErr}. The costing itself finished: download the MBF above.</p>
+                : <p className="empty">No breakdown: the run stopped before the parts were sized{run.until_stage === 0 ? ' (drawing only: add the parts file)' : ''}.</p>)}
               {bd && (
                 <div className="chips">
                   {(['all', 'high', 'medium', 'low', 'not checked'] as const).filter((k) => k === 'all' || bd.counts[k]).map((k) => (

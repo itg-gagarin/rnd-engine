@@ -36,6 +36,16 @@ class ConfidenceTest(unittest.TestCase):
         _, reasons, _ = STU.confidence(dict(P, name='kaki bunfeet'), dict(best=1.0, shape='round', support={'front': 1.0}), [], True)
         self.assertIn('round part', reasons[0])
 
+    def test_odd_flags_and_log_entries_do_not_lose_the_parts_list(self):
+        # owner, 10 Dec 2026: a finished AI costing opened as a blank page because its parts list could not be built
+        flags = [dict(sev='FLAG', part='side panel', msg=None), dict(sev='FLAG', part=['P1', 'P2'], msg='two parts'),
+                 dict(sev='BLOCK', part=None, msg=None), 'not a dict']
+        log = [dict(part=['P1'], rule='S04', field='W', old=1, new=2), 'not a dict']
+        b = STU.breakdown(dict(parts=[P, dict(P, id='P2', name='top')]), [dict(id='P1', best=0.9, support={'front': 0.9})], flags, log, True)
+        self.assertEqual([p['confidence'] for p in b['parts']], ['high', 'low'])
+        self.assertEqual(b['parts'][0]['open'], [''])
+        self.assertEqual(b['open_general'], [''])
+
     def test_breakdown_counts_and_changes(self):
         bom = dict(parts=[dict(P, id='A1', role='assembly', name='ASM'), P, dict(P, id='P2', name='top')])
         b = STU.breakdown(bom, [dict(id='P1', best=0.9, support={'front': 0.9})], [], [dict(part='side panel', rule='S01', field='W', old=400, new=410)], True)

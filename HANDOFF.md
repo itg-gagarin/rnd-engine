@@ -1,13 +1,16 @@
 # Handoff: Integra MBF costing engine
-Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also production) · Step: 4 (Build) → 5 (Test) · Slice: M7 done, M6 drafter accuracy in progress
+Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also production) · Step: 4 (Build) → 5 (Test) · Slice: M7 done, D-36 done, M6 drafter accuracy in progress
 
 ## Where we are
 Production (https://rnd-engine.vercel.app, demo per D-23) runs the owner's AI flow on real buyer drawings (D-34).
 The dashboard now has an **Accuracy tracker**: every costing's "vs drawing" score and every R&D comparison
 (breakdown found, sizing agreed) on one chart against the 90 % target, with one row per drawing and a CSV record.
-A comparison page has **Download Excel** (differences in red). Deploy of commit 6421ea1: READY.
+A comparison page has **Download Excel** (differences in red). Latest: D-36 (commit 66a0bae, deploy READY):
+revised confidence rating and repair of damaged DWG reader output.
 
 ## Done this session (10 Dec, latest first)
+- D-36: confidence rating revised (round parts by their box, written dimensions make a part high, open questions shown
+  apart as "? n open"); a costing that failed at step 0 on damaged LibreDWG output now repairs it and continues.
 - Accuracy tracker on the Costing studio dashboard (chart, per-drawing table, "Download record" CSV). API `GET /api/studio/accuracy`.
 - Comparison download: the compare job writes `compare.xlsx` (Summary, Where it went wrong, All lines, Only in the engine).
   Comparisons made before today download as CSV; upload R&D's file again to get the Excel.
@@ -20,8 +23,9 @@ A comparison page has **Download Excel** (differences in red). Deploy of commit 
 - Run 9 (real drawing NI1-06261-2): its result can't be seen from this session (production is not reachable from here). The owner checks it.
 
 ## Next steps (in order)
-1. Ask the owner for run 9's result and R&D's Excel for it; upload it on Compare so the tracker gets its first real vs R&D point.
-2. If the owner agrees, fix the confidence rating (proposal below), with a test, then check it on the Confidence vs R&D card.
+1. Ask the owner to drop the drawing that failed at step 0 again (with the new code) and say if it now runs.
+2. Ask for run 9's result and R&D's Excel for it; upload it on Compare: the tracker's first real vs R&D point, and the
+   Confidence vs R&D card shows whether the new rating predicts errors on a real drawing (on the synthetic one it does not).
 3. Sizing "as costed" about 74 % on the synthetic product: check the layout numbers (Hc, W_in, D_in) against the drawing in code.
 4. Remaining misses: runner block, back ledge rail, hardware low (5.53 vs 10.16 USD). Packing out of scope (owner).
 5. Ask R&D for holdout drawings: every accuracy number so far is in-sample.
@@ -30,16 +34,16 @@ A comparison page has **Download Excel** (differences in red). Deploy of commit 
 - No new decision record this round (the tracker and download only read existing results). D-33 to D-35 earlier today.
 
 ## Open questions for the owner
-- Confidence rating: today it is "share of the part's outline on drawn lines in its best view", lowered one step by any open flag.
-  It marks round parts (bun feet), hidden parts (drawer box behind the face) and thin boards in grooves (3-6 mm back, drawer bottom)
-  medium or low even when they are clear. On the synthetic comparison, high parts were exactly right 72 %, low 75 %: it does not
-  predict errors. Proposal: judge round parts by their bounding box, count a match with a drawn dimension label as high, and show
-  "open question" separately instead of lowering the level. Go ahead?
+- Hidden parts (drawer box behind the face) and thin boards in grooves can still rate medium or low: the rating checks the
+  drawing, and the drawing hides them. A written dimension on them now makes them high.
 - Should a supplier choose its own price book? (stored and shown, not priced yet)
 - Who reviews pull requests? This branch is production.
 
 ## Watch out
-- My live-test budget: 22 USD total (owner); about 18.2 USD used, plus run 9's revision. The owner runs further costings on production.
+- **No live AI tests from Claude's side** (owner, 10 Dec 2026): the test budget is 25 USD in total and nearly used. Test with
+  local, scripted or hand-written-parts runs only (unset ANTHROPIC_API_KEY when running the worker locally).
+- D-36 added engine settings, so the AI answer cache key changed: Run again on a costing made before 66a0bae calls the
+  agents again (about 1-1.75 USD); new costings are unaffected.
 - Engine tests: `engine/.venv/bin/python -m unittest discover -s tests` (from engine/, PYTHONPATH=.). Worker tests need
   TEST_DATABASE_URL pointing at a local database whose name ends in `_test`.
 - The worker relay depends on `actions: write` in engine-poller.yml. If the chain breaks: Actions > engine-poller > Run workflow.

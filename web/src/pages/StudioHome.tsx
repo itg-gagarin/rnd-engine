@@ -19,7 +19,7 @@ interface Preview { name: string; buyer: string | null; buyer_table: string | nu
 interface Recent { product_id: number; code: string; run_id: number | null; status: string | null; blocked_reason: string | null; created_at: string | null; selling: number | null; product_created: string }
 interface Spend { cost_usd: number; tokens: number; calls: number; all_time: { cost_usd: number; tokens: number } }
 
-export const STATUS_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'secondary'> = { done: 'success', blocked: 'warning', failed: 'danger', queued: 'info', running: 'info' };
+export const STATUS_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'secondary'> = { done: 'success', blocked: 'warning', failed: 'danger', queued: 'info', running: 'info', paused: 'secondary' };
 
 // The engine's flow (owner's diagram, D-20): code steps in sage, Claude steps in amber. step: how far a run is.
 const STEPS: [string, string, string, 'code' | 'agent'][] = [

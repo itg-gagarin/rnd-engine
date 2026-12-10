@@ -158,8 +158,27 @@ def finish(conn, run, status, summary=None, blocked=None, error=None, log=''):
                      (run['id'], json.dumps(dict(status=status))))
 
 
+class StopRequested(BaseException):
+    """A person paused or cancelled the run. BaseException, so the engine's own error handling cannot swallow it."""
+    def __init__(self, why): super().__init__(why); self.why = why
+
+
 def write_progress(conn, run_id, steps):
+    """Live progress after every step - and the moment to stop when a person paused or cancelled the run (owner, 10 Dec 2026)."""
     conn.execute('UPDATE run SET progress = %s WHERE id = %s', (json.dumps(steps, default=str), run_id))
+    r = conn.execute('SELECT status, stop_requested FROM run WHERE id = %s', (run_id,)).fetchone()
+    if r and (r[1] or r[0] != 'running'):
+        raise StopRequested(r[1] or 'cancel')
+
+
+def stopped(conn, run, why, steps):
+    """pause: the run waits as 'paused' with its progress; cancel: it stays cancelled (the API already marked it)."""
+    if why == 'pause':
+        prog = [dict(e, status='paused') if e.get('status') == 'running' else e for e in (steps or [])]
+        conn.execute("""UPDATE run SET status = 'paused', stop_requested = NULL, progress = %s WHERE id = %s AND status = 'running'""",
+                     (json.dumps(prog, default=str), run['id']))
+        return 'paused'
+    return 'cancelled'
 
 
 def source_output(conn, run_id, name):
@@ -228,7 +247,11 @@ def execute(conn, run, engine=None):
     from . import run_product as RP
     from .gateway import DbStore, Gateway
     gw = Gateway(store=DbStore(conn, run['id'])) if run.get('use_llm') else None      # Claude only when the run asked for it (D-14)
-    prog = (lambda steps: write_progress(conn, run['id'], steps))
+    last = {'steps': []}
+
+    def prog(steps):
+        last['steps'] = steps
+        write_progress(conn, run['id'], steps)
     engine = engine or (lambda path, until, gateway=None: RP.run(path, until=until, use_llm=gateway is not None, gateway=gateway, progress=prog))
     folder = tempfile.mkdtemp(prefix=f'mbf_run_{run["id"]}_')
     buf = io.StringIO()
@@ -258,6 +281,8 @@ def execute(conn, run, engine=None):
         if S.get('score'): mark_scored(conn, run)
         prune_old_outputs(conn, run['product_id'])
         return status
+    except StopRequested as e:               # paused or cancelled by a person: stop here, spend nothing more
+        return stopped(conn, run, e.why, last['steps'])
     except Exception as e:                   # anything unexpected: the run is marked failed with the reason; files made so far are kept
         try: keep_outputs()
         except Exception: pass

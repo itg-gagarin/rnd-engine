@@ -62,7 +62,7 @@ export function stepStates(events: EngineStep[], runStatus: string, agent: boole
   for (const e of events) {
     const k = keyOf(e.step, agent); if (!k) continue;
     const s = e.status as State;
-    if (s === 'stopped') st[k] = 'stopped';
+    if (s === 'stopped' || (s as string) === 'paused') st[k] = 'stopped';
     else if (s === 'running' && st[k] !== 'stopped') st[k] = 'running';
     else if (s === 'done' && st[k] !== 'stopped' && st[k] !== 'running') st[k] = 'done';
     at[k] = e.at;
@@ -80,8 +80,8 @@ export function stepStates(events: EngineStep[], runStatus: string, agent: boole
 const STUCK = (sec: number) => `Nobody has taken this costing for ${Math.floor(sec / 60)} min: the engine worker is probably off. `
   + 'An admin starts it in GitHub > Actions > engine-poller > Run workflow; this costing then starts within about 2 minutes (no need to upload again).';
 
-export function RunProgress({ events, runStatus, agent, startedAt, note, calls }: {
-  events: EngineStep[]; runStatus: string; agent: boolean; startedAt?: string | null; note?: string | null;
+export function RunProgress({ events, runStatus, agent, startedAt, note, calls, pausing }: {
+  events: EngineStep[]; runStatus: string; agent: boolean; startedAt?: string | null; note?: string | null; pausing?: boolean;
   calls?: { stage: string; cost_usd: number | null }[];   // AI calls so far: each one is written the moment it finishes
 }) {
   const spend = useMemo(() => {
@@ -105,8 +105,8 @@ export function RunProgress({ events, runStatus, agent, startedAt, note, calls }
   // queued for more than 2 minutes: no worker is taking runs (owner, 10 Dec 2026: 15 minutes at 0 % with no explanation)
   const stuck = runStatus === 'queued' && elapsed != null && elapsed > 120;
   const heading = runStatus === 'queued' ? (stuck ? 'No engine worker is running' : 'Waiting for the engine') : active ? STEP[current || 'extract'].label
-    : runStatus === 'done' ? 'Costing finished' : runStatus === 'blocked' ? `Stopped at ${current ? STEP[current].label : 'a step'}` : `Failed at ${current ? STEP[current].label : 'a step'}`;
-  const tag = runStatus === 'done' ? 'Done' : runStatus === 'blocked' ? 'Needs a person' : runStatus === 'failed' ? 'Failed' : 'Hold on';
+    : runStatus === 'done' ? 'Costing finished' : runStatus === 'paused' ? `Paused at ${current ? STEP[current].label : 'a step'}` : runStatus === 'blocked' ? `Stopped at ${current ? STEP[current].label : 'a step'}` : `Failed at ${current ? STEP[current].label : 'a step'}`;
+  const tag = runStatus === 'paused' ? 'Paused' : pausing ? 'Pausing' : runStatus === 'done' ? 'Done' : runStatus === 'blocked' ? 'Needs a person' : runStatus === 'failed' ? 'Failed' : 'Hold on';
 
   // one design in every state (owner, 9 Dec 2026): the loader card; neutral circles, no green or red bullets
   const icon = (s: State, i: number) => (
@@ -130,7 +130,8 @@ export function RunProgress({ events, runStatus, agent, startedAt, note, calls }
           <div className={cn('h-full rounded-full transition-[width] duration-700', active ? 'progress-glow' : 'progress-still')} style={{ width: `${Math.max(5, pct)}%` }} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-[#7b847f]">
-          {active ? <span key={tick} className="[animation:fadein_.5s_ease]">{words[tick % words.length]}
+          {pausing && active ? <span>Pausing after this step: the AI call under way finishes first, so its answer is kept.</span>
+            : active ? <span key={tick} className="[animation:fadein_.5s_ease]">{words[tick % words.length]}
             {elapsed != null && <span className="ml-2 font-mono text-xs opacity-70">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}{agent ? ' · usually 5-10 min' : ' · usually about 1 min'}</span>}</span>
             : <span>{counted.filter((k) => st[k] === 'done').length} of {counted.length} steps{agent ? ' · AI agent flow' : ' · a parts file was given'}{note && runStatus !== 'done' ? ` · ${note}` : ''}</span>}
           {!active && <button type="button" data-shell onClick={() => setOpen(!open)} className="!m-0 ml-auto !rounded-full !bg-transparent !px-0 !py-0 text-sm font-medium !text-ink underline-offset-4 hover:underline">{open ? 'Hide steps' : 'Show steps'}</button>}

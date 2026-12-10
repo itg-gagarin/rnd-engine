@@ -7,7 +7,7 @@ import { downloadFile, fetchBlob, type StoredFile } from '../files';
 import { RedrawViewer, type RView } from './RedrawViewer';
 import { STATUS_BADGE } from './StudioHome';
 import { RunProgress } from '../components/RunProgress';
-import { Bot, Check, ChevronDown, CircleCheck, CircleDashed, CircleX, Download, GitCompareArrows, Loader2, Pencil, RotateCcw, Save } from 'lucide-react';
+import { Bot, Check, ChevronDown, Pause, Play, Square, CircleCheck, CircleDashed, CircleX, Download, GitCompareArrows, Loader2, Pencil, RotateCcw, Save } from 'lucide-react';
 import { DataTable } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { uploadFile } from '../files';
@@ -129,6 +129,10 @@ export function Studio({ me }: { me: Me }) {
   const aiRun = run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers;
   const canEdit = me.permissions.includes('products.edit') && ['done', 'blocked'].includes(run.status);
   const nEdits = Object.values(edits).reduce((n, e) => n + Object.values(e).filter((v) => v !== undefined && v !== '').length, 0);
+  const act = async (what: 'pause' | 'resume' | 'cancel') => {
+    setError(''); setBusy(what === 'pause' ? 'Pausing…' : what === 'resume' ? 'Resuming…' : 'Cancelling…');
+    try { await api(`/runs/${run.id}/${what}`, { method: 'POST' }); await load(); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
+  };
   const rerun = async () => {
     setError(''); setBusy('Starting again…');
     try { const r = await api<{ run: { id: number } }>(`/runs/${run.id}/rerun`, { method: 'POST' }); nav(`/studio/${r.run.id}`); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
@@ -194,7 +198,15 @@ export function Studio({ me }: { me: Me }) {
             : canAccept && <Button onClick={accept}><Check />Accept as this product's parts file</Button>}
         </Card>
       )}
-      <RunProgress events={steps} runStatus={run.status} calls={d.llm_calls || []} agent={run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers}
+      {(active || run.status === 'paused') && me.permissions.includes('runs.start') && (
+        <div className="flex flex-wrap items-center gap-2">
+          {active && <Button variant="outline" onClick={() => act('pause')} disabled={!!busy || (run as any).stop_requested === 'pause'}><Pause />{(run as any).stop_requested === 'pause' ? 'Pausing…' : 'Pause'}</Button>}
+          {run.status === 'paused' && <Button onClick={() => act('resume')} disabled={!!busy}><Play />Resume</Button>}
+          <Button variant="ghost" onClick={() => confirm('Cancel this costing? It stops after the current step and cannot be resumed.') && act('cancel')} disabled={!!busy}><Square />Cancel</Button>
+          <span className="text-sm text-muted-foreground">{run.status === 'paused' ? 'Resume continues where it stopped: the steps already done reuse their AI answers at no cost.' : 'Pause stops after the current step; nothing done so far is lost.'}</span>
+        </div>
+      )}
+      <RunProgress events={steps} runStatus={run.status} calls={d.llm_calls || []} pausing={(run as any).stop_requested === 'pause'} agent={run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers}
         startedAt={(run as any).started_at || run.created_at} note={run.status === 'queued' ? run.dispatch_note : run.status === 'blocked' ? run.blocked_reason : run.status === 'failed' ? run.error : null} />
       {run.status === 'blocked' && (aiRun
         ? <div className="blockbar !mb-0"><span><b>Stopped:</b> {run.blocked_reason}</span></div>

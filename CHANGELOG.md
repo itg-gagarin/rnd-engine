@@ -3,6 +3,8 @@ Each entry says what users will notice.
 
 ## 1.8, 10 Dec 2026: your agent flow, clear stops
 - The AI flow now follows your diagram: after the drafter, the engine draws the draft over the DWG and compares the two drawings, then the drafter revises its breakdown once with every mismatch. A change is kept only when it makes the drawing match better. The reviser after costing is no longer used for AI drafts.
+- **Pause, Resume and Cancel** while a costing runs: Pause stops after the current step (nothing done is lost), Resume continues where it stopped (the steps already done reuse their AI answers at no cost), Cancel stops it for good.
+- AI drafts are checked by code before costing (materials, board thicknesses the price book stocks, sizes, quantities, veneer sides), and the drafter now adds finishing codes and the standard hardware by the rulebook. On the synthetic test drawing the price moved from -36 % to -11 % against R&D's (hand-written parts file: -6.5 %).
 - Each AI agent can use its own model (Engine settings > AI agents): Claude Sonnet 5.5 costs half of Claude Opus 5.5.
 - The progress card shows the AI spend of each step and the total so far, updated after every AI call.
 - A costing that cannot use the AI on a drawing now says so at once, instead of stopping at an unexplained form.

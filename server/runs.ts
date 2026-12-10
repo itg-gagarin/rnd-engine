@@ -11,7 +11,7 @@ import { dispatchRun } from './dispatch.js';
 import { HttpError } from './http.js';
 import type { User } from './auth.js';
 
-const COLS = `id::int, product_id::int, status, until_stage, blind, use_llm, kind, source_run_id::int, progress, input_files, dispatch_note, worker, github_run_url, summary, blocked_reason,
+const COLS = `id::int, product_id::int, status, stop_requested, until_stage, blind, use_llm, kind, source_run_id::int, progress, input_files, dispatch_note, worker, github_run_url, summary, blocked_reason,
   error, started_at, finished_at, created_at, created_by::int`;
 
 export async function listRuns(productId: number) {
@@ -74,10 +74,43 @@ export async function cancelRun(actor: User, id: number) {
   return tx(async (c) => {
     const r = (await c.query('SELECT id::int, status FROM run WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id])).rows[0];
     if (!r) throw new HttpError(404, 'This run does not exist.');
-    if (!['queued', 'running'].includes(r.status)) throw new HttpError(409, 'This run has already finished.');
-    await c.query("UPDATE run SET status = 'failed', error = $2, finished_at = now(), updated_by = $3 WHERE id = $1",
+    if (!['queued', 'running', 'paused'].includes(r.status)) throw new HttpError(409, 'This run has already finished.');
+    // stop_requested tells a working engine to stop after its current step (it no longer spends on a cancelled run)
+    await c.query("UPDATE run SET status = 'failed', stop_requested = 'cancel', error = $2, finished_at = now(), updated_by = $3 WHERE id = $1",
       [id, `Cancelled by ${actor.name}.`, actor.id]);
     await audit(c, { actor: actor.id, action: 'run.cancel', entity: 'run', entityId: id, before: { status: r.status } });
     return { cancelled: id };
   });
+}
+
+
+/** Pause (owner, 10 Dec 2026): a queued run waits; a running run stops after its current step (the AI call under way finishes,
+ *  so its answer is not wasted). */
+export async function pauseRun(actor: User, id: number) {
+  return tx(async (c) => {
+    const r = (await c.query('SELECT id::int, status FROM run WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id])).rows[0];
+    if (!r) throw new HttpError(404, 'This run does not exist.');
+    if (r.status === 'queued') await c.query("UPDATE run SET status = 'paused', updated_by = $2 WHERE id = $1", [id, actor.id]);
+    else if (r.status === 'running') await c.query("UPDATE run SET stop_requested = 'pause', updated_by = $2 WHERE id = $1", [id, actor.id]);
+    else throw new HttpError(409, 'Only a waiting or running costing can be paused.');
+    await audit(c, { actor: actor.id, action: 'run.pause', entity: 'run', entityId: id, before: { status: r.status } });
+    return { paused: id, now: r.status === 'queued' };
+  });
+}
+
+/** Resume: the run is queued again; the steps already done are answered from the AI answer cache, at no AI cost. */
+export async function resumeRun(actor: User, id: number) {
+  const run = await tx(async (c) => {
+    const r = (await c.query('SELECT id::int, status, product_id::int FROM run WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id])).rows[0];
+    if (!r) throw new HttpError(404, 'This run does not exist.');
+    if (r.status !== 'paused') throw new HttpError(409, 'Only a paused costing can be resumed.');
+    const busy = await c.query("SELECT id::int FROM run WHERE product_id = $1 AND status IN ('queued', 'running') AND deleted_at IS NULL", [r.product_id]);
+    if (busy.rowCount) throw new HttpError(409, `Run ${busy.rows[0].id} for this product is waiting or running: let it finish (or cancel it) first.`);
+    await c.query("UPDATE run SET status = 'queued', stop_requested = NULL, updated_by = $2 WHERE id = $1", [id, actor.id]);
+    await audit(c, { actor: actor.id, action: 'run.resume', entity: 'run', entityId: id, before: { status: r.status } });
+    return { id };
+  });
+  const d = await dispatchRun(run.id);
+  await db().query('UPDATE run SET dispatch_note = $2 WHERE id = $1', [run.id, d.note]);
+  return { resumed: id };
 }

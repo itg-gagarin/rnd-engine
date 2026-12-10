@@ -26,8 +26,10 @@ import * as r_runs__id__accept_draft from './routes/runs/[id]/accept-draft.js';
 import * as r_runs__id__cancel from './routes/runs/[id]/cancel.js';
 import * as r_runs__id__compare from './routes/runs/[id]/compare.js';
 import * as r_runs__id__index from './routes/runs/[id]/index.js';
+import * as r_runs__id__pause from './routes/runs/[id]/pause.js';
 import * as r_runs__id__recost from './routes/runs/[id]/recost.js';
 import * as r_runs__id__rerun from './routes/runs/[id]/rerun.js';
+import * as r_runs__id__resume from './routes/runs/[id]/resume.js';
 import * as r_standards__id_ from './routes/standards/[id].js';
 import * as r_standards_index from './routes/standards/index.js';
 import * as r_studio_preview from './routes/studio/preview.js';
@@ -69,8 +71,10 @@ export const ROUTES: [string, RouteModule, string][] = [
   ['/api/runs/:id/cancel', r_runs__id__cancel, 'runs/[id]/cancel.ts'],
   ['/api/runs/:id/compare', r_runs__id__compare, 'runs/[id]/compare.ts'],
   ['/api/runs/:id', r_runs__id__index, 'runs/[id]/index.ts'],
+  ['/api/runs/:id/pause', r_runs__id__pause, 'runs/[id]/pause.ts'],
   ['/api/runs/:id/recost', r_runs__id__recost, 'runs/[id]/recost.ts'],
   ['/api/runs/:id/rerun', r_runs__id__rerun, 'runs/[id]/rerun.ts'],
+  ['/api/runs/:id/resume', r_runs__id__resume, 'runs/[id]/resume.ts'],
   ['/api/standards/:id', r_standards__id_, 'standards/[id].ts'],
   ['/api/standards', r_standards_index, 'standards/index.ts'],
   ['/api/studio/preview', r_studio_preview, 'studio/preview.ts'],

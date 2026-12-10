@@ -62,6 +62,31 @@ class WorkerTest(unittest.TestCase):
         return dict(dwg=self.add_file('dwg', os.path.join(SYN, 'synthetic_NI1.dwg')), parts=self.add_file('parts', os.path.join(SYN, 'bom_reader_p3.json')),
                     views=self.add_file('views', os.path.join(SYN, 'views.json')), resolutions=self.add_file('resolutions', os.path.join(SYN, 'resolutions.json')))
 
+    def test_pause_stops_after_the_current_step_and_resume_queues_it_again(self):
+        run = self.W.claim(self.c, self.queue({}), 't')
+
+        def eng(j, u, gateway=None):
+            self.W.write_progress(self.c, run['id'], [dict(step='1 extract', status='done', at='x')])
+            self.c.execute("UPDATE run SET stop_requested = 'pause' WHERE id = %s", (run['id'],))     # a person presses Pause
+            self.W.write_progress(self.c, run['id'], [dict(step='2 readers (Claude)', status='running', at='x')])
+            raise AssertionError('the engine must stop at the step boundary')
+        self.assertEqual(self.W.execute(self.c, run, engine=eng), 'paused')
+        st, req = self.c.execute('SELECT status, stop_requested FROM run WHERE id = %s', (run['id'],)).fetchone()
+        self.assertEqual((st, req), ('paused', None))
+        self.assertIsNone(self.W.claim(self.c, run['id'], 't'))                 # a paused run is not taken
+        self.c.execute("UPDATE run SET status = 'queued' WHERE id = %s", (run['id'],))                # Resume
+        self.assertEqual(self.W.claim(self.c, run['id'], 't')['id'], run['id'])
+
+    def test_a_cancelled_run_stops_spending_and_stays_cancelled(self):
+        run = self.W.claim(self.c, self.queue({}), 't')
+
+        def eng(j, u, gateway=None):
+            self.c.execute("UPDATE run SET status = 'failed', stop_requested = 'cancel', error = 'Cancelled by A.' WHERE id = %s", (run['id'],))
+            self.W.write_progress(self.c, run['id'], [])
+            raise AssertionError('must stop')
+        self.assertEqual(self.W.execute(self.c, run, engine=eng), 'cancelled')
+        self.assertEqual(self.row(run['id'])['error'], 'Cancelled by A.')
+
     def test_claim_is_atomic_and_only_queued_runs(self):
         rid = self.queue({})
         self.assertEqual(self.W.claim(self.c, rid, 't')['id'], rid)

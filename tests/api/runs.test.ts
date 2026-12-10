@@ -52,6 +52,25 @@ describe('runs', () => {
     expect((await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 0 } })).status).toBe(201);
   });
 
+  it('pause: a waiting run waits, a running one is asked to stop after its step; resume queues it again, never beside another run', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const id = await product(c);
+    await upload(c, id, 'dwg', 'a.dwg', Buffer.alloc(10, 1));
+    const a = (await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 0 } })).data.run;
+    expect((await call('POST', `/api/runs/${a.id}/pause`, { cookie: c })).data).toEqual({ paused: a.id, now: true });
+    expect((await call('GET', `/api/runs/${a.id}`, { cookie: c })).data.run.status).toBe('paused');
+    const b = (await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 0 } })).data.run;   // a paused run does not block a new one
+    expect((await call('POST', `/api/runs/${a.id}/resume`, { cookie: c })).status).toBe(409);               // but resuming beside it is refused
+    await db().query("UPDATE run SET status = 'running' WHERE id = $1", [b.id]);
+    expect((await call('POST', `/api/runs/${b.id}/pause`, { cookie: c })).data.now).toBe(false);
+    const rb = (await call('GET', `/api/runs/${b.id}`, { cookie: c })).data.run;
+    expect([rb.status, rb.stop_requested]).toEqual(['running', 'pause']);                                     // the worker stops it after its step
+    await db().query("UPDATE run SET status = 'done', stop_requested = NULL WHERE id = $1", [b.id]);
+    expect((await call('POST', `/api/runs/${a.id}/resume`, { cookie: c })).status).toBe(200);
+    expect((await call('GET', `/api/runs/${a.id}`, { cookie: c })).data.run.status).toBe('queued');
+    expect((await call('POST', `/api/runs/${a.id}/resume`, { cookie: c })).status).toBe(409);
+  });
+
   it('a viewer sees runs but cannot start or cancel one; a bad stage number is refused', async () => {
     const a = cookieFor(await addUser('admin'));
     const v = cookieFor(await addUser('viewer'));

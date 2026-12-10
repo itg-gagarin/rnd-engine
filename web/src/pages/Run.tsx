@@ -25,6 +25,7 @@ interface LlmCall { stage: string; task: string; model: string; status: string; 
 interface Detail { run: RunRow; outputs: Output[]; product: { id: number; code: string; name: string }; llm_calls: LlmCall[] }
 
 export const STATUS_TEXT: Record<string, string> = {
+  paused: 'Paused',
   queued: 'Waiting for the engine', running: 'Engine running', blocked: 'Blocked: needs a person', done: 'Done', failed: 'Failed',
 };
 

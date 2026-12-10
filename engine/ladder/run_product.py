@@ -263,11 +263,18 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     rnd_sizing = J.get('rnd_sizing', True) is not False
     S['rnd_sizing'] = rnd_sizing
     if J.get('supplier'): S['supplier'] = J['supplier']
+    drawn_log = []
     if not rnd_sizing:
         bom = copy.deepcopy(bom)
         for p in bom['parts']:
             if p.get('role') != 'assembly':
+                for k, v in (drawn_size(p) or {}).items():        # the costing sizes in a parts file (AI draft or R&D's) carry
+                    if v != p.get(k):                             # R&D's spares: off means the drawn (net) size instead
+                        drawn_log.append(dict(pass_no='0', code='L1', rule='R&D sizing off: size as drawn', conf='High', part=p['name'],
+                                              field=k, old=p.get(k), new=v, msg='net drawn size (no R&D spare)'))
+                        p[k] = v
                 p['locked'] = dict(p.get('locked') or {}, **{k: 'drawing size (R&D sizing rules switched off)' for k in ('T', 'W', 'L')})
+        S['drawn_sizes'] = len(drawn_log)
 
     # ---------------- stages 1-2
     mark('1-2 parts and material')
@@ -276,7 +283,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     if r['stopped']:
         S['blocked'] = f"{r['stopped']}: " + '; '.join(o['msg'][:120] for o in r['open'] if o['sev'] == 'BLOCK')[:900]
         S['open'] = r['open']; return finish()
-    b = r['bom']; log_all = list(r['log']); flags = list(r['open'])
+    b = r['bom']; log_all = drawn_log + list(r['log']); flags = list(r['open'])
     from . import studio as STU                       # files for the platform's Costing studio screen
     rec_parts, studio_checked = None, False
     if until < 3:
@@ -429,6 +436,19 @@ def _pname(b, pid):
 
 
 TOT = dict(dm='W278', price='W283', added='W284', selling='W288', fx='W276')
+
+
+def drawn_size(p):
+    """{W, L} of a part as drawn: its net drawn box (geo, no spare). The box's three extents are matched to the part's
+    own T, W and L by rank, so a part keeps which side is its width and which its length; T stays the part's own (the
+    stocked board thickness). None without a drawn box."""
+    g = (p.get('geo') or [None])[0]
+    if not g or len(g) != 6 or not all(isinstance(x, (int, float)) for x in (p.get('T'), p.get('W'), p.get('L'))): return None
+    ext = sorted([abs(g[1] - g[0]), abs(g[3] - g[2]), abs(g[5] - g[4])])
+    if ext[0] <= 0: return None
+    order = sorted(('T', 'W', 'L'), key=lambda k: p[k])            # the part's sides, smallest first
+    size = dict(zip(order, (round(e, 1) for e in ext)))
+    return {k: size[k] for k in ('W', 'L')}
 
 
 def read_totals(xlsx, sheet='Tgl - Ket'):

@@ -5,7 +5,7 @@ Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also producti
 Production (https://rnd-engine.vercel.app, demo per D-23) runs the owner's AI flow on real buyer drawings (D-34).
 The dashboard now has an **Accuracy tracker**: every costing's "vs drawing" score and every R&D comparison
 (breakdown found, sizing agreed) on one chart against the 90 % target, with one row per drawing and a CSV record.
-A comparison page has **Download Excel** (differences in red). Latest: D-36 (commits 66a0bae to b35cda1, deploy READY):
+A comparison page has **Download Excel** (differences in red). Latest: D-36 (commits 66a0bae to b35cda1) and D-37 (acfe454: R&D sizing off = drawn sizes), deploy READY:
 revised confidence rating and repair of damaged DWG reader output.
 
 ## Done this session (10 Dec, latest first)
@@ -32,9 +32,13 @@ revised confidence rating and repair of damaged DWG reader output.
 5. Ask R&D for holdout drawings: every accuracy number so far is in-sample.
 
 ## Decisions made
+- D-37: R&D sizing off now costs the drawn box sizes (D-33 only locked the parts file's costing sizes: no effect on AI costings).
 - D-36: confidence rating revised and damaged DWG reader output repaired (docs/DECISIONS.md). D-33 to D-35 earlier today.
 
 ## Open questions for the owner
+- With R&D sizing off, every rule that would resize a part adds a "?" note (expected, not an error). Collapse them into one
+  line per part, or hide them when the switch is off?
+- To score real drawings like the synthetic one, R&D's parts list or MBF for real products is needed (upload on Compare).
 - Hidden parts (drawer box behind the face) and thin boards in grooves can still rate medium or low: the rating checks the
   drawing, and the drawing hides them. A written dimension on them now makes them high.
 - Should a supplier choose its own price book? (stored and shown, not priced yet)

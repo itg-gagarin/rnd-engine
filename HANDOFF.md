@@ -5,7 +5,7 @@ Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also producti
 Production (https://rnd-engine.vercel.app, demo per D-23) runs the owner's AI flow on real buyer drawings (D-34).
 The dashboard now has an **Accuracy tracker**: every costing's "vs drawing" score and every R&D comparison
 (breakdown found, sizing agreed) on one chart against the 90 % target, with one row per drawing and a CSV record.
-A comparison page has **Download Excel** (differences in red). Latest: D-36 (commits 66a0bae to b17fe6a, deploy READY):
+A comparison page has **Download Excel** (differences in red). Latest: D-36 (commits 66a0bae to b35cda1, deploy READY):
 revised confidence rating and repair of damaged DWG reader output.
 
 ## Done this session (10 Dec, latest first)
@@ -23,8 +23,8 @@ revised confidence rating and repair of damaged DWG reader output.
 - Run 9 (real drawing NI1-06261-2): its result can't be seen from this session (production is not reachable from here). The owner checks it.
 
 ## Next steps (in order)
-1. Run 17 finished but opened blank (its parts-list file holds an engine error note). Since b17fe6a the page shows that note:
-   ask the owner for its text (it names the engine-side cause, not yet known), then Run again (cached AI, cheap).
+1. A real costing's MBF had formula errors in its totals; "#VALUE!" stored as the price emptied the dashboard list (fixed in
+   b35cda1). Ask the owner to Run again on it: the costing page now names the error cells - find why the MBF breaks there.
 2. Ask for run 9's result and R&D's Excel for it; upload it on Compare: the tracker's first real vs R&D point, and the
    Confidence vs R&D card shows whether the new rating predicts errors on a real drawing (on the synthetic one it does not).
 3. Sizing "as costed" about 74 % on the synthetic product: check the layout numbers (Hc, W_in, D_in) against the drawing in code.

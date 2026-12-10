@@ -64,7 +64,13 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           export LIBREDWG_HOME="$HOME/libredwg"
-          timeout 20400 python -m ladder.platform_worker --poll --interval 5 || [ $? -eq 124 ]
+          # new code on this branch: the worker stops between runs and the relay below starts a job with the new code
+          stop="$RUNNER_TEMP/new-code"
+          ( while sleep 60; do
+              head=$(git ls-remote origin "refs/heads/${{ github.ref_name }}" | cut -f1)
+              if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then touch "$stop"; echo "new code $head"; break; fi
+            done ) &
+          timeout 20400 python -m ladder.platform_worker --poll --interval 5 --stop-file "$stop" || [ $? -eq 124 ]
       - name: Start the next worker (a relay, so one is always on)
         if: success() || failure()
         env:

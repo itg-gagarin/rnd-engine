@@ -277,6 +277,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--run-id', type=int); ap.add_argument('--poll', action='store_true'); ap.add_argument('--once', action='store_true')
     ap.add_argument('--interval', type=int, default=10, help='seconds between looks for queued runs (with --poll)')
+    ap.add_argument('--stop-file', help='with --poll: stop between runs once this file exists (new engine code: the next job takes over)')
     a = ap.parse_args(argv)
     if not a.run_id and not a.poll: ap.error('give --run-id N or --poll')
     conn = connect()
@@ -284,6 +285,8 @@ def main(argv=None):
     if os.environ.get('GITHUB_RUN_ID') and os.environ.get('GITHUB_REPOSITORY'):
         gh = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     while True:
+        if a.stop_file and os.path.exists(a.stop_file):        # never in the middle of a run
+            print('new engine code: handing over to the next worker', flush=True); return 0
         run = claim(conn, a.run_id, worker_name())
         if run:
             if gh: conn.execute('UPDATE run SET github_run_url = %s WHERE id = %s', (gh, run['id']))

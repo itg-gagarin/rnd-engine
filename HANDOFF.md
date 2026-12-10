@@ -15,6 +15,11 @@ A costing can be paused, resumed and cancelled. On the synthetic test drawing, t
 - price −10 % vs R&D (the hand-written parts file gets −6.5 %).
 
 ## Done this session (10 Dec)
+- Latest (D-34, D-35):
+  - real buyer drawings go to the AI (owner = DX lead approved; the shared-login exception is recorded, review 10 Jan 2027);
+  - the first real costing (NI1-06261-2, run 8) stopped on an embedded picture (rung 0): an AI draft now turns it into a question for R&D;
+  - run 8 was queued again as **run 9** with Actions > engine-requeue (check its result on the platform);
+  - screens: tables in cards without inner scroll, pop-up forms for people and products, a line chart for spend per day, no D-numbers on screens.
 - Latest (D-33):
   - R&D sizing rules switch (product setting, studio start, costing page, product page);
   - "vs drawing" and "vs R&D" scores, and an Accuracy card on the dashboard;
@@ -67,6 +72,7 @@ A costing can be paused, resumed and cancelled. On the synthetic test drawing, t
 - Who reviews pull requests? This branch is production.
 
 ## Watch out
+- My live-test budget: 22 USD in total (owner); about 18.2 USD used by trials, plus run 9's revision. The owner runs further costings himself on production.
 - Live trial spend this session: about 12 USD (each run 1.0-1.4 USD).
 - Engine tests: `engine/.venv/bin/python -m unittest discover -s tests`. Worker tests: TEST_DATABASE_URL pointing at a local database ending in `_test`.
 - The worker relay depends on `actions: write` in engine-poller.yml. If the chain breaks, start it with Actions > engine-poller > Run workflow.

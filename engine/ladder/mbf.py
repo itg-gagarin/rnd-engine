@@ -13,11 +13,25 @@ def header(b):
     return h
 
 
-# Room in the MBF form (rev 30-10-26, sheet 'Tgl - Ket'): parts rows 18-142, veneer rows 145-194, hardware rows 197-263.
-PART_ROWS, VENEER_ROWS, HW_ROWS = 125, 50, 67
+# Room in the MBF form (rev 30-10-26, sheet 'Tgl - Ket'): parts rows 18-142, veneer rows 145-194, hardware rows 197-263,
+# or rows 281-292 when the buyer costs hardware as ADDED COST (hw_block 'added', rule N21 / buyer table).
+PART_ROWS, VENEER_ROWS, HW_ROWS, ADDED_ROWS = 125, 50, 67, 12
 
 
-def fit(C, V, HW):
+def fold(HW, room):
+    """Hardware lines beyond the room: the costliest (qty x price) stay as they are, the rest become one line
+    'Other hardware' with qty 1 and the price of all of them together, so the total is exactly the same; its note lists
+    every item. Lines without a price cost nothing either way."""
+    cost = lambda h: (h[1] or 0) * (h[2] or 0)
+    keep = set(sorted(range(len(HW)), key=lambda i: -cost(HW[i]))[:room - 1])
+    rest = [HW[i] for i in range(len(HW)) if i not in keep]
+    total = sum(cost(h) for h in rest)
+    note = 'Other hardware, ' + str(len(rest)) + ' items (each qty x price): ' + '; '.join(
+        f"{h[0]} x{h[1]}" + (f" @ {h[2]}" if h[2] is not None else ' (no price)') for h in rest)
+    return [HW[i] for i in range(len(HW)) if i in keep] + [('Other hardware (' + str(len(rest)) + ' items, see note)', 1, total or None, note[:2000])]
+
+
+def fit(C, V, HW, hw_room=HW_ROWS):
     """Fit the lines into the form's rows. An AI draft can be longer than any hand-written parts file (owner's failed
     run, 10 Dec 2026). In order, only as far as needed: drop the blank rows between assemblies; merge lines that are the
     same part in the same assembly (same name, sizes and material: quantities added); merge veneer and hardware lines of
@@ -51,10 +65,12 @@ def fit(C, V, HW):
         notes.append('repeated parts merged')
     if len(V) > VENEER_ROWS:
         V = merge(V, lambda v: tuple(v[:3]), [3, 4, 5]); notes.append('repeated veneer lines merged')
-    if len(HW) > HW_ROWS:
+    if len(HW) > hw_room:
         HW = merge(HW, lambda h: (str(h[0]).strip().lower(), h[2]), [1]); notes.append('repeated hardware merged')
+    if len(HW) > hw_room:
+        HW = fold(HW, hw_room); notes.append(f'least costly hardware lines combined into one (same total), the form holds {hw_room}')
     over = [f'{what}: {n} lines, the form holds {room}' for what, n, room in
-            (('parts', len(C), PART_ROWS), ('veneer', len(V), VENEER_ROWS), ('hardware', len(HW), HW_ROWS)) if n > room]
+            (('parts', len(C), PART_ROWS), ('veneer', len(V), VENEER_ROWS)) if n > room]
     if over:
         raise ValueError('The breakdown does not fit the MBF form (' + '; '.join(over) + '). Check the draft for repeated or split parts.')
     return C, V, HW, notes
@@ -79,7 +95,8 @@ def spec_source(b):
             t = t + ('OFFCUT' if p.get('offcut') else '',)
             C.append(t + (p['fin_member'],) if p.get('fin_member') else t)
         C.append(None)
-    C, V, HW, fitted = fit(C, [tuple(v) for v in b['veneer']], [tuple(h) for h in b['hardware']])
+    C, V, HW, fitted = fit(C, [tuple(v) for v in b['veneer']], [tuple(h) for h in b['hardware']],
+                           ADDED_ROWS if b.get('hw_block', 'hardware') == 'added' else HW_ROWS)
     pk = b.get('packing', {})
     vb = pk.get('vboard')
     lines = ["M, MX, A, OFF = 'M', 'MX', 'asm', 'OFFCUT'", f"TITLE = {b.get('source_pass', 'engine')!r}",

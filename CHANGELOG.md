@@ -3,7 +3,7 @@ Each entry says what users will notice.
 
 ## 1.13, 10 Dec 2026: confidence rating, damaged drawings
 - **Confidence rating revised**: round or turned parts (bun feet) are judged by their outer box instead of a straight outline; a part whose size is written as a dimension on the drawing is high; open questions no longer lower the rating and show as "? n open" next to the part, listed under "Open for R&D".
-- A costing no longer fails at the MBF step with only "exit status 1": texts with hidden control characters are cleaned, a long AI breakdown is fitted into the form (repeated lines merged, same totals), and any other problem shows its real message.
+- A costing no longer fails at the MBF step with only "exit status 1": texts with hidden control characters are cleaned, a long AI breakdown is fitted into the form (repeated lines merged; hardware beyond the form's rows, 12 for buyers who cost hardware as added cost, combined into one "Other hardware" line with the same total), and any other problem shows its real message.
 - A drawing whose reader output has a few damaged values no longer fails (at step 0, or at the drawing check after the drafter): the damaged values are skipped and the run log says how many. If a drawing still cannot be read, the message says so and suggests saving it again from AutoCAD as 2018 DWG.
 
 ## 1.12, 10 Dec 2026: accuracy tracker, comparison download

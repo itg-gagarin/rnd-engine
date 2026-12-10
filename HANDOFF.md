@@ -5,7 +5,7 @@ Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also producti
 Production (https://rnd-engine.vercel.app, demo per D-23) runs the owner's AI flow on real buyer drawings (D-34).
 The dashboard now has an **Accuracy tracker**: every costing's "vs drawing" score and every R&D comparison
 (breakdown found, sizing agreed) on one chart against the 90 % target, with one row per drawing and a CSV record.
-A comparison page has **Download Excel** (differences in red). Latest: D-36 (commits 66a0bae, a855368, 08c758a, deploy READY):
+A comparison page has **Download Excel** (differences in red). Latest: D-36 (commits 66a0bae to 824516e, deploy READY):
 revised confidence rating and repair of damaged DWG reader output.
 
 ## Done this session (10 Dec, latest first)
@@ -23,7 +23,7 @@ revised confidence rating and repair of damaged DWG reader output.
 - Run 9 (real drawing NI1-06261-2): its result can't be seen from this session (production is not reachable from here). The owner checks it.
 
 ## Next steps (in order)
-1. The drawing that failed (step 0, then 5a, then the MBF step 6) is fixed as of 08c758a: ask the owner to press Run again and
+1. The drawing that failed (step 0, then 5a, then the MBF step 6) is fixed as of 824516e (last: "merged B293", hardware beyond the 12-row ADDED COST block): ask the owner to press Run again and
    report. If it fails again, the screen now shows the real message (the MBF builder's own error is no longer hidden).
 2. Ask for run 9's result and R&D's Excel for it; upload it on Compare: the tracker's first real vs R&D point, and the
    Confidence vs R&D card shows whether the new rating predicts errors on a real drawing (on the synthetic one it does not).

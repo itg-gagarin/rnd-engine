@@ -1,55 +1,70 @@
 # Handoff: Integra MBF costing engine
-Written: 9 Dec 2026, late evening · Branch: claude/eloquent-heisenberg-qnqrce · Step: 4 (Build) → 5 (Test) · Slice: M6 drafter accuracy (new), after the screen work of 1.7
+Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also production) · Step: 4 (Build) → 5 (Test) · Slice: M6 drafter accuracy
 
 ## Where we are
-Production (https://rnd-engine.vercel.app, demo per D-23) deploys from this branch automatically. The latest screens are live there: tables with frozen headers, filters, sorting and pages; time per step; run details as cards; the manual Excel upload on the Compare page. The AI drafter's sizing is much better (costing sizes within 5 mm: 20 of 39 parts → 31 of 37), but the price effect has **not been measured yet**: the last live trial stopped at the token cap before costing. That stop is fixed now (D-27).
+Production (https://rnd-engine.vercel.app, demo per D-23) runs the owner's AI flow:
+- extract;
+- reader agents, planner and drafter;
+- redraw and reconcile (code);
+- one drafter revision, with a missing-parts checklist;
+- draft check (code), R&D's rules, then costing.
 
-## Done this session
-- Screens (CHANGELOG 1.7):
-  - every table has a frozen header, a filter, sortable columns and pages of 10/20/50/100;
-  - parts list folds by assembly, with a full parts table grouped by assembly under the drawing;
-  - one progress design without coloured bullets;
-  - Run details as cards;
-  - Compare page: choose a costing, the sheet name, then upload the manual Excel (tested end to end locally).
-- Time per step: the engine records seconds per step. The progress card and run details show each step's time, the slowest step and the total. Runs from before this change show no times.
-- Drafter accuracy, using only what is already in the drawing and the rulebook:
-  - Diagnosis from 3 live trials: the drafter reads the drawing well (drawn boxes right for 37 of 39 parts). The loss came from its instruction: "sizes are net, the rulebook adds spares". But the spare rules (S01-S10) only check, so every board skin was costed 10 mm short on each side.
-  - Fix: drafter-7 writes costing sizes by the rulebook's spare rules (D-26). It also allows a part with no assembly, because one live answer was refused for that.
-  - A "measure" step that snaps parts onto drawn lines was built and tried. It made the real draft worse, so it is **off** (D-25, kept for later).
-  - At the token cap, the resolver and reviser stop asking and the draft is still costed (D-27).
-  - The trial now pairs parts by box overlap and prints the worst-sized parts and the draft's costing totals.
+A costing can be paused, resumed and cancelled. On the synthetic test drawing, the latest live run (all Opus, 1.20 USD, 6 min) scored:
+- **breakdown 96 %**;
+- **sizing 87 %** as read from the drawing;
+- price −10 % vs R&D (the hand-written parts file gets −6.5 %).
 
-## Not finished
-- The price of a drafter-7 draft against R&D is unknown: trial 3 stopped before costing.
-- The trial's own "selling price vs R&D" figure came out empty in trials 1 and 3. The new line "costing of the draft" will show the totals. R&D's synthetic price is 94.24 USD.
+## Done this session (10 Dec)
+- Worker:
+  - GitHub never ran the schedule, so the worker now restarts itself (relay);
+  - it hands over to a fresh job when new code is pushed;
+  - a run waiting over 2 minutes says "no engine worker is running".
+- An AI costing of a drawing that may not go to the AI now stops at once with the reason. Before, it fell into the notes form and looked "stuck at the planner".
+- The notes form now:
+  - asks one question per distinct note, with one-click answers;
+  - is not shown for AI costings;
+  - shows errors next to the button and explains Run again.
+- Flow D-28:
+  - one drafter revision over every mismatch, instead of one resolver call per item;
+  - reviser off for drafts;
+  - a model per agent (`llm.model_reader` etc.).
+- AI spend per step is shown in the progress card.
+- Draft check D-29/D-30 (code):
+  - only costable materials, stocked board thicknesses, sane sizes and quantities, veneer sides 0-2;
+  - S04 cross strips for every skin.
+- drafter-9 prompt: costing sizes with spares, finishing codes and the hardware rules, the role names list.
+- Pause, Resume and a Cancel that really stops the worker (D-31, migration 008).
+- Scenarios:
+  - a Sonnet planner breaks the draft;
+  - Sonnet readers and revision cost a little less at about the same quality;
+  - the default stays all Opus.
+- Trial measures: breakdown and sizing "as read" and "as costed", cost blocks vs the hand-written file, costliest lines.
 
 ## Next steps (in order)
-1. With the owner's OK (about 1.5-2 USD), run Actions > agent-trial, live, same-buyer. Read "by box, draft", "costing of the draft" and "score vs R&D" in the log.
-2. If unexplained items stay high (trial 3: 29, earlier 2-6), find which parts the draft leaves out. Trial 3 missed: drawer-face strips, the base side frame, klos. Also decide whether the resolver should only take the longest items.
-3. Remaining size misses in trial 3:
-   - dust panel (thin MDF got +10);
-   - drawer box parts;
-   - base strips;
-   - base front and back frames read as 483 instead of 516 (trial 1).
-4. Ask R&D for holdout drawings: every result so far is on one in-sample synthetic product.
+1. Sizing "as costed" is about 74 %. R&D's layout habits size side frames and runner rails from the drafter's layout numbers (Hc, W_in, D_in), which nothing checks against the drawing. Check them in code against the planner's dimensions and the drawn boxes.
+2. Remaining misses:
+   - runner block (`klos peluncur blk`);
+   - the back ledge rail in some runs;
+   - misreads: panel top 606 vs 578, base side frame 349 vs 432.
+   If single drafts plateau, try two drafts and keep parts both agree on (about 0.85 USD more per run).
+3. Hardware is still 5.53 vs 10.16 USD. Packing is out of scope for now (owner).
+4. Take screenshots of the new notes form, the progress card with spend, and Pause/Resume.
+5. Ask R&D for holdout drawings: every number above comes from one in-sample synthetic product.
 
 ## Decisions made
-- D-25: measuring onto drawn lines was built, measured on a live draft, found worse, and switched off.
-- D-26: the drafter writes costing sizes with the rulebook's spares (prompt drafter-6, then drafter-7).
-- D-27: at the token cap, the optional AI steps stop and the draft is still costed.
+- D-28 flow, D-29 draft check, D-30 finishing/hardware/veneer, D-31 pause, D-32 target about 90 % breakdown and sizing (all in docs/DECISIONS.md).
 
 ## Open questions for the owner
-- OK to spend about 1.5-2 USD per live trial to measure each drafter change?
-- Who reviews pull requests? This branch is also production: every push deploys.
+- Did the costings that stopped quickly use the synthetic test drawing, or another DWG? With the new code, a drawing that may not go to the AI says so.
+- Who reviews pull requests? This branch is production.
 
 ## Watch out
-- Live trial spend this session: 1.40 + 1.04 + 2.03 = about 4.5 USD.
-- All results are on the synthetic NI1, which is in-sample: never report them as a blind test.
-- Engine tests must run with `engine/.venv/bin/python -m unittest discover -s tests` (the system Python lacks the packages).
-- The worker is always on (D-21): watch Neon's monthly compute allowance.
+- Live trial spend this session: about 12 USD (each run 1.0-1.4 USD).
+- Engine tests: `engine/.venv/bin/python -m unittest discover -s tests`. Worker tests: TEST_DATABASE_URL pointing at a local database ending in `_test`.
+- The worker relay depends on `actions: write` in engine-poller.yml. If the chain breaks, start it with Actions > engine-poller > Run workflow.
 
 ## Uncommitted work
 - none
 
 ## Links
-- Production: https://rnd-engine.vercel.app · Pull request: none · Trials: GitHub Actions runs 48365867511, 48368695279, 48370241082
+- Production: https://rnd-engine.vercel.app · Last trial: GitHub Actions run 48463972393

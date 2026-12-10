@@ -421,6 +421,64 @@ def resolve(bom, geo, ent, segs, views, gw, dwg_sha, rounds):
                      questions=questions, left=left, stopped=g['stopped'], budget=budget_note)
 
 
+def _compact(p):
+    return {k: p.get(k) for k in ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'geo') if p.get(k) is not None}
+
+
+def revise(bom, geo, ent, segs, views, gw, dwg_sha, rounds, g=None):
+    """The owner's step 5-6 (D-28): ONE revision by the drafter over every item the redraw does not explain, instead of one resolver
+    question per item. Each proposed change is still tried on a copy and kept only when the geometry check improves."""
+    from . import exceptions as EX
+    g = g or geo.check(bom)
+    log, questions, rounds_run, budget_note = [], [], 0, None
+    n_max, n_pics = int(ST.get('llm', 'revise_max_items')), int(ST.get('llm', 'revise_pictures'))
+    for rnd in range(rounds):
+        if g['stopped'] or g['n'] == 0: break
+        rounds_run += 1
+        items = sorted(g['items'], key=lambda it: -(it.get('length') or 0))[:n_max]
+        blocks, crops = [], []
+        for i, it in enumerate(items):
+            lines, parts = _near(it, g['bom'], segs, views, ent)
+            blocks.append(dict(id=it['id'], kind=it['kind'], view=it['view'], view_axes=views[it['view']]['axes'], at=it.get('at'),
+                               length=it.get('length'), size=it.get('size'), lines=lines[:60], parts_near=[p['id'] for p in parts]))
+            if i < n_pics: crops.append(('image/png', EX.crop(it, views, segs, g['bom'])))
+        q = ('The draft (' + str(len(bom['parts'])) + ' parts):\n' + json.dumps([_compact(p) for p in bom['parts']], separators=(',', ':')) +
+             '\n\nItems no part explains (' + str(len(g['items'])) + (f', the {len(items)} longest shown' if len(items) < len(g['items']) else '') + '):\n' +
+             json.dumps(blocks, separators=(',', ':')))
+        try:
+            a = gw.ask('revision', q, key_inputs=dict(dwg=dwg_sha, parts=_sha(bom['parts']), items=sorted(Geometry.key(it) for it in items)),
+                       images=crops, stage=f'5b revise round {rnd + 1}', drawing_content=True)
+        except G.BudgetExceeded as e:          # the cap stops the asking, not the costing
+            budget_note = str(e); questions += [dict(item=it, question=f'not asked: {e}') for it in items]; break
+        if not a.ok:
+            questions += [dict(item=it, question=f'not answered ({a.status}): {a.note}') for it in items]; break
+        questions += [dict(item={}, question=x) for x in a.data.get('questions') or []]
+        by_id = {it['id']: it for it in items}
+        changed = False
+        for ans in a.data['changes']:
+            it = by_id.get(ans.get('item')) or {}
+            cand = apply_answer(bom, ans)
+            if cand is None:
+                if ans['action'] in ('unsure',) or ans.get('question'):
+                    questions.append(dict(item=it, verdict=ans['action'], kind=ans.get('kind'), reason=ans['reason'], question=ans.get('question')))
+                log.append(dict(round=rnd + 1, item=ans.get('item'), action=ans['action'], reason=ans['reason'][:300], kept=False, why='no part change'))
+                continue
+            g2 = geo.check(cand)
+            keep = not g2['stopped'] and g2['n'] < g['n'] and not (g2['keys'] - g['keys'])
+            log.append(dict(round=rnd + 1, item=ans.get('item'), action=ans['action'], reason=ans['reason'][:300],
+                            part=(ans.get('part') or {}).get('name') or (ans.get('change') or {}).get('id'),
+                            before=g['n'], after=g2['n'] if not g2['stopped'] else None, kept=keep,
+                            why=('explains more lines, nothing new unexplained' if keep else
+                                 g2['stopped'] or ('new unexplained lines' if (g2['keys'] - g['keys']) else 'did not explain more lines'))))
+            if keep:
+                bom, g, changed = cand, g2, True
+        if not changed: break
+    tried = [x for x in log if x.get('after') is not None or x['why'] != 'no part change']
+    return bom, dict(rounds=rounds_run, kept=sum(1 for x in log if x['kept']), undone=sum(1 for x in tried if not x['kept']),
+                     unexplained_before=log[0]['before'] if log and 'before' in log[0] else g['n'], unexplained_after=g['n'], log=log,
+                     questions=questions, left=[Geometry.key(it) for it in g['items']], stopped=g['stopped'], budget=budget_note)
+
+
 # ------------------------------------------------------------------ the whole draft (steps 1-5)
 def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=None, res=(), cres=(), mark=None):
     """Steps 1-5. Returns dict(bom, views, stages, questions, draft, blocked). Raises gateway.BudgetExceeded at the cap."""
@@ -474,14 +532,26 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
         json.dump(bom, open(os.path.join(out, 'parts_measured.json'), 'w'), indent=1, default=str)
         stages['4b measure (code)'] = dict(parts_moved=mrep['parts_moved'], faces_moved=mrep['faces_moved'], unsupported=len(mrep['unsupported']))
         mark('4b measure (code)', 'done', parts_moved=mrep['parts_moved'])
-    mark('5 resolve (Claude + geometry gate)')
     geo = Geometry(views, segs, dwg_json, rules, std, inv, res, cres)
-    bom, rs = resolve(bom, geo, ent, segs, views, gw, dwg_sha, int(ST.get('llm', 'resolve_rounds')))
+    if ST.get('llm', 'flow') == 'revise':
+        # the owner's flow (10 Dec 2026, D-28): redraw the draft and reconcile drawing with drawing (code), then ONE revision by the drafter
+        mark('5a redraw and reconcile the draft (code)')
+        g0 = geo.check(bom)
+        stages['5a redraw and reconcile the draft (code)'] = dict(unexplained=g0['n'], explained=g0.get('explained'))
+        mark('5a redraw and reconcile the draft (code)', 'done', unexplained=g0['n'])
+        mark('5b revise (drafter + geometry gate)')
+        bom, rs = revise(bom, geo, ent, segs, views, gw, dwg_sha, int(ST.get('llm', 'revise_rounds')), g=g0)
+        step = '5b revise (drafter + geometry gate)'
+    else:
+        mark('5 resolve (Claude + geometry gate)')
+        bom, rs = resolve(bom, geo, ent, segs, views, gw, dwg_sha, int(ST.get('llm', 'resolve_rounds')))
+        step = '5 resolve (Claude + geometry gate)'
     json.dump(rs, open(os.path.join(out, 'resolve_log.json'), 'w'), indent=1, default=str)
     json.dump(bom, open(os.path.join(out, 'parts_resolved.json'), 'w'), indent=1, default=str)
-    stages['5 resolve (Claude + geometry gate)'] = {k: rs[k] for k in ('rounds', 'kept', 'undone', 'unexplained_before', 'unexplained_after')}
-    questions += [f"{q['item'].get('view')} {q['item'].get('at')}: {q.get('question') or q.get('reason') or q.get('verdict')}" for q in rs['questions']]
-    mark('5 resolve (Claude + geometry gate)', 'done', kept=rs['kept'])
+    stages[step] = {k: rs[k] for k in ('rounds', 'kept', 'undone', 'unexplained_before', 'unexplained_after')}
+    questions += [f"{q['item'].get('view')} {q['item'].get('at')}: {q.get('question') or q.get('reason') or q.get('verdict')}" if q.get('item') else (q.get('question') or '')
+                  for q in rs['questions']]
+    mark(step, 'done', kept=rs['kept'])
     log(f"draft: {len(bom['parts'])} parts from patterns {[e['code'] for e in examples]}; resolve kept {rs['kept']}, undid {rs['undone']}, "
         f"unexplained {rs['unexplained_before']} -> {rs['unexplained_after']}")
     return dict(bom=bom, views=views, stages=stages, questions=questions, blocked=None,

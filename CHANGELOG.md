@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.8, 10 Dec 2026: your agent flow, clear stops
+- The AI flow now follows your diagram: after the drafter, the engine draws the draft over the DWG and compares the two drawings, then the drafter revises its breakdown once with every mismatch. A change is kept only when it makes the drawing match better. The reviser after costing is no longer used for AI drafts.
+- Each AI agent can use its own model (Engine settings > AI agents): Claude Sonnet 5.5 costs half of Claude Opus 5.5.
+- The progress card shows the AI spend of each step and the total so far, updated after every AI call.
+- A costing that cannot use the AI on a drawing now says so at once, instead of stopping at an unexplained form.
+- The "notes on the drawing" form asks one clear question per note (repeated notes such as "MDF" x 3 are one question), with one-click answers; errors show next to the button; "Run again" says what it does.
+
 ## 1.7, 9 Dec 2026: tables, step times, run details as cards
 - Every table has a frozen header, a filter box, sortable columns and pages of 10, 20, 50 or 100 rows.
 - Parts: the list beside the drawing folds by assembly (with each assembly's cost), and a new **Parts breakdown** table under the workbench shows every part in one table, grouped by assembly; click a group to fold it, click a part to show it in the drawing.

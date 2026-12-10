@@ -16,10 +16,14 @@ on:
         type: choice
         options: [both, same-buyer, other-buyer]
         default: both
+      settings:
+        description: a scenario, e.g. "llm.model_reader=claude-sonnet-5-5 llm.model_planner=claude-sonnet-5-5" (space-separated SECTION.KEY=VALUE; empty = the engine's settings)
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: agent-trial
+  group: agent-trial-${{ github.run_id }}     # scenarios run side by side (GitHub keeps only one waiting run per group)
 jobs:
   trial:
     runs-on: ubuntu-24.04
@@ -54,11 +58,18 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           MODE: ${{ inputs.mode }}
           VARIANT: ${{ inputs.variant }}
+          SETTINGS: ${{ inputs.settings }}
         run: |
           export LIBREDWG_HOME="$HOME/libredwg"
           flag=""; [ "$MODE" = "live" ] && flag="--live"
-          python -m ladder.agent_trial $flag --variant "$VARIANT" | tee trial.txt
-          { echo '### Multi-agent trial ('"$MODE"')'; echo '```'; tail -n 40 trial.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          sets=()
+          for kv in $SETTINGS; do
+            [[ "$kv" =~ ^[a-z_]+\.[a-z_]+=[A-Za-z0-9._-]+$ ]] || { echo "not a setting: $kv"; exit 1; }
+            sets+=(--set "$kv")
+          done
+          echo "scenario: ${SETTINGS:-engine settings}"
+          python -m ladder.agent_trial $flag --variant "$VARIANT" "${sets[@]}" | tee trial.txt
+          { echo '### Multi-agent trial ('"$MODE"', '"${SETTINGS:-engine settings}"')'; echo '```'; tail -n 40 trial.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the trial files
         if: always()
         uses: actions/upload-artifact@v4

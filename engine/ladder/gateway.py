@@ -230,8 +230,10 @@ class Gateway:
             self._client_err = err or ''
         return self.client
 
-    def _model_effort(self, simple):
+    def _model_effort(self, simple, task=None):
         model = os.environ.get('MBF_MODEL') or ST.get('llm', 'model')
+        per = ST.S.get('llm', {}).get(f'model_{task}') if task else None      # one model per agent (owner, 10 Dec 2026)
+        if per and per not in ('same', ''): model = per
         effort = ST.get('llm', 'effort')
         if simple:
             sm = ST.get('llm', 'simple_model')
@@ -270,7 +272,7 @@ class Gateway:
         """Ask Claude one question. images: [(media_type, bytes)]. drawing_content=True when the question text itself quotes the
         drawing (notes, labels). Returns an Answer; raises BudgetExceeded at the cap."""
         prompt = load_prompt(task)
-        model, effort = self._model_effort(simple)
+        model, effort = self._model_effort(simple, task)
         base = dict(stage=stage, task=task, prompt_version=prompt['version'], model=model)
         if (images or drawing_content) and not drawing_allowed((key_inputs or {}).get('dwg') if isinstance(key_inputs, dict) else None):
             return Answer('not_sent', note='sending drawing content to Claude is off (llm.send_drawing_content, D-02 amendment): a person reads it')

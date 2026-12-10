@@ -17,7 +17,7 @@ const KIND_FOR: Record<string, string> = { detail: 'detail', hardware: 'hardware
 const json = async (f?: StoredFile) => (f ? JSON.parse(await (await fetchBlob(f)).text()) : null);
 const where = (at: Record<string, unknown>) => Object.entries(at).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('–') : v}`).join(', ');
 
-export function Review({ productId, runId, until, useLlm, outputs, canEdit }: { productId: number; runId: number; until: number; useLlm: boolean; outputs: StoredFile[]; canEdit: boolean }) {
+export function Review({ productId, runId, until, useLlm, outputs, canEdit, reason, aiRun }: { productId: number; runId: number; until: number; useLlm: boolean; outputs: StoredFile[]; canEdit: boolean; reason?: string | null; aiRun?: boolean }) {
   const nav = useNavigate();
   const [notes, setNotes] = useState<Note[]>([]);
   const [pics, setPics] = useState<Pic[]>([]);
@@ -31,6 +31,8 @@ export function Review({ productId, runId, until, useLlm, outputs, canEdit }: { 
   const [msg, setMsg] = useState('');
   const [facts, setFacts] = useState<Record<string, NoteFact>>({});
   const [props, setProps] = useState<Proposal[]>([]);
+  const [hasFile, setHasFile] = useState<boolean | null>(null);   // acknowledgements live in the parts (or key-numbers) file
+  const [ackMsg, setAckMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -43,6 +45,7 @@ export function Review({ productId, runId, until, useLlm, outputs, canEdit }: { 
         setProps((ep?.proposals || []) as Proposal[]);
         const prod = await api<{ files: (StoredFile & { kind: string; current: boolean })[] }>(`/products/${productId}`);
         const parts = await json(prod.files.find((f) => f.kind === 'parts' && f.current));
+        setHasFile(prod.files.some((f) => (f.kind === 'parts' || f.kind === 'key_numbers') && f.current));
         setNotes(inv?.must_read || []); setPics(inv?.pictures || []); setAcked(parts?.notes_ack || {});
         setClusters((s4?.clusters || []).filter((c: Cluster) => c.resolved === 'UNRESOLVED'));
         setSections((s4?.sections || []).filter((s: Section) => !s.part));
@@ -55,18 +58,38 @@ export function Review({ productId, runId, until, useLlm, outputs, canEdit }: { 
     setError(''); setMsg('');
     try { await fn(); setDone((d) => ({ ...d, [key]: true })); setMsg(ok); } catch (e) { setError((e as Error).message); }
   };
-  const ackAll = () => {
+  const ackAll = async () => {
     const chosen = Object.fromEntries(open.filter((id) => (text[id] || '').trim()).map((id) => [id, text[id]]));
-    if (!Object.keys(chosen).length) { setError('Write what you did with at least one note.'); return; }
-    save(async () => { await api(`/products/${productId}/acknowledge`, { method: 'POST', body: { notes: chosen } });
-      setDone((d) => ({ ...d, ...Object.fromEntries(Object.keys(chosen).map((k) => [k, true])) })); }, 'ack', `Saved: ${Object.keys(chosen).join(', ')} acknowledged in a new parts file version.`);
+    if (!Object.keys(chosen).length) { setAckMsg({ ok: false, text: 'Choose an answer for at least one note first.' }); return; }
+    setAckMsg(null);
+    try {
+      await api(`/products/${productId}/acknowledge`, { method: 'POST', body: { notes: chosen } });
+      setDone((d) => ({ ...d, ...Object.fromEntries(Object.keys(chosen).map((k) => [k, true])) }));
+      setAckMsg({ ok: true, text: `Saved ${Object.keys(chosen).length} answer${Object.keys(chosen).length === 1 ? '' : 's'} in a new version of the parts file. Now press Run again.` });
+    } catch (e) { setAckMsg({ ok: false, text: (e as Error).message }); }
   };
+  // identical notes (e.g. "MDF" written three times) are one question; the answer goes to every copy
+  const groups = Object.values(notes.reduce<Record<string, { text: string; kind: string; ids: string[] }>>((g, n) => {
+    const key = `${n.kind}|${n.text.trim().toLowerCase().replace(/\s+/g, ' ')}`;
+    (g[key] ||= { text: n.text.trim(), kind: n.kind, ids: [] }).ids.push(n.id);
+    return g;
+  }, {}));
+  const setGroup = (ids: string[], v: string) => setText((t) => ({ ...t, ...Object.fromEntries(ids.map((id) => [id, v])) }));
+  const answered = open.filter((id) => (text[id] || '').trim()).length;
   const rerun = async () => {
     try { const r = await api<{ run: { id: number } }>(`/products/${productId}/runs`, { method: 'POST', body: { until, use_llm: useLlm } }); nav(`/runs/${r.run.id}`); }
     catch (e) { setError((e as Error).message); }
   };
   const picFile = (p: Pic) => outputs.find((o) => p.png && o.file_name.endsWith(`/${p.png.split('/').pop()}`));
 
+  // a costing from a drawing alone (AI agents): the notes form does not apply; say why it stopped and what to do
+  if (aiRun) return (
+    <div className="card review">
+      <h3>Why this costing stopped</h3>
+      <p>{reason || 'The AI flow stopped before costing.'}</p>
+      <p className="muted">Nothing to fill in here. Fix the cause above, then start the costing again from the studio (Run again).</p>
+    </div>
+  );
   if (!notes.length && !pics.length && !clusters.length && !sections.length) return null;
 
   return (
@@ -77,30 +100,53 @@ export function Review({ productId, runId, until, useLlm, outputs, canEdit }: { 
 
       {(notes.length > 0 || pics.length > 0) && (
         <>
-          <h4>Notes and pictures in the drawing ({open.length} still to acknowledge)</h4>
-          <p className="muted">Read each one and write what you did with it (e.g. "material list applied to the parts file").</p>
-          {notes.map((n) => (
-            <div key={n.id} className={`note ${acked[n.id] || done[n.id] ? 'acked' : ''}`}>
-              <div><b>{n.id}</b> <span className="muted">{n.kind}</span><pre>{n.text}</pre></div>
-              {facts[n.id] && !acked[n.id] && !done[n.id] && <Suggestion fact={facts[n.id]} onUse={() => setText({ ...text, [n.id]: facts[n.id].suggested_ack })} />}
-              {acked[n.id] ? <div className="muted">Acknowledged: {acked[n.id]}</div> : done[n.id] ? <div className="ok">Saved</div> :
-                canEdit && <textarea rows={2} placeholder="What did you do with this note?" value={text[n.id] || ''} onChange={(e) => setText({ ...text, [n.id]: e.target.value })} />}
-            </div>
-          ))}
-          {pics.map((p) => {
-            const f = picFile(p);
+          <h4>Notes and pictures on the drawing ({open.length} still to answer)</h4>
+          {hasFile === false ? (
+            <p className="warn">This costing has no parts file, so the notes cannot be answered here. Upload the product's parts file
+              (or start the costing from the drawing alone with the AI agents), then run again.</p>
+          ) : (
+            <p className="muted">The engine stops until a person confirms each note written on the drawing is in the parts file, so no
+              instruction on the drawing is missed. For each one, choose the answer that fits.</p>
+          )}
+          {groups.map((g) => {
+            const ids = g.ids, first = ids[0], isDone = ids.every((id) => acked[id] || done[id]);
+            const cur = text[first] || '';
             return (
-              <div key={p.id} className={`note ${acked[p.id] || done[p.id] ? 'acked' : ''}`}>
-                <div><b>{p.id}</b> <span className="muted">embedded picture</span>
-                  {f ? <button className="link" onClick={() => fetchBlob(f).then((b) => window.open(URL.createObjectURL(b)))}>Open picture</button>
-                     : <span className="muted"> not decoded: open the DWG in CAD</span>}</div>
-                {facts[p.id] && !acked[p.id] && !done[p.id] && <Suggestion fact={facts[p.id]} onUse={() => setText({ ...text, [p.id]: facts[p.id].suggested_ack })} />}
-                {acked[p.id] ? <div className="muted">Acknowledged: {acked[p.id]}</div> : done[p.id] ? <div className="ok">Saved</div> :
-                  canEdit && <textarea rows={2} placeholder="What does the picture show, and what did you do with it?" value={text[p.id] || ''} onChange={(e) => setText({ ...text, [p.id]: e.target.value })} />}
+              <div key={ids.join(',')} className={`note ${isDone ? 'acked' : ''}`}>
+                <div className="grid gap-1">
+                  <span className="text-xs text-muted-foreground">{ids.join(', ')} · {g.kind}{ids.length > 1 ? ` · written ${ids.length} times on the drawing` : ''}</span>
+                  <b>The drawing says: <span className="font-mono">“{g.text}”</span></b>
+                  {!isDone && <span>Is this in the parts file?</span>}
+                </div>
+                {facts[first] && !isDone && <Suggestion fact={facts[first]} onUse={() => setGroup(ids, facts[first].suggested_ack)} />}
+                {acked[first] ? <div className="muted">Answered: {acked[first]}</div> : isDone ? <div className="ok">Saved</div> : canEdit && hasFile !== false && (
+                  <Answers ids={ids} value={cur} onChange={(v) => setGroup(ids, v)} choices={NOTE_CHOICES} other="What did you do with it?" />
+                )}
               </div>
             );
           })}
-          {canEdit && open.length > 0 && <button onClick={ackAll}>Save acknowledgements</button>}
+          {pics.map((p) => {
+            const f = picFile(p), isDone = !!(acked[p.id] || done[p.id]);
+            return (
+              <div key={p.id} className={`note ${isDone ? 'acked' : ''}`}>
+                <div className="grid gap-1">
+                  <span className="text-xs text-muted-foreground">{p.id} · picture embedded in the drawing</span>
+                  <b>{f ? <>Open the picture: <button className="link" onClick={() => fetchBlob(f).then((b) => window.open(URL.createObjectURL(b)))}>open {p.id}</button></> : 'The picture could not be decoded: open the DWG in CAD.'}</b>
+                  {!isDone && <span>Is what it shows in the parts file?</span>}
+                </div>
+                {facts[p.id] && !isDone && <Suggestion fact={facts[p.id]} onUse={() => setText({ ...text, [p.id]: facts[p.id].suggested_ack })} />}
+                {acked[p.id] ? <div className="muted">Answered: {acked[p.id]}</div> : isDone ? <div className="ok">Saved</div> : canEdit && hasFile !== false && (
+                  <Answers ids={[p.id]} value={text[p.id] || ''} onChange={(v) => setText({ ...text, [p.id]: v })} choices={PIC_CHOICES} other="What does it show, and what did you do with it?" />
+                )}
+              </div>
+            );
+          })}
+          {canEdit && open.length > 0 && hasFile !== false && (
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-secondary px-4 py-3">
+              <button onClick={ackAll} disabled={!answered}>Step 1: Save {answered} answer{answered === 1 ? '' : 's'}</button>
+              {ackMsg ? <span className={ackMsg.ok ? 'ok' : 'error'}>{ackMsg.text}</span> : <span className="muted">{answered} of {open.length} answered; unanswered notes still stop the next run.</span>}
+            </div>
+          )}
         </>
       )}
 
@@ -147,7 +193,34 @@ export function Review({ productId, runId, until, useLlm, outputs, canEdit }: { 
           })}
         </>
       )}
-      {canEdit && <p><button onClick={rerun}>Run again with the new files</button> <span className="muted">Run {runId} keeps the files it used.</span></p>}
+      {canEdit && (
+        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-5">
+          <button onClick={rerun}>Step 2: Run again</button>
+          <span className="muted max-w-[560px]">Starts a new costing with the product's newest files, including the answers you saved. This run ({runId}) stays as it was, so you can compare.</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const NOTE_CHOICES = ['Already in the parts file', 'Added to the parts file now', 'Not for costing (title, label or dimension text)'];
+const PIC_CHOICES = ['Shown in the parts file already', 'Added to the parts file now', 'Not for costing (logo, finish sample or reference only)'];
+
+// one-click answers plus "Other" with free text; the answer is what gets saved as the acknowledgement
+function Answers({ ids, value, onChange, choices, other }: { ids: string[]; value: string; onChange: (v: string) => void; choices: string[]; other: string }) {
+  const isOther = !!value && !choices.includes(value);
+  const [showOther, setShowOther] = useState(isOther);
+  return (
+    <div className="mt-2 grid gap-2">
+      <div className="flex flex-wrap gap-2">
+        {choices.map((c) => (
+          <button key={c} type="button" data-shell onClick={() => { setShowOther(false); onChange(c); }}
+            className={`rounded-full border px-3 py-1.5 text-sm ${value === c ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-card text-foreground hover:bg-secondary'}`}>{c}</button>
+        ))}
+        <button type="button" data-shell onClick={() => { setShowOther(true); if (choices.includes(value)) onChange(''); }}
+          className={`rounded-full border px-3 py-1.5 text-sm ${showOther ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-card text-foreground hover:bg-secondary'}`}>Other…</button>
+      </div>
+      {showOther && <textarea rows={2} placeholder={other} value={isOther ? value : ''} onChange={(e) => onChange(e.target.value)} aria-label={`Answer for ${ids.join(', ')}`} />}
     </div>
   );
 }

@@ -19,9 +19,9 @@ const STEP: Record<Key, { label: string; sub: string; kind: 'agent' | 'code' }> 
   extract: { label: 'Extract', sub: 'lines, dimensions and texts from the DWG', kind: 'code' },
   readers: { label: 'Reader agents', sub: 'one per sheet; every fact quotes the drawing', kind: 'agent' },
   planner: { label: 'Planner agent', sub: 'views, size and key numbers, tied to dimensions', kind: 'agent' },
-  drafter: { label: 'Drafter agent', sub: 'the first breakdown, patterned on known products; then code measures each part on the drawing', kind: 'agent' },
-  reconcile: { label: 'Redraw & reconcile', sub: 'parts over the drawing; the resolver fixes what does not fit', kind: 'agent' },
-  rebreakdown: { label: 'Re-breakdown', sub: "R&D's rules, buyer habits, final check on the drawing", kind: 'code' },
+  drafter: { label: 'Drafter agent', sub: 'the first breakdown, patterned on known products', kind: 'agent' },
+  reconcile: { label: 'Redraw & reconcile', sub: 'the draft drawn over the DWG; drawing compared with drawing', kind: 'code' },
+  rebreakdown: { label: 'Re-breakdown', sub: "the drafter revises with every mismatch (kept only if the drawing check improves), then R&D's rules", kind: 'agent' },
   breakdown: { label: 'Breakdown', sub: "R&D's rules on the parts file", kind: 'code' },
   costing: { label: 'Costing', sub: 'price book, MBF recalculated in LibreOffice', kind: 'code' },
 };
@@ -39,7 +39,9 @@ const WORDS: Record<Key, string[]> = {
   costing: ['Pricing the wood…', 'Recalculating the MBF…', 'Adding finishing and packing…', 'Rounding up the selling price…'],
 };
 
-function keyOf(step: string, agent: boolean): Key | null {
+export function keyOf(step: string, agent: boolean): Key | null {
+  if (step.startsWith('5a ')) return 'reconcile';                  // the owner's flow (D-28): redraw + reconcile the draft (code)
+  if (step.startsWith('5b ')) return 'rebreakdown';                // then one revision by the drafter
   if (step.startsWith('0 read') || step.startsWith('1 extract')) return 'extract';
   if (step.startsWith('2 readers') || (agent && step.startsWith('0b notes'))) return 'readers';
   if (step.startsWith('3 planner')) return 'planner';
@@ -78,9 +80,16 @@ export function stepStates(events: EngineStep[], runStatus: string, agent: boole
 const STUCK = (sec: number) => `Nobody has taken this costing for ${Math.floor(sec / 60)} min: the engine worker is probably off. `
   + 'An admin starts it in GitHub > Actions > engine-poller > Run workflow; this costing then starts within about 2 minutes (no need to upload again).';
 
-export function RunProgress({ events, runStatus, agent, startedAt, note }: {
+export function RunProgress({ events, runStatus, agent, startedAt, note, calls }: {
   events: EngineStep[]; runStatus: string; agent: boolean; startedAt?: string | null; note?: string | null;
+  calls?: { stage: string; cost_usd: number | null }[];   // AI calls so far: each one is written the moment it finishes
 }) {
+  const spend = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const c of calls || []) { const k = keyOf(c.stage || '', agent); if (k) m[k] = (m[k] || 0) + (c.cost_usd || 0); }
+    return m;
+  }, [calls, agent]);
+  const spendTotal = Object.values(spend).reduce((n, x) => n + x, 0);
   const active = runStatus === 'queued' || runStatus === 'running';
   const { flow, st, at, secs, since } = useMemo(() => stepStates(events, runStatus, agent), [events, runStatus, agent]);
   const counted = flow.filter((k) => st[k] !== 'skipped');
@@ -114,7 +123,8 @@ export function RunProgress({ events, runStatus, agent, startedAt, note }: {
         <div className="flex flex-wrap items-baseline gap-3">
           <span className="text-[19px] font-medium text-[#56605b]">{heading}</span>
           <span className="font-mono text-[19px] text-[#a9b0ac]">{pct}%</span>
-          <span className="ml-auto font-mono text-sm text-[#a9b0ac]">[ {tag} ]</span>
+          {spendTotal > 0 && <span className="ml-auto rounded-full bg-[#f7ecd6] px-2.5 py-0.5 font-mono text-xs text-[#94650f]" title="AI spend so far, updated after each AI call">AI ${spendTotal.toFixed(2)}</span>}
+          <span className={cn('font-mono text-sm text-[#a9b0ac]', !(spendTotal > 0) && 'ml-auto')}>[ {tag} ]</span>
         </div>
         <div className="mt-5 h-3 overflow-hidden rounded-full bg-[#e1e6e3]">
           <div className={cn('h-full rounded-full transition-[width] duration-700', active ? 'progress-glow' : 'progress-still')} style={{ width: `${Math.max(5, pct)}%` }} />
@@ -128,14 +138,14 @@ export function RunProgress({ events, runStatus, agent, startedAt, note }: {
       </div>
       {showList && (
         <div className="-mt-5 rounded-t-[28px] bg-card px-7 pt-6 pb-6">
-          <StepList flow={flow} st={st} at={at} secs={secs} since={since} now={now} agent={agent} icon={icon} note={runStatus === 'queued' ? (stuck ? STUCK(elapsed!) : note) : null} />
+          <StepList flow={flow} st={st} at={at} secs={secs} since={since} now={now} agent={agent} spend={spend} icon={icon} note={runStatus === 'queued' ? (stuck ? STUCK(elapsed!) : note) : null} />
         </div>
       )}
     </Card>
   );
 }
 
-function StepList({ flow, st, at, secs, since, now, agent, icon, note }: { flow: Key[]; agent: boolean; st: Record<string, State>; at: Record<string, string>; secs: Record<string, number>;
+function StepList({ flow, st, at, secs, since, now, agent, spend, icon, note }: { flow: Key[]; agent: boolean; spend: Record<string, number>; st: Record<string, State>; at: Record<string, string>; secs: Record<string, number>;
   since: Record<string, number>; now: number; icon: (s: State, i: number) => React.ReactNode; note?: string | null }) {
   // time per step (owner, 9 Dec 2026: see which step takes the time); a running step counts up from its start
   const took = (k: Key) => (secs[k] != null ? secs[k] : st[k] === 'running' && since[k] ? Math.max(0, now / 1000 - since[k]) : null);
@@ -160,6 +170,7 @@ function StepList({ flow, st, at, secs, since, now, agent, icon, note }: { flow:
               <span className="grid w-[112px] justify-items-end gap-1 text-right">
                 <span className={cn('font-mono text-[12px]', k === slowest && total > 0 ? 'font-semibold text-ink' : 'text-muted-foreground')}>
                   {x != null ? fmtSecs(x) : at[k] || ''}{k === slowest && total > 0 && s !== 'running' ? ' · slowest' : ''}</span>
+                {spend[k] ? <span className="font-mono text-[11px] text-[#94650f]">AI ${spend[k].toFixed(spend[k] < 0.1 ? 3 : 2)}</span> : null}
                 {x != null && total > 0 && <span className="h-1 w-full overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-ink/45" style={{ width: `${Math.max(3, (100 * x) / total)}%` }} /></span>}
               </span>
             </li>

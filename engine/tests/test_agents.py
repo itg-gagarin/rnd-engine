@@ -109,7 +109,9 @@ class OnTheSyntheticDrawing(unittest.TestCase):
         d = r['draft']
         self.assertEqual(d['by'], 'claude'); self.assertFalse(d['accepted'])
         self.assertEqual(d['resolve_kept'], 2)                            # the two parts left out of the draft came back
-        self.assertGreater(d['resolve_undone'], 0)                        # duplicates were tried and undone
+        self.assertGreater(d['resolve_undone'], 0)                        # a wrong change was tried and undone by the geometry gate
+        self.assertIn('5b revise (drafter + geometry gate)', r['stages'])   # the owner's flow: one revision after redraw + reconcile
+        self.assertEqual(r['usage']['by_stage'].get('5b revise round 1', {}).get('calls'), 1)
         self.assertLessEqual(d['unexplained_left'], 2)                    # only the two label boxes (not parts) remain
         self.assertIn('2 readers', r['usage']['by_stage'])
         self.assertTrue(all(k in r['timing'] for k in ('1 extract', '4 drafter (Claude)', '5 cost')))   # seconds per step

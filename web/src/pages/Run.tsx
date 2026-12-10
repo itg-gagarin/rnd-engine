@@ -17,7 +17,7 @@ import { ScoreTable } from './Score';
 interface RunRow {
   id: number; product_id: number; status: string; until_stage: number; dispatch_note: string | null; worker: string | null;
   github_run_url: string | null; summary: any; blind: boolean | null; use_llm: boolean; blocked_reason: string | null; error: string | null; log: string | null;
-  started_at: string | null; finished_at: string | null; created_at: string; progress: EngineStep[] | null; kind?: string;
+  started_at: string | null; finished_at: string | null; created_at: string; progress: EngineStep[] | null; kind?: string; input_files?: Record<string, number> | null;
 }
 interface Output extends StoredFile { size_bytes: number }
 interface LlmCall { stage: string; task: string; model: string; status: string; cache_hit: boolean; batch: boolean; input_tokens: number; cache_read_tokens: number;
@@ -208,7 +208,8 @@ export function Run({ me }: { me: Me }) {
       </Card>
 
       {(run.status === 'blocked' || (run.status === 'done' && run.until_stage === 0)) && (
-        <Review productId={product.id} runId={run.id} until={run.until_stage} useLlm={run.use_llm} outputs={outputs} canEdit={me.permissions.includes('products.edit')} />
+        <Review productId={product.id} runId={run.id} until={run.until_stage} useLlm={run.use_llm} outputs={outputs} canEdit={me.permissions.includes('products.edit')}
+          reason={run.blocked_reason} aiRun={run.use_llm && !run.input_files?.parts && !run.input_files?.key_numbers} />
       )}
 
       {/* each step as a card, with its time */}

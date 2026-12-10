@@ -56,7 +56,8 @@ class ScriptedClaude:
 
     def _task(self, kw):
         t = kw['system'][1]['text']
-        for name, key in (('reader', 'ONE sheet'), ('planner', 'You plan the costing'), ('drafter', 'You draft the parts'), ('resolver', 'ONE such item')):
+        for name, key in (('reader', 'ONE sheet'), ('planner', 'You plan the costing'), ('drafter', 'You draft the parts'), ('resolver', 'ONE such item'),
+                          ('revision', 'You revise a parts breakdown')):
             if key in t: return name
         return 'other'
 
@@ -87,20 +88,39 @@ class ScriptedClaude:
                                     drawer_from=ref['layout'].get('drawer_from', 'rule'), base_corner_blocks=bool(ref['layout'].get('base_corner_blocks')),
                                     drawers=[{k: dr.get(k) for k in ('face_W', 'face_H', 'box_depth', 'n', 'box_W_confirm', 'box_H_confirm')} for dr in ref['layout'].get('drawers', [])]))
         if task == 'resolver':
-            miss = [p for p in ref['parts'] if p['id'] in self.missing and p.get('geo')]
             it = json.loads(re.search(r'Item: (\{.*\})', q).group(1))
-            ctr = {k: (sum(v) / 2 if isinstance(v, list) else v) for k, v in it['at'].items()}
-
-            def dist(p):        # nearest drawn box of a missing part to the item, in the view's two axes
-                ix = {'X': 0, 'Y': 1, 'Z': 2}
-                return min(sum(max(b[2 * ix[k]] - c, 0, c - b[2 * ix[k] + 1]) for k, c in ctr.items()) for b in p['geo'])
-            miss = [p for p in miss if dist(p) <= 30]
-            if miss:
-                p = min(miss, key=dist)
-                return dict(action='add_part', reason='drawn outline matches a missing part', kind=None, question=None, change=None,
-                            part={k: p.get(k) for k in ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'fin', 'visible', 'evidence', 'note', 'geo', 'veneer', 'shape')})
-            return dict(action='not_a_part', reason='detail box', kind='detail', question=None, change=None, part=None)
+            return self._for_item(it)
+        if task == 'revision':          # one answer for every item; a missing part is given once
+            items = json.loads(q[q.rindex('\n[') + 1:])
+            out, given = [], set()
+            for it in items:
+                a = self._for_item(it)
+                pid = (a.get('part') or {}).get('id')
+                if pid in given: continue
+                if pid: given.add(pid)
+                out.append(dict(a, item=it['id']))
+            if items and not self.missing.issuperset({'P01'}):      # one wrong change the geometry gate must undo (a correct part made longer)
+                p1 = next((p for p in self.ref['parts'] if p['id'] == 'P01'), None)
+                if p1 and p1.get('geo'):
+                    g = [list(b) for b in p1['geo']]; g[0][1] += 200
+                    out.append(dict(item=items[0]['id'], action='change_part', reason='test: a wrong change', kind=None, question=None, part=None,
+                                    change=dict(id='P01', T=None, W=None, L=p1['L'] + 200, qty=None, geo=g)))
+            return dict(changes=out, questions=[])
         return {}
+
+    def _for_item(self, it):
+        miss = [p for p in self.ref['parts'] if p['id'] in self.missing and p.get('geo')]
+        ctr = {k: (sum(v) / 2 if isinstance(v, list) else v) for k, v in it['at'].items()}
+
+        def dist(p):        # nearest drawn box of a missing part to the item, in the view's two axes
+            ix = {'X': 0, 'Y': 1, 'Z': 2}
+            return min(sum(max(b[2 * ix[k]] - c, 0, c - b[2 * ix[k] + 1]) for k, c in ctr.items()) for b in p['geo'])
+        miss = [p for p in miss if dist(p) <= 30]
+        if miss:
+            p = min(miss, key=dist)
+            return dict(action='add_part', reason='drawn outline matches a missing part', kind=None, question=None, change=None,
+                        part={k: p.get(k) for k in ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'fin', 'visible', 'evidence', 'note', 'geo', 'veneer', 'shape')})
+        return dict(action='not_a_part', reason='detail box', kind='detail', question=None, change=None, part=None)
 
     def _create(self, **kw):
         task = self._task(kw)
@@ -122,16 +142,19 @@ class ScriptedClaude:
 
 
 # ------------------------------------------------------------------ one trial run
-def trial_settings(path, live):
+def trial_settings(path, live, overrides=None):
     s = json.load(open(ST.DEFAULT_PATH, encoding='utf-8'))
     s.setdefault('llm', {})
     s['llm'].update(send_drawing_content=True, agents=True, cache_answers=live, max_tokens_per_run=600000)
+    for k, v in (overrides or {}).items():                 # a scenario: e.g. llm.model_reader=claude-sonnet-5-5
+        sec, key = k.split('.', 1)
+        s.setdefault(sec, {})[key] = v
     if not s['llm'].get('budget_usd_per_run'): s['llm']['budget_usd_per_run'] = 10       # a hard stop for the trial
     json.dump(s, open(path, 'w'), indent=1)
     return path
 
 
-def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT):
+def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT, overrides=None):
     from . import run_product as RP
     from .gateway import FileStore, Gateway
     base = os.path.dirname(product)
@@ -143,7 +166,7 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT):
     job.update(out=os.path.basename(out), drafter_examples=VARIANTS[variant], name=J['name'] + f' - agents ({variant})')
     jp = os.path.join(base, f'product_agents_{variant}.json')
     json.dump(job, open(jp, 'w'), indent=1)
-    sp = trial_settings(os.path.join(out, 'trial_settings.json'), live)
+    sp = trial_settings(os.path.join(out, 'trial_settings.json'), live, overrides)
     client = None
     if not live:
         client = ScriptedClaude(json.load(open(os.path.join(base, J['bom']), encoding='utf-8')), thinking_factor=thinking_factor)
@@ -159,7 +182,7 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT):
                         for k, f in (('draft', 'parts_draft.json'), ('measured', 'parts_measured.json'), ('resolved', 'parts_resolved.json'))},
                 planner=_brief(os.path.join(out, 'plan.json')), readers=_brief_facts(os.path.join(out, 'facts.json')),
                 usage=gw.summary(), score=S.get('score'), draft=S.get('draft'), questions=len(S.get('questions') or []),
-                stages={k: v for k, v in S['stages'].items() if k.startswith(('1 ', '2 ', '3 ', '4 ', '4b ', '5 '))})
+                stages={k: v for k, v in S['stages'].items() if k.startswith(('1 ', '2 ', '3 ', '4 ', '4b ', '5 ', '5a ', '5b '))})
 
 
 def _brief(path):
@@ -268,17 +291,27 @@ def table(rep):
     return '\n'.join(L)
 
 
+def _overrides(pairs):
+    out = {}
+    for x in pairs or []:
+        k, v = x.split('=', 1)
+        out[k.strip()] = json.loads(v) if v.strip() in ('true', 'false') or v.strip().replace('.', '', 1).isdigit() else v.strip()
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--live', action='store_true'); ap.add_argument('--variant', default='both', choices=['same-buyer', 'other-buyer', 'both'])
     ap.add_argument('--thinking-factor', type=float, default=0.0, help='estimate only: thinking tokens as a multiple of the answer')
+    ap.add_argument('--set', action='append', default=[], metavar='SECTION.KEY=VALUE',
+                    help='a scenario: change a setting for this trial, e.g. --set llm.model_reader=claude-sonnet-5-5 (repeatable)')
     a = ap.parse_args(argv)
     from .llm import load_env
     load_env()
     if a.live and not os.environ.get('ANTHROPIC_API_KEY'):
         raise SystemExit('ANTHROPIC_API_KEY is not set (GitHub secret, or python -m ladder.setkey on a computer)')
     variants = list(VARIANTS) if a.variant == 'both' else [a.variant]
-    rep = dict(baseline=baseline(), runs=[run_variant(v, a.live, a.thinking_factor) for v in variants],
+    rep = dict(baseline=baseline(), runs=[run_variant(v, a.live, a.thinking_factor, overrides=_overrides(a.set)) for v in variants],
                note='synthetic product only; the DWG was drawn from a parts list (an easy drawing): a best case, not accuracy')
     json.dump(rep, open(os.path.join(os.path.dirname(PRODUCT), 'agent_trial.json'), 'w'), indent=1, default=str)
     print(table(rep))

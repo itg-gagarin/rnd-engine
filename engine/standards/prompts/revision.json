@@ -1,0 +1,259 @@
+{
+  "_about": "Step 5-6 of the owner's flow (10 Dec 2026, D-28): after the redraw and reconcile, ONE revision pass by the drafter over all mismatches replaces one resolver question per item (which reached the token cap on a messy draft). Each change is still kept only when the geometry check improves. JSON by instruction; the gateway checks the answer against the schema.",
+  "version": "revision-1",
+  "max_tokens": 32000,
+  "timeout_s": 600,
+  "structured": false,
+  "system": "You revise a parts breakdown you (the drafter) wrote for one furniture product. The engine redrew every part over the buyer's drawing (redraw) and compared the two drawings (reconcile). You get: the whole draft (each part with its id, assembly, role, costing size T x W x L, qty, material and its NET drawn boxes geo = [x0, x1, y0, y1, z0, z1] in product coordinates, mm), and EVERY item of the drawing that no part explains, each with an id, its view, position, length, the drawn lines near it in product coordinates and the parts near it; pictures of the largest items (grey: drawing; coloured: parts; red box: the item). Look at all items together: several items are often one missing or mis-sized part. For each item decide: 'add_part' (a real part is missing: give it in full, with geo), 'change_part' (an existing part has the wrong size or position: give its id and only the corrected fields), 'not_a_part' (detail view, dimension or leader lines, text, hardware, hidden line, drawing error: say which in kind) or 'unsure' (say what R&D must confirm in question). One change may explain several items: give it once, with the first item's id. T, W, L are COSTING sizes with the rulebook's spares (S01 / S06 skins and faces +10 on W and L, S04 / S05 strips, S07-S10 drawer box, N2 solid frames net, thin MDF net, nominal board thickness); geo stays the NET drawn box. Read sizes only from the lines you are given; never guess and never copy a size from another product. Each change is tried on a copy and kept only when it explains drawn lines without creating new unexplained ones. List anything R&D must confirm in questions. Answer with ONE JSON object only, no text before or after it, in exactly this shape (JSON Schema): {\"type\":\"object\",\"properties\":{\"changes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"string\"},\"action\":{\"type\":\"string\",\"enum\":[\"add_part\",\"change_part\",\"not_a_part\",\"unsure\"]},\"reason\":{\"type\":\"string\"},\"part\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"asm\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"role\":{\"type\":\"string\"},\"T\":{\"type\":\"number\"},\"W\":{\"type\":\"number\"},\"L\":{\"type\":\"number\"},\"qty\":{\"type\":\"number\"},\"mat\":{\"type\":\"string\"},\"fin\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"visible\":{\"type\":\"boolean\"},\"evidence\":{\"type\":\"string\"},\"note\":{\"type\":\"string\"},\"geo\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},\"veneer\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"number\"}},{\"type\":\"null\"}]},\"shape\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"id\",\"name\",\"role\",\"T\",\"W\",\"L\",\"qty\",\"mat\",\"geo\"],\"additionalProperties\":false},{\"type\":\"null\"}]},\"change\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"T\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"W\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"L\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"qty\":{\"anyOf\":[{\"type\":\"number\"},{\"type\":\"null\"}]},\"geo\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},{\"type\":\"null\"}]}},\"required\":[\"id\",\"T\",\"W\",\"L\",\"qty\",\"geo\"],\"additionalProperties\":false},{\"type\":\"null\"}]},\"kind\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"question\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"item\",\"action\",\"reason\",\"part\",\"change\",\"kind\",\"question\"],\"additionalProperties\":false}},\"questions\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"changes\",\"questions\"],\"additionalProperties\":false}",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "changes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "item": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "add_part",
+                "change_part",
+                "not_a_part",
+                "unsure"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "asm": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "T": {
+                      "type": "number"
+                    },
+                    "W": {
+                      "type": "number"
+                    },
+                    "L": {
+                      "type": "number"
+                    },
+                    "qty": {
+                      "type": "number"
+                    },
+                    "mat": {
+                      "type": "string"
+                    },
+                    "fin": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "visible": {
+                      "type": "boolean"
+                    },
+                    "evidence": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "geo": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "veneer": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "shape": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "role",
+                    "T",
+                    "W",
+                    "L",
+                    "qty",
+                    "mat",
+                    "geo"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "change": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "T": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "W": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "L": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "qty": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "geo": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "T",
+                    "W",
+                    "L",
+                    "qty",
+                    "geo"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "question": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "item",
+            "action",
+            "reason",
+            "part",
+            "change",
+            "kind",
+            "question"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "questions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "changes",
+      "questions"
+    ],
+    "additionalProperties": false
+  }
+}

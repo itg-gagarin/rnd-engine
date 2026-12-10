@@ -437,6 +437,76 @@ const schema = {
       "max": null,
       "meaning": "true = a run with a DWG but no parts file asks the agents (readers, planner, drafter, resolver; D-20) to draft the breakdown. Needs send_drawing_content."
     },
+    "flow": {
+      "type": "text",
+      "default": "revise",
+      "min": null,
+      "max": null,
+      "meaning": "After the draft: \"revise\" = the owner's flow (D-28): redraw and reconcile, then ONE revision by the drafter over every mismatch; \"resolve\" = one resolver question per mismatch (D-20)."
+    },
+    "revise_rounds": {
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 3,
+      "meaning": "Revision passes after the draft (each one AI call; a change is kept only when the drawing check improves)."
+    },
+    "revise_max_items": {
+      "type": "number",
+      "default": 30,
+      "min": 1,
+      "max": 200,
+      "meaning": "At most this many mismatches (longest first) go into one revision."
+    },
+    "revise_pictures": {
+      "type": "number",
+      "default": 4,
+      "min": 0,
+      "max": 12,
+      "meaning": "Pictures of the largest mismatches sent with the revision."
+    },
+    "reviser_on_drafts": {
+      "type": "boolean",
+      "default": false,
+      "min": null,
+      "max": null,
+      "meaning": "Ask the reviser after costing an AI draft (it only suggests; R&D reviews every costing anyway)."
+    },
+    "model_reader": {
+      "type": "text",
+      "default": "same",
+      "min": null,
+      "max": null,
+      "meaning": "Model for the reader agents: \"same\" = llm.model, or a model id such as claude-sonnet-5-5."
+    },
+    "model_planner": {
+      "type": "text",
+      "default": "same",
+      "min": null,
+      "max": null,
+      "meaning": "Model for the planner agent (\"same\" = llm.model)."
+    },
+    "model_drafter": {
+      "type": "text",
+      "default": "same",
+      "min": null,
+      "max": null,
+      "meaning": "Model for the drafter agent (\"same\" = llm.model)."
+    },
+    "model_revision": {
+      "type": "text",
+      "default": "same",
+      "min": null,
+      "max": null,
+      "meaning": "Model for the revision pass (\"same\" = llm.model)."
+    },
+    "model_resolver": {
+      "type": "text",
+      "default": "same",
+      "min": null,
+      "max": null,
+      "meaning": "Model for the resolver (flow \"resolve\" only; \"same\" = llm.model)."
+    },
     "resolve_rounds": {
       "type": "number",
       "default": 2,

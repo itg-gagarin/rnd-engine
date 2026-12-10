@@ -126,6 +126,7 @@ export function Studio({ me }: { me: Me }) {
   const draft: Draft | undefined = run.summary?.draft;
   const questions: string[] = run.summary?.questions || [];
   const canAccept = me.permissions.includes('products.edit');
+  const aiRun = run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers;
   const canEdit = me.permissions.includes('products.edit') && ['done', 'blocked'].includes(run.status);
   const nEdits = Object.values(edits).reduce((n, e) => n + Object.values(e).filter((v) => v !== undefined && v !== '').length, 0);
   const rerun = async () => {
@@ -193,9 +194,11 @@ export function Studio({ me }: { me: Me }) {
             : canAccept && <Button onClick={accept}><Check />Accept as this product's parts file</Button>}
         </Card>
       )}
-      <RunProgress events={steps} runStatus={run.status} agent={run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers}
+      <RunProgress events={steps} runStatus={run.status} calls={d.llm_calls || []} agent={run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers}
         startedAt={(run as any).started_at || run.created_at} note={run.status === 'queued' ? run.dispatch_note : run.status === 'blocked' ? run.blocked_reason : run.status === 'failed' ? run.error : null} />
-      {run.status === 'blocked' && <div className="blockbar !mb-0"><span><b>Needs a person:</b> open the run to answer the questions or write a resolution, then run again.</span><Button asChild size="sm"><Link to={`/runs/${run.id}`} className="!text-white">Resolve</Link></Button></div>}
+      {run.status === 'blocked' && (aiRun
+        ? <div className="blockbar !mb-0"><span><b>Stopped:</b> {run.blocked_reason}</span></div>
+        : <div className="blockbar !mb-0"><span><b>Needs a person:</b> answer the drawing's notes (or explain the lines no part covers), then run again.</span><Button asChild size="sm"><Link to={`/runs/${run.id}`} className="!text-white">Answer them</Link></Button></div>)}
 
       {active ? (
         null

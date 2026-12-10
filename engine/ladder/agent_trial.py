@@ -178,6 +178,8 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT, overrides=N
         os.remove(jp)
     return dict(variant=variant, mode='live' if live else 'estimate', minutes=round((time.time() - t0) / 60, 2), blocked=S.get('blocked'), timing=S.get('timing'),
                 vs_hand=compare_parts(os.path.join(out, 'parts_resolved.json'), os.path.join(base, J['bom'])),
+                drawn=compare_final(os.path.join(out, 'parts_resolved.json'), os.path.join(base, J['bom'])),      # as read from the drawing, before rules
+                final=compare_final(os.path.join(out, 'bom_final.json'), os.path.join(base, 'out', 'bom_final.json')),   # as costed, both after the same rules
                 by_box={k: compare_geo(os.path.join(out, f), os.path.join(base, J['bom']))
                         for k, f in (('draft', 'parts_draft.json'), ('measured', 'parts_measured.json'), ('resolved', 'parts_resolved.json'))},
                 planner=_brief(os.path.join(out, 'plan.json')), readers=_brief_facts(os.path.join(out, 'facts.json')),
@@ -282,6 +284,34 @@ def compare_geo(draft_path, ref_path, tol=5):
                 worst=[{k: x[k] for k in ('hand', 'draft', 'iou', 'hand_size', 'draft_size', 'draft_box')} for x in sorted(f, key=lambda x: -x['err'])[:15] if not x['cost_ok']])
 
 
+def compare_final(final_path, ref_path, tol=5):
+    """The breakdown that is costed (after R&D's rules) against the drawing (the hand-written parts file), in the owner's two numbers:
+    breakdown = hand-written parts found; sizing = found parts whose costing size is within tol mm. Pairs by drawn box first, then a
+    part the rules added (no drawn box, e.g. klos 350) by its role. Also lists paired parts whose role differs (a rule may not fire)."""
+    if not os.path.exists(final_path): return None
+    d = [p for p in json.load(open(final_path, encoding='utf-8'))['parts'] if p.get('role') != 'assembly' and p.get('qty')]
+    r = [p for p in json.load(open(ref_path, encoding='utf-8'))['parts'] if p.get('role') != 'assembly' and p.get('qty')]
+    left, pairs = list(d), []
+    for p in r:
+        q = None
+        if p.get('geo'):
+            c = [x for x in left if x.get('geo')]
+            q = max(c, key=lambda x: _iou(p['geo'][0], x['geo'][0]), default=None)
+            if q is not None and _iou(p['geo'][0], q['geo'][0]) < 0.5: q = None
+        if q is None:
+            c = [x for x in left if x.get('role') == p['role']]
+            q = min(c, key=lambda x: sum(abs((x.get(k) or 0) - (p.get(k) or 0)) for k in ('T', 'W', 'L')), default=None)
+        if q is not None: left.remove(q); pairs.append((p, q))
+    size = lambda x: sorted([x.get('T') or 0, x.get('W') or 0, x.get('L') or 0])
+    ok = [(p, q) for p, q in pairs if all(abs(a - b) <= tol for a, b in zip(size(p), size(q)))]
+    paired = {id(p) for p, _ in pairs}
+    return dict(hand=len(r), found=len(pairs), breakdown_pct=round(100 * len(pairs) / len(r)), size_right=len(ok),
+                sizing_pct=round(100 * len(ok) / max(1, len(pairs))), both_pct=round(100 * len(ok) / len(r)), extra=len(left),
+                missing=[p['name'] for p in r if id(p) not in paired],
+                wrong_size=[f"{p['name']}: {size(q)} vs {size(p)}" for p, q in pairs if (p, q) not in ok][:12],
+                role_differs=[f"{p['name']}: {q.get('role')} vs {p['role']}" for p, q in pairs if q.get('role') != p['role']][:20])
+
+
 def baseline(product=PRODUCT):
     """The hand-written parts file's own score (no Claude): the bar the draft is compared with."""
     p = os.path.join(os.path.dirname(product), 'out', 'run_summary.json')
@@ -309,6 +339,14 @@ def table(rep):
         if r.get('readers'): L.append(f"   readers: {json.dumps(r['readers'])[:400]}")
         if r.get('planner'): L.append(f"   planner: {json.dumps(r['planner'])[:700]}")
         if r.get('vs_hand'): L.append(f"   draft vs hand-written parts file: {json.dumps(r['vs_hand'])[:900]}")
+        for lab, k in (('AS READ FROM THE DRAWING (draft vs hand-written file, before rules)', 'drawn'), ('AS COSTED (final vs the hand-written file\'s final, same rules)', 'final')):
+            f = r.get(k)
+            if not f: continue
+            L.append(f"   {lab}: breakdown {f['found']}/{f['hand']} = {f['breakdown_pct']} %, sizing {f['size_right']}/{f['found']} = {f['sizing_pct']} % "
+                     f"(both right {f['both_pct']} % of all parts), extra parts {f['extra']}")
+            L.append(f"      missing: {json.dumps(f['missing'])}")
+            L.append(f"      wrong size: {json.dumps(f['wrong_size'])}")
+            L.append(f"      role differs: {json.dumps(f['role_differs'])}")
         for k, v in (r.get('by_box') or {}).items():
             if v: L.append(f"   by box, {k}: {json.dumps({x: y for x, y in v.items() if x != 'worst'})}")
         w = ((r.get('by_box') or {}).get('draft') or {}).get('worst') or []

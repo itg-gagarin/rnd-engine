@@ -275,6 +275,12 @@ def draft_bom(d, pl, examples, J, inv):
                 drafted_from=dict(patterns=[e['code'] for e in examples]))
 
 
+def role_names(examples):
+    """Role names the rulebook sizes parts by: those of the known products given as patterns, plus the veneer table's."""
+    from .checks import VENEER_RULE
+    return sorted({p['role'] for e in examples for p in e['bom'].get('parts', []) if p.get('role') and p['role'] != 'assembly'} | set(VENEER_RULE))
+
+
 def draft(ent, segs, views, pl, read, examples, gw, dwg_sha, J, inv):
     lines, truncated = view_lines(ent, segs, views)
     must = [f"{n['id']}: {n['text'][:2000]}" for n in (inv or {}).get('must_read') or []]
@@ -283,6 +289,8 @@ def draft(ent, segs, views, pl, read, examples, gw, dwg_sha, J, inv):
          '\nChecked key numbers: ' + json.dumps([{k: x[k] for k in ('name', 'value', 'why')} for x in pl['key_numbers'] if x.get('checked')]) +
          '\nChecked facts: ' + json.dumps([{k: f[k] for k in ('kind', 'statement', 'value', 'text_id')} for f in read['facts']]) +
          '\nNotes to acknowledge:\n' + '\n'.join(must) +
+         '\n\nROLE NAMES (the rulebook finds and sizes parts by role: the drawer box, the top core, klos and more; use one of '
+         'these for every part it describes, a new role only for a part none of them describes): ' + ', '.join(role_names(examples)) +
          '\n\nDRAWN LINES (product coordinates, mm):\n' + lines +
          '\n\nDraft the full parts breakdown of THIS PRODUCT.')
     a = gw.ask('drafter', q, key_inputs=dict(dwg=dwg_sha, plan=_sha(pl), patterns=[e['code'] for e in examples]), stage='4 drafter', drawing_content=True)
@@ -425,15 +433,29 @@ def _compact(p):
     return {k: p.get(k) for k in ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'geo') if p.get(k) is not None}
 
 
-def revise(bom, geo, ent, segs, views, gw, dwg_sha, rounds, g=None):
+def revise(bom, geo, ent, segs, views, gw, dwg_sha, rounds, g=None, patterns=()):
     """The owner's step 5-6 (D-28): ONE revision by the drafter over every item the redraw does not explain, instead of one resolver
     question per item. Each proposed change is still tried on a copy and kept only when the geometry check improves."""
     from . import exceptions as EX
     g = g or geo.check(bom)
     log, questions, rounds_run, budget_note = [], [], 0, None
     n_max, n_pics = int(ST.get('llm', 'revise_max_items')), int(ST.get('llm', 'revise_pictures'))
+    from . import reconcile as RC
+    # the part types the known products have and this draft does not (owner, 10 Dec 2026: the drafts kept missing the runner
+    # block, the back ledge rail and the small klos); each must be checked against THIS drawing, and an added one is kept only
+    # when drawn lines carry its outline
+    def missing_roles(b):
+        have = {p.get('role') for p in b['parts']}
+        out = {}
+        for e in patterns:
+            for p in e['bom'].get('parts', []):
+                r = p.get('role')
+                if r and r != 'assembly' and r not in have: out.setdefault(r, set()).add(p['name'])
+        return {r: sorted(n)[:3] for r, n in sorted(out.items())}
+    min_support = ST.get('llm', 'checklist_min_support')
     for rnd in range(rounds):
-        if g['stopped'] or g['n'] == 0: break
+        miss = missing_roles(bom) if rnd == 0 else {}
+        if g['stopped'] or (g['n'] == 0 and not miss): break
         rounds_run += 1
         items = sorted(g['items'], key=lambda it: -(it.get('length') or 0))[:n_max]
         blocks, crops = [], []
@@ -442,7 +464,10 @@ def revise(bom, geo, ent, segs, views, gw, dwg_sha, rounds, g=None):
             blocks.append(dict(id=it['id'], kind=it['kind'], view=it['view'], view_axes=views[it['view']]['axes'], at=it.get('at'),
                                length=it.get('length'), size=it.get('size'), lines=lines[:60], parts_near=[p['id'] for p in parts]))
             if i < n_pics: crops.append(('image/png', EX.crop(it, views, segs, g['bom'])))
-        q = ('The draft (' + str(len(bom['parts'])) + ' parts):\n' + json.dumps([_compact(p) for p in bom['parts']], separators=(',', ':')) +
+        check = ('\n\nCHECKLIST - part types the known products have and this draft does not (role: their names there). For each, look at the '
+                 'drawn lines: if THIS drawing draws such a part, add it (item "role:<role>", sizes from the drawn lines, geo the drawn box); if '
+                 'it does not, leave it out. An added part is kept only when drawn lines carry its outline:\n' + json.dumps(miss, separators=(',', ':'))) if miss else ''
+        q = ('The draft (' + str(len(bom['parts'])) + ' parts):\n' + json.dumps([_compact(p) for p in bom['parts']], separators=(',', ':')) + check +
              '\n\nItems no part explains (' + str(len(g['items'])) + (f', the {len(items)} longest shown' if len(items) < len(g['items']) else '') + '):\n' +
              json.dumps(blocks, separators=(',', ':')))
         try:
@@ -464,12 +489,20 @@ def revise(bom, geo, ent, segs, views, gw, dwg_sha, rounds, g=None):
                 log.append(dict(round=rnd + 1, item=ans.get('item'), action=ans['action'], reason=ans['reason'][:300], kept=False, why='no part change'))
                 continue
             g2 = geo.check(cand)
-            keep = not g2['stopped'] and g2['n'] < g['n'] and not (g2['keys'] - g['keys'])
+            from_list = str(ans.get('item') or '').startswith('role:') and ans['action'] == 'add_part'
+            if from_list:          # a checklist part explains no listed item: kept when drawn lines carry its outline and nothing new is unexplained
+                new_id = next((p['id'] for p in cand['parts'] if p['id'] not in {q['id'] for q in bom['parts']}), None)
+                sup = next((r['best'] for r in RC.run(g2['bom'], views, segs)['parts'] if r['id'] == new_id), 0) if not g2['stopped'] else 0
+                keep = not g2['stopped'] and not (g2['keys'] - g['keys']) and sup >= min_support
+                why = (f'drawn lines carry {round(100 * sup)} % of its outline' if keep else g2['stopped'] or
+                       ('new unexplained lines' if (g2['keys'] - g['keys']) else f'only {round(100 * sup)} % of its outline is drawn'))
+            else:
+                keep = not g2['stopped'] and g2['n'] < g['n'] and not (g2['keys'] - g['keys'])
+                why = ('explains more lines, nothing new unexplained' if keep else
+                       g2['stopped'] or ('new unexplained lines' if (g2['keys'] - g['keys']) else 'did not explain more lines'))
             log.append(dict(round=rnd + 1, item=ans.get('item'), action=ans['action'], reason=ans['reason'][:300],
                             part=(ans.get('part') or {}).get('name') or (ans.get('change') or {}).get('id'),
-                            before=g['n'], after=g2['n'] if not g2['stopped'] else None, kept=keep,
-                            why=('explains more lines, nothing new unexplained' if keep else
-                                 g2['stopped'] or ('new unexplained lines' if (g2['keys'] - g['keys']) else 'did not explain more lines'))))
+                            before=g['n'], after=g2['n'] if not g2['stopped'] else None, kept=keep, why=why))
             if keep:
                 bom, g, changed = cand, g2, True
         if not changed: break
@@ -540,7 +573,7 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
         stages['5a redraw and reconcile the draft (code)'] = dict(unexplained=g0['n'], explained=g0.get('explained'))
         mark('5a redraw and reconcile the draft (code)', 'done', unexplained=g0['n'])
         mark('5b revise (drafter + geometry gate)')
-        bom, rs = revise(bom, geo, ent, segs, views, gw, dwg_sha, int(ST.get('llm', 'revise_rounds')), g=g0)
+        bom, rs = revise(bom, geo, ent, segs, views, gw, dwg_sha, int(ST.get('llm', 'revise_rounds')), g=g0, patterns=examples)
         step = '5b revise (drafter + geometry gate)'
     else:
         mark('5 resolve (Claude + geometry gate)')

@@ -103,6 +103,7 @@ SPEC = {
         'flow': ('revise', None, None, 'After the draft: "revise" = the owner\'s flow (D-28): redraw and reconcile, then ONE revision by the drafter over every mismatch; "resolve" = one resolver question per mismatch (D-20).'),
         'revise_rounds': (1, 0, 3, 'Revision passes after the draft (each one AI call; a change is kept only when the drawing check improves).'),
         'revise_max_items': (30, 1, 200, 'At most this many mismatches (longest first) go into one revision.'),
+        'checklist_min_support': (0.6, 0, 1, 'A part the revision adds from the checklist (part types the patterns have) is kept only when drawn lines carry this share of its outline.'),
         'revise_pictures': (4, 0, 12, 'Pictures of the largest mismatches sent with the revision.'),
         'reviser_on_drafts': (False, None, None, 'Ask the reviser after costing an AI draft (it only suggests; R&D reviews every costing anyway).'),
         'model_reader': ('same', None, None, 'Model for the reader agents: "same" = llm.model, or a model id such as claude-sonnet-5-5.'),

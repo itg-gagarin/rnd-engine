@@ -481,6 +481,13 @@ const schema = {
       "max": 200,
       "meaning": "At most this many mismatches (longest first) go into one revision."
     },
+    "checklist_min_support": {
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "meaning": "A part the revision adds from the checklist (part types the patterns have) is kept only when drawn lines carry this share of its outline."
+    },
     "revise_pictures": {
       "type": "number",
       "default": 4,

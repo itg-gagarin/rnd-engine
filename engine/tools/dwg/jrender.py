@@ -92,9 +92,11 @@ def walk(ents, M, byh, owned, segs, texts, dims, depth=0, opts=None):
                 s = o['text']
                 if len(s) < 80: texts.append((tf(o['ins_pt'], M), s, o.get('text_height', 2)))
             elif t.startswith('DIMENSION'):
-                dims.append((tf(o['text_midpt'], M), o.get('act_measurement'), o.get('user_text')))
+                span = None                                       # the two points the dimension measures between (10 Dec 2026)
                 if t == 'DIMENSION_LINEAR' or t == 'DIMENSION_ALIGNED':
-                    p1 = tf(o['xline1_pt'], M); p2 = tf(o['xline2_pt'], M); dp = tf(o['def_pt'], M)
+                    try: span = (tf(o['xline1_pt'], M), tf(o['xline2_pt'], M))
+                    except (KeyError, TypeError, IndexError): span = None
+                dims.append((tf(o['text_midpt'], M), o.get('act_measurement'), o.get('user_text'), span))
             elif t == 'INSERT' and depth < 6:
                 bh = H(o['block_header'])
                 hdr = byh.get(bh)
@@ -131,7 +133,8 @@ if __name__ == '__main__':
     ax.add_collection(LineCollection(segs, linewidths=0.4, colors='k'))
     scale = (x1 - x0) / figw  # units per inch
     if '--dims' in flags:
-        for p, m, ut in dims:
+        for dd in dims:
+            p, m = dd[0], dd[1]
             if inb(p) and m is not None:
                 ax.text(p[0], p[1], f'{m:g}', fontsize=max(4, min(9, 600 / scale)), color='red', ha='center', va='center')
     if '--text' in flags:

@@ -165,6 +165,11 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         mark('0 read')
         inv, segs, dwg_json = convert(_rel(base, J['dwg']), work, log)
         dwg_sha = hashlib.sha256(open(_rel(base, J['dwg']), 'rb').read()).hexdigest()
+        try:                                       # what the engine read, for a person to check (drawing_read.xlsx / .png)
+            from . import extract_report as XR
+            XR.write(out, dwg_json, segs, inv)
+        except Exception as e:
+            log(f'drawing_read report not written: {type(e).__name__}: {e}'[:200])
         done('0 read', notes=inv['summary']['n_notes'], must_read=inv['summary']['n_must_read'], pictures=inv['summary']['n_pictures'], segments=len(segs))
     else:
         inv = _load(os.path.join(work, 'inventory.json'))

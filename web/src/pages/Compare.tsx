@@ -15,6 +15,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { downloadWorkbook } from '@/lib/xlsx';
 
 interface Row { id: number; status: string; created_at: string; source_run_id: number; code: string; product_id: number; error: string | null;
   engine_selling: number | null; manual_selling: number | null; diff_pct: number | null; part_score: number | null; identified: number | null; source_used_claude: boolean }
@@ -129,15 +130,21 @@ function Dims({ v, diff }: { v: V | null; diff?: string[] }) {
   return <span className="font-mono text-xs">{v.map((x, i) => <span key={i} className={cn('mr-1.5', diff?.includes(f[i]) && 'rounded bg-[#f8e1dd] px-1 text-[#a8392d]')}>{i === 4 ? `×${x}` : String(x ?? '-')}</span>)}</span>;
 }
 
-// Comparisons made before 10 Dec 2026 have no compare.xlsx: the same lines as a CSV, built here from compare.json.
-function downloadCsv(c: C, name: string) {
-  const q = (v: unknown) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+// Comparisons made before 10 Dec 2026 have no compare.xlsx from the engine: the same lines as an Excel workbook, built here
+// from compare.json, differing sizes in red (owner, 10 Dec 2026: downloads are Excel on every menu).
+function downloadLocal(c: C, name: string) {
+  const F = ['material', 'T', 'W', 'L', 'qty'];
   const head = ['Manual line', 'Mat', 'T', 'W', 'L', 'Qty', 'Engine part', 'Mat', 'T', 'W', 'L', 'Qty', 'What differs', 'Cost manual', 'Cost engine', 'Cost effect', 'Engine confidence'];
-  const rows = c.parts.map((p) => [p.manual, ...(p.manual_v || Array(5).fill('')), p.engine || 'MISSING in the engine', ...(p.engine_v || Array(5).fill('')),
-    p.differs.join(' ') || 'same', p.cost_manual, p.cost_engine, p.cost_diff, p.confidence || '']);
-  for (const x of c.extra) rows.push(['', '', '', '', '', '', x.engine, '', '', '', '', '', 'not in the manual costing', '', x.cost_engine, x.cost_engine, '']);
-  const url = URL.createObjectURL(new Blob([[head, ...rows].map((r) => r.map(q).join(',')).join('\n')], { type: 'text/csv' }));
-  const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
+  const red: [number, number][] = [];
+  const rows = c.parts.map((p, i) => {
+    p.differs.forEach((f) => { const k = F.indexOf(f); if (k >= 0) { red.push([i + 1, 1 + k]); if (p.engine) red.push([i + 1, 7 + k]); } });
+    return [p.manual, ...(p.manual_v || Array(5).fill('')), p.engine || 'MISSING in the engine', ...(p.engine_v || Array(5).fill('')),
+      p.differs.join(', ') || 'same', p.cost_manual, p.cost_engine, p.cost_diff, p.confidence || ''];
+  });
+  downloadWorkbook(name, [
+    { name: 'All lines', rows: [head, ...rows], red, widths: [34, 7, 6, 6, 6, 5, 34, 7, 6, 6, 6, 5, 24, 11, 11, 11, 12] },
+    { name: 'Only in the engine', rows: [['Engine part', 'Cost engine (USD)'], ...c.extra.map((x) => [x.engine, x.cost_engine])], widths: [40, 16] },
+  ]);
 }
 
 export function Compare() {
@@ -166,14 +173,14 @@ export function Compare() {
   const s = c.totals.selling;
   const base = `compare ${run.source_run_id} vs R&D`;
   const download = async () => {
-    if (!xlsx) return downloadCsv(c, `${base}.csv`);
+    if (!xlsx) return downloadLocal(c, `${base}.xlsx`);
     const url = URL.createObjectURL(await fetchBlob(xlsx));
     const a = document.createElement('a'); a.href = url; a.download = `${base}.xlsx`; a.click(); URL.revokeObjectURL(url);
   };
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Link to="/compare">Compare</Link> / <Link to={`/studio/${run.source_run_id}`}>costing run {run.source_run_id}</Link> <ArrowRight className="size-3.5" /> manual costing (sheet {c.sheet})
-        <Button className="ml-auto" variant="outline" size="sm" onClick={() => download().catch((e) => setError(e.message))}><Download />{xlsx ? 'Download Excel' : 'Download CSV'}</Button></div>
+        <Button className="ml-auto" variant="outline" size="sm" onClick={() => download().catch((e) => setError(e.message))}><Download />Download Excel</Button></div>
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Engine selling price</div><div className="text-[24px] font-bold">{money(s?.engine)}</div></Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Manual selling price</div><div className="text-[24px] font-bold">{money(s?.manual)}</div></Card>

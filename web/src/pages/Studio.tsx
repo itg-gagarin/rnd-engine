@@ -194,7 +194,7 @@ export function Studio({ me }: { me: Me }) {
           <Card className="p-5">
             <div className="text-[13px] text-muted-foreground">vs drawing</div>
             <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
-            <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `lines ${vsD.lines_explained} % · parts ${vsD.parts_backed} %` : 'not checked'}</div>
+            <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `average of: parts on drawn lines ${vsD.parts_backed} % · drawing lines the parts explain ${vsD.lines_explained} %` : 'not checked'}</div>
           </Card>
           <Card className="p-5">
             <div className="text-[13px] text-muted-foreground">vs R&amp;D</div>
@@ -213,6 +213,8 @@ export function Studio({ me }: { me: Me }) {
         <Button variant="outline" onClick={() => dl('redraw.dwg')} disabled={!out('redraw.dwg')}><Download />Redraw (.dwg)</Button>
         <Button variant="outline" onClick={() => dl('redraw.dxf')} disabled={!out('redraw.dxf')}>Redraw (.dxf)</Button>
         <Button variant="outline" onClick={() => dl('redraw_vs_dwg.png')} disabled={!out('redraw_vs_dwg.png')}>Redraw picture (.png)</Button>
+        {out('drawing_read.xlsx') && <Button variant="outline" onClick={() => dl('drawing_read.xlsx')} title="Every view, dimension and text the engine read from the DWG"><Download />Drawing as read (.xlsx)</Button>}
+        {out('drawing_read.png') && <Button variant="outline" onClick={() => dl('drawing_read.png')} title="Each group of lines the engine read as a view, with its dimension values">Views as read (.png)</Button>}
         <span className="flex-1" />
         {busy && <span className="text-sm text-muted-foreground">{busy}</span>}
         {nEdits > 0 && <Button onClick={recost} disabled={!!busy}><Save />Save {nEdits} edit{nEdits === 1 ? '' : 's'} and cost again</Button>}

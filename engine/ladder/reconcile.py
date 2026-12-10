@@ -73,7 +73,8 @@ def dimensioned(r, dims, vbox, tol=None, min_mm=None):
     tol = ST.get('reconcile', 'dim_match_tol_mm', tol); min_mm = ST.get('reconcile', 'dim_match_min_mm', min_mm)
     x0, y0, x1, y1 = r; vx0, vy0, vx1, vy1 = vbox
     out = []
-    for (px, py), val, _ in dims or []:
+    for dd in dims or []:
+        (px, py), val = dd[0][:2], dd[1]
         if not isinstance(val, (int, float)) or not (vx0 <= px <= vx1 and vy0 <= py <= vy1): continue
         if x1 - x0 >= min_mm and abs(val - (x1 - x0)) <= tol and x0 <= px <= x1: out.append(f'{round(val)} across')
         elif y1 - y0 >= min_mm and abs(val - (y1 - y0)) <= tol and y0 <= py <= y1: out.append(f'{round(val)} up')

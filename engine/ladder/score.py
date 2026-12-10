@@ -1,8 +1,8 @@
 """Score an engine BOM against an R&D MBF sheet. R&D lines are matched to engine parts automatically
-(role keywords + name tokens + material + size, optimal one-to-one assignment); an override map can pin pairs.
+(role keywords or name overlap 55 %, material 15 %, size 30 %; optimal one-to-one assignment); an override map can pin pairs.
 Scoring = back-tests #1 and #2: material exact; T within 0.5; W, L within 5 mm = 1, within 10% = 0.5; qty exact = 1, within 50% = 0.5."""
 from . import settings as ST
-import re, openpyxl, warnings
+import math, re, openpyxl, warnings
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 warnings.filterwarnings('ignore')
@@ -53,14 +53,36 @@ def score_pair(m, t):
     return s
 
 
+# Pairing (owner, 10 Dec 2026: real comparisons listed engine parts as "missing" while the same part was there under another
+# name). Names: R&D abbreviations read as the full word, and the overlap is counted on the shorter name, so "penebal tegak"
+# pairs with "penebal samp tegak (panjang)"; the role keywords still count as a full name match. Sizes weigh more than before.
+NAME_SYN = {'tgh': 'tengah', 'samp': 'samping', 'blk': 'belakang', 'bwh': 'bawah', 'dpn': 'depan', 'muka': 'depan', 'segitiga': 'corner', 'tiang': 'tegak'}
+NAME_STOP = {'mdf', 'x', 'dan', 'and', 'the'}
+
+
+def _toks(s):
+    return {NAME_SYN.get(w, w) for w in re.findall(r'[a-z]+|\d+', s.lower()) if w not in NAME_STOP}
+
+
+def name_sim(a, b):
+    A, B = _toks(a), _toks(b)
+    return len(A & B) / min(len(A), len(B)) if A and B else 0
+
+
+def size_sim(m, t):
+    """0-1: thickness within 1 mm (half within 6), width and length closer = higher"""
+    s = 0
+    if m[1] is not None and t[1] is not None: s += 1 if abs(m[1] - t[1]) <= 1 else (0.5 if abs(m[1] - t[1]) <= 6 else 0)
+    for i in (2, 3):
+        if m[i] is not None and t[i] is not None and t[i]: s += math.exp(-abs(m[i] - t[i]) / max(30, 0.15 * t[i]))
+    return s / 3
+
+
 def sim(m, t):
     n = t['name'].lower()
-    kw = any(k in n for k in ROLE_KW.get(m['role'], [])) or n.strip() == m['name'].lower().strip()   # same line name = same part
-    tok = lambda s: set(re.findall(r'[a-z]+', s.lower())) - {'laci', 'frame', 'klos', 'panel'}
-    a, b = tok(m['name']), tok(t['name'])
-    j = len(a & b) / max(1, len(a | b))
-    s = score_pair(m['v'], t['v'])
-    return (1.0 if kw else 0.4 * j) * 0.7 + 0.15 * s['mat'] + 0.15 * (s['T'] + s['W'] + s['L']) / 3
+    kw = any(k in n for k in ROLE_KW.get(m.get('role'), [])) or n.strip() == m['name'].lower().strip()   # same line name = same part
+    name = 1.0 if kw else name_sim(m['name'], t['name'])
+    return 0.55 * name + 0.15 * (1 if m['v'][0] == t['v'][0] else 0) + 0.30 * size_sim(m['v'], t['v'])
 
 
 def match(bom, theirs, override=None):

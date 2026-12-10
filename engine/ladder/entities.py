@@ -78,9 +78,13 @@ def build(dwg_json, segs, inv=None):
     for n in (inv or {}).get('notes') or []:          # long notes (material lists...) from the inventory, also text
         if n.get('long'): texts.append(dict(id=n['id'], text=n['text'][:3000], at=n.get('at'), h=0, note=True))
     dims = []
-    for i, (p, m, ut) in enumerate(dims_raw):
+    for i, dd in enumerate(dims_raw):
+        p, m, ut = dd[:3]
         if m is None: continue
-        dims.append(dict(id=f'D{i + 1:03d}', value=round(float(m), 2), text=INV.clean(ut or '') or None, at=[round(p[0], 1), round(p[1], 1)]))
+        d = dict(id=f'D{i + 1:03d}', value=round(float(m), 2), text=INV.clean(ut or '') or None, at=[round(p[0], 1), round(p[1], 1)])
+        span = dd[3] if len(dd) > 3 else None             # the two measured points, when the drawing has them
+        if span: d['span'] = [[round(span[0][0], 1), round(span[0][1], 1)], [round(span[1][0], 1), round(span[1][1], 1)]]
+        dims.append(d)
     raw = groups_of(segs)
     groups = []
     for k, g in enumerate(raw):

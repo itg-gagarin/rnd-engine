@@ -1,6 +1,12 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.14, 10 Dec 2026: see what the engine read, fairer comparisons, Excel everywhere
+- **Drawing as read (.xlsx) and Views as read (.png)** on every costing: each group of lines the engine took as a view, every dimension (value, view, the two points it measures between), every text and note. Use it to see whether a wrong size comes from reading the drawing or from drafting.
+- **Comparisons pair parts better**: R&D's short names (tgh, samp, blk, bwh) and the engine's longer names now pair, so fewer parts show as missing when they are there.
+- **Every download is Excel**, including the accuracy record and older comparisons.
+- The vs drawing card says what its number is made of.
+
 ## 1.13, 10 Dec 2026: confidence rating, damaged drawings
 - **R&D sizing rules off now really costs the drawn sizes**: each part's width and length come from the box drawn over the DWG (no R&D spares). Before, an AI costing came out the same with the switch on or off.
 - One costing with an error in its MBF totals no longer empties the dashboard list or crashes a page; the costing page names the MBF cells with errors.

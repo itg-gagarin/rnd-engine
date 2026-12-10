@@ -1,10 +1,11 @@
 // Accuracy tracker on the Costing studio dashboard (owner, 10 Dec 2026). Every costing's "vs drawing" score and every
 // comparison with R&D's manual costing, over time, against the 90 % target; then one row per drawing (also the table view
-// of the chart). Download: every score as a CSV, to keep a record outside the platform.
+// of the chart). Download: every score as an Excel workbook, to keep a record outside the platform.
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { api } from '../api';
+import { downloadWorkbook } from '@/lib/xlsx';
 import { AccuracyTrend, type TrendSeries } from './AccuracyTrend';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,14 +23,16 @@ interface Row { product_id: number; code: string; costings: number; first: numbe
 
 const pctText = (v: number | null) => (v == null ? '' : `${Math.round(v)} %`);
 
-function csv(d: Data) {
-  const q = (v: unknown) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-  const lines = [['date', 'drawing', 'costing run', 'kind', 'vs drawing %', 'lines explained %', 'parts backed %', 'R&D breakdown %', 'R&D sizing %', 'R&D material %', 'R&D part agreement %', 'price vs R&D %'].join(',')];
-  for (const r of d.runs) lines.push([r.created_at, r.code, r.run_id, r.use_llm ? 'costing (AI draft)' : 'costing (parts file)', r.vs_drawing, r.lines_explained, r.parts_backed, '', '', '', '', ''].map(q).join(','));
-  for (const c of d.compares) lines.push([c.created_at, c.code, c.run_id, 'compare with R&D', '', '', '', c.breakdown, c.sizing, c.material, c.part, c.price_diff_pct].map(q).join(','));
-  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
-  const a = document.createElement('a'); a.href = url; a.download = `accuracy_tracker_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-  URL.revokeObjectURL(url);
+// "Download record": every score as an Excel workbook (owner, 10 Dec 2026: downloads are Excel on every menu)
+function record(d: Data) {
+  downloadWorkbook(`accuracy_tracker_${new Date().toISOString().slice(0, 10)}.xlsx`, [
+    { name: 'Costings vs drawing', widths: [20, 40, 12, 20, 13, 16, 15],
+      rows: [['Date', 'Drawing', 'Costing run', 'Kind', 'vs drawing %', 'Lines explained %', 'Parts backed %'],
+             ...d.runs.map((r) => [new Date(r.created_at).toLocaleString(), r.code, r.run_id, r.use_llm ? 'AI draft' : 'parts file', r.vs_drawing, r.lines_explained, r.parts_backed])] },
+    { name: 'Comparisons vs R&D', widths: [20, 40, 12, 16, 14, 14, 18, 15],
+      rows: [['Date', 'Drawing', 'Costing run', 'R&D breakdown %', 'R&D sizing %', 'R&D material %', 'Part agreement %', 'Price vs R&D %'],
+             ...d.compares.map((c) => [new Date(c.created_at).toLocaleString(), c.code, c.run_id, c.breakdown, c.sizing, c.material, c.part, c.price_diff_pct])] },
+  ]);
 }
 
 export function AccuracyTracker() {
@@ -75,7 +78,7 @@ export function AccuracyTracker() {
       <CardHeader className="flex-row items-start justify-between gap-3">
         <div><CardTitle>Accuracy tracker</CardTitle>
           <CardDescription>Every costing vs its drawing, and every R&amp;D comparison, against the {target} % target.</CardDescription></div>
-        <Button variant="outline" size="sm" disabled={!d || (!d.runs.length && !d.compares.length)} onClick={() => d && csv(d)}><Download />Download record</Button>
+        <Button variant="outline" size="sm" disabled={!d || (!d.runs.length && !d.compares.length)} onClick={() => d && record(d)}><Download />Download record</Button>
       </CardHeader>
       <CardContent className="grid gap-5 pt-0">
         {error && <p className="!m-0 text-sm text-destructive">{error}</p>}

@@ -1,84 +1,52 @@
 # Handoff: Integra MBF costing engine
-Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also production) · Step: 4 (Build) → 5 (Test) · Slice: M6 drafter accuracy
+Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also production) · Step: 4 (Build) → 5 (Test) · Slice: M7 done, M6 drafter accuracy in progress
 
 ## Where we are
-Production (https://rnd-engine.vercel.app, demo per D-23) runs the owner's AI flow:
-- extract;
-- reader agents, planner and drafter;
-- redraw and reconcile (code);
-- one drafter revision, with a missing-parts checklist;
-- draft check (code), R&D's rules, then costing.
+Production (https://rnd-engine.vercel.app, demo per D-23) runs the owner's AI flow on real buyer drawings (D-34).
+The dashboard now has an **Accuracy tracker**: every costing's "vs drawing" score and every R&D comparison
+(breakdown found, sizing agreed) on one chart against the 90 % target, with one row per drawing and a CSV record.
+A comparison page has **Download Excel** (differences in red). Deploy of commit 6421ea1: READY.
 
-A costing can be paused, resumed and cancelled. On the synthetic test drawing, the latest live run (all Opus, 1.20 USD, 6 min) scored:
-- **breakdown 96 %**;
-- **sizing 87 %** as read from the drawing;
-- price −10 % vs R&D (the hand-written parts file gets −6.5 %).
+## Done this session (10 Dec, latest first)
+- Accuracy tracker on the Costing studio dashboard (chart, per-drawing table, "Download record" CSV). API `GET /api/studio/accuracy`.
+- Comparison download: the compare job writes `compare.xlsx` (Summary, Where it went wrong, All lines, Only in the engine).
+  Comparisons made before today download as CSV; upload R&D's file again to get the Excel.
+- A comparison now scores the engine's confidence per level against R&D ("Confidence vs R&D" card, column in All lines).
+- Answered the owner: what the confidence rating measures (see Open questions).
+- Earlier today: real drawings to the AI (D-34); an unread picture no longer stops an AI costing (D-35); run 8 requeued as run 9;
+  tables in cards, pop-up forms, spend line chart, no D-numbers on screens; R&D sizing switch, vs drawing / vs R&D, supplier list (D-33).
 
-## Done this session (10 Dec)
-- Latest (D-34, D-35):
-  - real buyer drawings go to the AI (owner = DX lead approved; the shared-login exception is recorded, review 10 Jan 2027);
-  - the first real costing (NI1-06261-2, run 8) stopped on an embedded picture (rung 0): an AI draft now turns it into a question for R&D;
-  - run 8 was queued again as **run 9** with Actions > engine-requeue (check its result on the platform);
-  - screens: tables in cards without inner scroll, pop-up forms for people and products, a line chart for spend per day, no D-numbers on screens.
-- Latest (D-33):
-  - R&D sizing rules switch (product setting, studio start, costing page, product page);
-  - "vs drawing" and "vs R&D" scores, and an Accuracy card on the dashboard;
-  - supplier master data (Standards) with a Supplier dropdown that keeps None;
-  - the 18.17 USD of earlier live trials loaded into the platform's AI spend;
-  - Standards form overlap fixed.
-  All pushed to production (deploy READY, worker on the new code).
-- Worker:
-  - GitHub never ran the schedule, so the worker now restarts itself (relay);
-  - it hands over to a fresh job when new code is pushed;
-  - a run waiting over 2 minutes says "no engine worker is running".
-- An AI costing of a drawing that may not go to the AI now stops at once with the reason. Before, it fell into the notes form and looked "stuck at the planner".
-- The notes form now:
-  - asks one question per distinct note, with one-click answers;
-  - is not shown for AI costings;
-  - shows errors next to the button and explains Run again.
-- Flow D-28:
-  - one drafter revision over every mismatch, instead of one resolver call per item;
-  - reviser off for drafts;
-  - a model per agent (`llm.model_reader` etc.).
-- AI spend per step is shown in the progress card.
-- Draft check D-29/D-30 (code):
-  - only costable materials, stocked board thicknesses, sane sizes and quantities, veneer sides 0-2;
-  - S04 cross strips for every skin.
-- drafter-9 prompt: costing sizes with spares, finishing codes and the hardware rules, the role names list.
-- Pause, Resume and a Cancel that really stops the worker (D-31, migration 008).
-- Scenarios:
-  - a Sonnet planner breaks the draft;
-  - Sonnet readers and revision cost a little less at about the same quality;
-  - the default stays all Opus.
-- Trial measures: breakdown and sizing "as read" and "as costed", cost blocks vs the hand-written file, costliest lines.
+## Not finished
+- Run 9 (real drawing NI1-06261-2): its result can't be seen from this session (production is not reachable from here). The owner checks it.
 
 ## Next steps (in order)
-1. Sizing "as costed" is about 74 %. R&D's layout habits size side frames and runner rails from the drafter's layout numbers (Hc, W_in, D_in), which nothing checks against the drawing. Check them in code against the planner's dimensions and the drawn boxes.
-2. Remaining misses:
-   - runner block (`klos peluncur blk`);
-   - the back ledge rail in some runs;
-   - misreads: panel top 606 vs 578, base side frame 349 vs 432.
-   If single drafts plateau, try two drafts and keep parts both agree on (about 0.85 USD more per run).
-3. Hardware is still 5.53 vs 10.16 USD. Packing is out of scope for now (owner).
-4. Take screenshots of the new notes form, the progress card with spend, and Pause/Resume.
-5. Ask R&D for holdout drawings: every number above comes from one in-sample synthetic product.
+1. Ask the owner for run 9's result and R&D's Excel for it; upload it on Compare so the tracker gets its first real vs R&D point.
+2. If the owner agrees, fix the confidence rating (proposal below), with a test, then check it on the Confidence vs R&D card.
+3. Sizing "as costed" about 74 % on the synthetic product: check the layout numbers (Hc, W_in, D_in) against the drawing in code.
+4. Remaining misses: runner block, back ledge rail, hardware low (5.53 vs 10.16 USD). Packing out of scope (owner).
+5. Ask R&D for holdout drawings: every accuracy number so far is in-sample.
 
 ## Decisions made
-- D-28 flow, D-29 draft check, D-30 finishing/hardware/veneer, D-31 pause, D-32 target about 90 % breakdown and sizing (all in docs/DECISIONS.md).
+- No new decision record this round (the tracker and download only read existing results). D-33 to D-35 earlier today.
 
 ## Open questions for the owner
-- The supplier is stored and shown, but prices do not use it yet. Should a supplier choose its own price book?
-- Did the costings that stopped quickly use the synthetic test drawing, or another DWG? With the new code, a drawing that may not go to the AI says so.
+- Confidence rating: today it is "share of the part's outline on drawn lines in its best view", lowered one step by any open flag.
+  It marks round parts (bun feet), hidden parts (drawer box behind the face) and thin boards in grooves (3-6 mm back, drawer bottom)
+  medium or low even when they are clear. On the synthetic comparison, high parts were exactly right 72 %, low 75 %: it does not
+  predict errors. Proposal: judge round parts by their bounding box, count a match with a drawn dimension label as high, and show
+  "open question" separately instead of lowering the level. Go ahead?
+- Should a supplier choose its own price book? (stored and shown, not priced yet)
 - Who reviews pull requests? This branch is production.
 
 ## Watch out
-- My live-test budget: 22 USD in total (owner); about 18.2 USD used by trials, plus run 9's revision. The owner runs further costings himself on production.
-- Live trial spend this session: about 12 USD (each run 1.0-1.4 USD).
-- Engine tests: `engine/.venv/bin/python -m unittest discover -s tests`. Worker tests: TEST_DATABASE_URL pointing at a local database ending in `_test`.
-- The worker relay depends on `actions: write` in engine-poller.yml. If the chain breaks, start it with Actions > engine-poller > Run workflow.
+- My live-test budget: 22 USD total (owner); about 18.2 USD used, plus run 9's revision. The owner runs further costings on production.
+- Engine tests: `engine/.venv/bin/python -m unittest discover -s tests` (from engine/, PYTHONPATH=.). Worker tests need
+  TEST_DATABASE_URL pointing at a local database whose name ends in `_test`.
+- The worker relay depends on `actions: write` in engine-poller.yml. If the chain breaks: Actions > engine-poller > Run workflow.
+- The local dev database (mbf_dev) has made-up vs drawing scores added for the browser check. It is local only.
 
 ## Uncommitted work
 - none
 
 ## Links
-- Production: https://rnd-engine.vercel.app · Last trial: GitHub Actions run 48463972393
+- Production: https://rnd-engine.vercel.app · Requeue a costing: Actions > engine-requeue

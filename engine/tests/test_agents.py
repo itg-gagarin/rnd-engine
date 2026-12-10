@@ -65,6 +65,25 @@ class Checks(unittest.TestCase):
         self.assertIn('token budget', rs['budget'])
         self.assertTrue(rs['questions'][0]['question'].startswith('not asked'))
 
+    def test_the_draft_check_costs_only_what_the_mbf_can_cost(self):
+        from ladder import draft_check as DC
+        pb = os.path.join(HERE, '..', 'standards', 'price_books', 'april_2025_bjs.json')
+        hand = json.load(open(os.path.join(SYN, 'bom_reader_p3.json')))
+        _, rep = DC.check(hand, pb)
+        self.assertEqual(rep['not_costed'], [])                            # a correct breakdown is costed whole
+        bad = json.loads(json.dumps(hand))
+        P = {p['id']: p for p in bad['parts']}
+        P['P02']['mat'] = 'PB'; P['P02']['T'] = 9.5                         # a name and a drawn thickness: mapped and snapped
+        P['P03']['T'] = 7                                                   # particle board 7: not stocked, too far from 9
+        P['P08']['L'] = 2400                                                # longer than the product
+        P['P09']['qty'] = 0.5
+        b, rep = DC.check(bad, pb)
+        B = {p['id']: p for p in b['parts']}
+        self.assertEqual((B['P02']['mat'], B['P02']['T']), ('p', 9))
+        self.assertEqual({x['id'] for x in rep['not_costed']}, {'P03', 'P08', 'P09'})
+        self.assertTrue(all(B[i]['qty'] == 0 for i in ('P03', 'P08', 'P09')))
+        self.assertEqual(len(rep['questions']), 3)
+
     def test_long_answers_are_streamed(self):
         p = G.load_prompt('drafter')
         self.assertGreater(G.Gateway().params(p, 'claude-opus-5-5', 'medium', 'q', [])['max_tokens'], G.MAX_TOKENS_NON_STREAMING)

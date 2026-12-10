@@ -345,6 +345,29 @@ const schema = {
       "meaning": "The known spare a costing size may add to a drawn size (0, this, or twice this)."
     }
   },
+  "draft_check": {
+    "board_snap_mm": {
+      "type": "number",
+      "default": 1.5,
+      "min": 0,
+      "max": 5,
+      "meaning": "An AI-drafted sheet board within this of a thickness the price book stocks is costed at that thickness (D-29)."
+    },
+    "size_margin_mm": {
+      "type": "number",
+      "default": 60,
+      "min": 0,
+      "max": 500,
+      "meaning": "An AI-drafted part longer than the product plus this is not costed (asked to R&D)."
+    },
+    "max_qty": {
+      "type": "number",
+      "default": 200,
+      "min": 1,
+      "max": 10000,
+      "meaning": "An AI-drafted quantity above this is not costed (asked to R&D)."
+    }
+  },
   "llm": {
     "model": {
       "type": "text",

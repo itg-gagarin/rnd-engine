@@ -41,7 +41,7 @@ const WORDS: Record<Key, string[]> = {
 
 export function keyOf(step: string, agent: boolean): Key | null {
   if (step.startsWith('5a ')) return 'reconcile';                  // the owner's flow (D-28): redraw + reconcile the draft (code)
-  if (step.startsWith('5b ')) return 'rebreakdown';                // then one revision by the drafter
+  if (step.startsWith('5b ') || step.startsWith('5c ')) return 'rebreakdown';   // one revision by the drafter, then the draft check (code)
   if (step.startsWith('0 read') || step.startsWith('1 extract')) return 'extract';
   if (step.startsWith('2 readers') || (agent && step.startsWith('0b notes'))) return 'readers';
   if (step.startsWith('3 planner')) return 'planner';

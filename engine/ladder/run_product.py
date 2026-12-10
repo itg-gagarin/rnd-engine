@@ -220,6 +220,13 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         if d.get('blocked'):
             S['blocked'] = d['blocked']; return finish()
         S['draft'] = d['draft']; bom = d['bom']; views = d['views']
+        # step 5c (code, D-29): only values the MBF can cost go into it; the rest is asked to R&D
+        from . import draft_check as DC
+        mark('5c check the draft (code)')
+        bom, dc = DC.check(bom, _std(J.get('price_book')))
+        json.dump(dc, open(os.path.join(out, 'draft_check.json'), 'w'), indent=1, default=str)
+        S['questions'] = (S.get('questions') or []) + dc['questions']
+        done('5c check the draft (code)', fixed=len(dc['fixed']), not_costed=len(dc['not_costed']))
         json.dump(dict(views=views), open(os.path.join(out, 'views_draft.json'), 'w'), indent=1)
     if bom is None and not J.get('key_numbers') and gw is not None and ST.get('llm', 'agents') and not drawing_allowed(dwg_sha):
         S['blocked'] = ('no parts file: drafting the breakdown with Claude (D-20) sends the drawing to Claude, which is off '

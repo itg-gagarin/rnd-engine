@@ -181,8 +181,9 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT, overrides=N
                 by_box={k: compare_geo(os.path.join(out, f), os.path.join(base, J['bom']))
                         for k, f in (('draft', 'parts_draft.json'), ('measured', 'parts_measured.json'), ('resolved', 'parts_resolved.json'))},
                 planner=_brief(os.path.join(out, 'plan.json')), readers=_brief_facts(os.path.join(out, 'facts.json')),
+                draft_check=_brief_check(out), top_costs=_top_costs(out),
                 usage=gw.summary(), score=S.get('score'), draft=S.get('draft'), questions=len(S.get('questions') or []),
-                stages={k: v for k, v in S['stages'].items() if k.startswith(('1 ', '2 ', '3 ', '4 ', '4b ', '5 ', '5a ', '5b '))})
+                stages={k: v for k, v in S['stages'].items() if k.startswith(('1 ', '2 ', '3 ', '4 ', '4b ', '5 ', '5a ', '5b ', '5c '))})
 
 
 def _brief(path):
@@ -226,6 +227,22 @@ def _iou(a, b):
         v *= o
     va = (a[1] - a[0]) * (a[3] - a[2]) * (a[5] - a[4]); vb = (b[1] - b[0]) * (b[3] - b[2]) * (b[5] - b[4])
     return v / (va + vb - v)
+
+
+def _brief_check(out):
+    p = os.path.join(out, 'draft_check.json')
+    if not os.path.exists(p): return None
+    d = json.load(open(p, encoding='utf-8'))
+    return dict(fixed=[f"{x['name']} {x['field']} {x['was']}->{x['now']}" for x in d['fixed']][:15], not_costed=[f"{x['name']}: {x['why']}" for x in d['not_costed']][:15])
+
+
+def _top_costs(out, n=6):
+    """the most expensive lines of the draft's costing: a price far off R&D shows here first"""
+    p = os.path.join(out, 'costing.json')
+    if not os.path.exists(p): return None
+    lines = [l for l in json.load(open(p, encoding='utf-8')).get('lines', []) if l.get('kind') == 'part']
+    usd = lambda l: (l.get('material_usd') or 0) + (l.get('finishing_usd') or 0)
+    return [f"{l.get('name')} {l.get('board') or l.get('wood') or ''} {round(usd(l), 2)} USD" for l in sorted(lines, key=usd, reverse=True)[:n]]
 
 
 def compare_geo(draft_path, ref_path, tol=5):
@@ -286,6 +303,8 @@ def table(rep):
         w = ((r.get('by_box') or {}).get('draft') or {}).get('worst') or []
         for x in w: L.append(f"      worst: {json.dumps(x)}")
         if a: L.append(f"   score vs R&D: part {a.get('part')}, size {a.get('size')}, identified {a.get('identified')}, precision {a.get('precision')}; selling price vs R&D {pr.get('diff_pct')} %")
+        if r.get('draft_check'): L.append(f"   draft check: {json.dumps(r['draft_check'])[:900]}")
+        if r.get('top_costs'): L.append(f"   costliest lines: {json.dumps(r['top_costs'])[:700]}")
         c5 = (r.get('stages') or {}).get('5 cost') or {}
         if c5: L.append(f"   costing of the draft: {json.dumps({k: c5.get(k) for k in ('recalc', 'formula_errors', 'totals')})}")
     return '\n'.join(L)

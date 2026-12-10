@@ -1,0 +1,80 @@
+"""Step 5c CHECK THE DRAFT (code, no AI; D-29): an AI draft goes into the MBF only with values the MBF can cost.
+
+Live scenarios on 10 Dec 2026 showed two failures the AI can cause and nothing caught: a draft costed at 1,720 USD against R&D's 94
+(a part far larger than the product, or a huge quantity), and drafts whose MBF came out as #VALUE! (a sheet board at a thickness
+the price book does not stock, or a material code the MBF does not know). This step uses only the drawing's own overall size and
+the price book, so it adds no product, buyer or R&D information:
+  - material: M / MX (solid) or a sheet board the price book stocks (m MDF, p particle board, l LVL); common names are mapped
+    (MDF -> m, PB -> p, LVL -> l); anything else is not costed and becomes a question;
+  - thickness of a sheet board: snapped to the nearest thickness the price book stocks for that board when within
+    draft_check.board_snap_mm (a drawn board includes its veneer), else the part is not costed;
+  - size: numbers above 0, none larger than the product's (or its carton's) largest size plus draft_check.size_margin_mm;
+  - quantity: a whole number from 1 to draft_check.max_qty.
+A part that fails is kept in the breakdown with qty 0 (so it is not costed) and a note, and the reason goes to R&D."""
+import json, os, re
+from . import settings as ST
+
+ALIAS = {'mdf': 'm', 'pb': 'p', 'particle': 'p', 'particleboard': 'p', 'lvl': 'l', 'm': 'm', 'p': 'p', 'l': 'l', 'M': 'M', 'MX': 'MX',
+         'solid': 'M', 'mahogany': 'M', 'mixwood': 'MX'}
+FAMILY = {'MDF': 'm', 'PB': 'p', 'LVL': 'l'}
+
+
+def stocked(price_book_path):
+    """thicknesses the price book stocks per sheet board code, e.g. {'m': [3, 6, 9], 'p': [9, 12]}"""
+    out = {}
+    try:
+        items = json.load(open(price_book_path, encoding='utf-8')).get('items') or {}
+    except (OSError, ValueError, TypeError):
+        return out
+    for name in items:
+        m = re.search(r'T=\s*([\d.]+)', name)
+        fam = FAMILY.get(name.split()[0].upper()) if name.split() else None
+        if m and fam: out.setdefault(fam, set()).add(float(m.group(1)))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def _num(x):
+    try:
+        v = float(x)
+        return v if v == v else None          # NaN
+    except (TypeError, ValueError):
+        return None
+
+
+def check(bom, price_book_path):
+    """Returns (checked copy of bom, report). See the module note."""
+    import copy
+    b = copy.deepcopy(bom)
+    snap, margin, max_qty = ST.get('draft_check', 'board_snap_mm'), ST.get('draft_check', 'size_margin_mm'), int(ST.get('draft_check', 'max_qty'))
+    st = stocked(price_book_path)
+    size = b.get('size') or {}
+    carton = b.get('carton') or {}                  # packing parts (pallet skids) run under the carton, which is larger than the product
+    biggest = max([_num(size.get(k)) or 0 for k in ('W', 'D', 'H')] + [_num(carton.get(k)) or 0 for k in ('L', 'W', 'H')] + [0])
+    fixed, held, questions = [], [], []
+    for p in b['parts']:
+        if p.get('role') == 'assembly': continue
+        why = []
+        mat = p.get('mat')
+        code = ALIAS.get(str(mat).strip(), ALIAS.get(str(mat).strip().lower()))
+        if code is None: why.append(f"material {mat!r} is not one the MBF can cost (M, MX, m, p, l)")
+        elif code != mat: fixed.append(dict(id=p['id'], name=p['name'], field='mat', was=mat, now=code)); p['mat'] = code
+        dims = {k: _num(p.get(k)) for k in ('T', 'W', 'L')}
+        if any(v is None or v <= 0 for v in dims.values()): why.append(f"size {p.get('T')} x {p.get('W')} x {p.get('L')} is not three numbers above 0")
+        elif biggest and max(dims.values()) > biggest + margin: why.append(f"size {p['T']} x {p['W']} x {p['L']} is larger than the product and its carton ({biggest:g} mm)")
+        q = _num(p.get('qty'))
+        if q is None or q < 1 or q > max_qty or q != int(q): why.append(f"quantity {p.get('qty')!r} is not a whole number from 1 to {max_qty}")
+        if not why and code in st and st[code]:
+            t = dims['T']
+            near = min(st[code], key=lambda x: abs(x - t))
+            if abs(near - t) > 1e-6:
+                if abs(near - t) <= snap:
+                    fixed.append(dict(id=p['id'], name=p['name'], field='T', was=p['T'], now=near))
+                    p['T'] = int(near) if float(near).is_integer() else near
+                else:
+                    why.append(f"thickness {t:g} is not a {dict(m='MDF', p='particle board', l='LVL')[code]} thickness the price book stocks ({', '.join(f'{x:g}' for x in st[code])})")
+        if why:
+            held.append(dict(id=p['id'], name=p['name'], why='; '.join(why), qty=p.get('qty')))
+            questions.append(f"{p['name']} ({p['id']}): not costed - {'; '.join(why)}. R&D: give the right value.")
+            p['qty_drafted'] = p.get('qty'); p['qty'] = 0
+            p['note'] = ((p.get('note') or '') + ' | [draft check] not costed: ' + '; '.join(why))[:500]
+    return b, dict(fixed=fixed, not_costed=held, questions=questions, stocked={k: v for k, v in st.items()})

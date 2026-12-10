@@ -81,6 +81,11 @@ SPEC = {
         'passes': (3, 1, 10, 'Measuring looks again this many times (a moved face changes its neighbours\' edges).'),
         'skin_plus_mm': (10, 0, 50, 'The known spare a costing size may add to a drawn size (0, this, or twice this).'),
     },
+    'draft_check': {
+        'board_snap_mm': (1.5, 0, 5, 'An AI-drafted sheet board within this of a thickness the price book stocks is costed at that thickness (D-29).'),
+        'size_margin_mm': (60, 0, 500, 'An AI-drafted part longer than the product plus this is not costed (asked to R&D).'),
+        'max_qty': (200, 1, 10000, 'An AI-drafted quantity above this is not costed (asked to R&D).'),
+    },
     'llm': {
         'model': ('claude-opus-5-5', None, None, 'Claude model used by the reviser (API model string).'),
         'max_tokens': (4000, 256, 32000, 'Longest answer the reviser may return.'),

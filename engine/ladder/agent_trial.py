@@ -181,7 +181,7 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT, overrides=N
                 by_box={k: compare_geo(os.path.join(out, f), os.path.join(base, J['bom']))
                         for k, f in (('draft', 'parts_draft.json'), ('measured', 'parts_measured.json'), ('resolved', 'parts_resolved.json'))},
                 planner=_brief(os.path.join(out, 'plan.json')), readers=_brief_facts(os.path.join(out, 'facts.json')),
-                draft_check=_brief_check(out), top_costs=_top_costs(out),
+                draft_check=_brief_check(out), top_costs=_top_costs(out), cost_blocks=_cost_blocks(out, os.path.join(base, 'out')),
                 usage=gw.summary(), score=S.get('score'), draft=S.get('draft'), questions=len(S.get('questions') or []),
                 stages={k: v for k, v in S['stages'].items() if k.startswith(('1 ', '2 ', '3 ', '4 ', '4b ', '5 ', '5a ', '5b ', '5c '))})
 
@@ -234,6 +234,17 @@ def _brief_check(out):
     if not os.path.exists(p): return None
     d = json.load(open(p, encoding='utf-8'))
     return dict(fixed=[f"{x['name']} {x['field']} {x['was']}->{x['now']}" for x in d['fixed']][:15], not_costed=[f"{x['name']}: {x['why']}" for x in d['not_costed']][:15])
+
+
+def _cost_blocks(out, hand_out):
+    """draft vs hand-written file, USD per cost block (wood, boards, veneer, finishing, hardware, packing): where the price gap is"""
+    def blocks(d):
+        p = os.path.join(d, 'costing.json')
+        if not os.path.exists(p): return {}
+        return {s['key']: round(s['usd'], 2) for s in json.load(open(p, encoding='utf-8')).get('summary', []) if isinstance(s.get('usd'), (int, float))}
+    a, b = blocks(out), blocks(hand_out)
+    keys = ['wood_M', 'wood_MX', 'mdf', 'particle_board', 'lvl', 'veneer', 'finishing', 'hardware', 'packing', 'dm', 'selling']
+    return {k: [a.get(k), b.get(k)] for k in keys if k in a or k in b}
 
 
 def _top_costs(out, n=6):
@@ -305,6 +316,7 @@ def table(rep):
         if a: L.append(f"   score vs R&D: part {a.get('part')}, size {a.get('size')}, identified {a.get('identified')}, precision {a.get('precision')}; selling price vs R&D {pr.get('diff_pct')} %")
         if r.get('draft_check'): L.append(f"   draft check: {json.dumps(r['draft_check'])[:900]}")
         if r.get('top_costs'): L.append(f"   costliest lines: {json.dumps(r['top_costs'])[:700]}")
+        if r.get('cost_blocks'): L.append(f"   cost blocks, draft vs hand-written USD: {json.dumps(r['cost_blocks'])}")
         c5 = (r.get('stages') or {}).get('5 cost') or {}
         if c5: L.append(f"   costing of the draft: {json.dumps({k: c5.get(k) for k in ('recalc', 'formula_errors', 'totals')})}")
     return '\n'.join(L)

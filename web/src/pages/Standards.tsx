@@ -19,6 +19,7 @@ const HOW: Record<string, string> = {
   price_book: 'JSON. Material and labour prices of a month. Appears in the price-book list on the studio.',
   rulebook: 'JSON named rulebook_v<number>.json. The highest version is used. Change rules with care: every costing changes.',
   known_product: 'JSON parts file of a product R&D has already costed. The drafter agent uses known products as patterns: the more good ones, the better its drafts.',
+  supplier: 'ITG supplier list: Excel (.xlsx, first sheet), CSV or JSON, with a code column and a name column (headers such as Code / Kode and Name / Nama). The newest list fills the Supplier dropdown on the studio; None stays a choice.',
   reference: 'Any file (PDF, Excel, text): costing standards, master data. Kept here for people; the engine does not read it.',
 };
 
@@ -63,15 +64,16 @@ export function Standards({ me }: { me: Me }) {
           <CardContent className="grid gap-3">
             {edit ? (
               <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1 text-xs text-muted-foreground">What is it
-                    <Select value={kind} onValueChange={setKind}><SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>{Object.entries(d?.kinds || {}).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
-                  <div className="grid gap-1 text-xs text-muted-foreground">File
-                    <div className="flex gap-2"><Button variant="outline" onClick={() => input.current?.click()}><FileUp />{file ? 'Change' : 'Choose file'}</Button>
-                      <span className="self-center truncate text-sm text-foreground">{file?.name || ''}</span></div>
-                    <input ref={input} type="file" hidden onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} /></div>
-                </div>
+                {/* one field per row: the long kind names no longer run into the file button (owner, 10 Dec 2026) */}
+                <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">What is it
+                  <Select value={kind} onValueChange={setKind}>
+                    <SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
+                    <SelectContent>{Object.entries(d?.kinds || {}).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
+                <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">File
+                  <div className="flex min-w-0 items-center gap-3"><Button variant="outline" className="shrink-0" onClick={() => input.current?.click()}><FileUp />{file ? 'Change file' : 'Choose file'}</Button>
+                    <span className="min-w-0 truncate text-sm text-foreground">{file?.name || <span className="text-muted-foreground">no file chosen</span>}</span></div>
+                  <input ref={input} type="file" hidden accept={kind === 'supplier' ? '.xlsx,.csv,.json' : kind === 'reference' ? undefined : '.json'}
+                    onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} /></div>
                 <p className="!m-0 rounded-xl bg-secondary p-3 text-sm text-muted-foreground">{HOW[kind]}</p>
                 {kind === 'known_product' && (
                   <div className="grid gap-3 sm:grid-cols-3">
@@ -104,7 +106,8 @@ export function Standards({ me }: { me: Me }) {
             empty="Nothing uploaded yet: the engine uses its built-in files." cols={[
               { key: 'file', header: 'File', sort: (u) => u.file_name, text: (u) => `${u.file_name} ${u.note || ''} ${u.meta.code || ''}`, cell: (u) => <>
                 <b>{u.file_name}</b>{u.note && <div className="text-xs text-muted-foreground">{u.note}</div>}
-                {u.kind === 'known_product' && <div className="text-xs text-muted-foreground">{u.meta.code} · {u.meta.type}{u.meta.buyer ? ` · ${u.meta.buyer}` : ''}</div>}</> },
+                {u.kind === 'known_product' && <div className="text-xs text-muted-foreground">{u.meta.code} · {u.meta.type}{u.meta.buyer ? ` · ${u.meta.buyer}` : ''}</div>}
+                {u.kind === 'supplier' && <div className="text-xs text-muted-foreground">{u.meta.count} suppliers</div>}</> },
               { key: 'kind', header: 'Kind', sort: (u) => (d?.kinds[u.kind] || u.kind).split(' (')[0], cell: (u) => <span className="text-sm">{(d?.kinds[u.kind] || u.kind).split(' (')[0]}</span> },
               { key: 'target', header: 'Used as', sort: (u) => u.target_path || 'for people', cell: (u) => <span className="font-mono text-xs">{u.target_path || 'for people'}</span> },
               { key: 'status', header: 'Status', sort: (u) => (u.in_use === null ? 'reference' : u.in_use ? 'in use' : 'replaced'),

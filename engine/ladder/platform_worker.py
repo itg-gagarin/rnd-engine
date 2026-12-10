@@ -64,10 +64,12 @@ def fetch_file(conn, file_id):
 
 def build_folder(conn, run, folder):
     """Write product.json and the run's input files into folder. Returns the path of product.json."""
-    p = conn.execute('SELECT code, name, buyer_table, price_book, in_sample, rnd_sheet, buyer FROM product WHERE id = %s', (run['product_id'],)).fetchone()
-    code, name, buyer_table, price_book, in_sample, rnd_sheet, buyer = p
+    p = conn.execute('SELECT code, name, buyer_table, price_book, in_sample, rnd_sheet, buyer, rnd_sizing, supplier FROM product WHERE id = %s',
+                     (run['product_id'],)).fetchone()
+    code, name, buyer_table, price_book, in_sample, rnd_sheet, buyer, rnd_sizing, supplier = p
     job = dict(name=f'{code} {name}', buyer_table=buyer_table, price_book=price_book, in_sample=bool(in_sample), out='out',
-               buyer=buyer or None)          # the drafter (D-20) prefers patterns of the same buyer
+               buyer=buyer or None,          # the drafter (D-20) prefers patterns of the same buyer
+               rnd_sizing=rnd_sizing is not False, supplier=supplier)   # owner's switch and supplier (10 Dec 2026, migration 009)
     pred = conn.execute('SELECT identified, mat, size, part, price_pct, locked_at FROM prediction WHERE product_id = %s AND deleted_at IS NULL',
                         (run['product_id'],)).fetchone()
     if pred:
@@ -293,6 +295,26 @@ def execute(conn, run, engine=None):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def record_trial_spend(conn, path=None):
+    """Load the live agent trials run before trials recorded their own spend (db/seed/trial_spend_2026-12.json) into llm_call,
+    once: a GitHub run already recorded is skipped. Owner, 10 Dec 2026: the platform's AI spend includes everything spent."""
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'db', 'seed', 'trial_spend_2026-12.json')
+    if not os.path.exists(path): return 0
+    rows = json.load(open(path, encoding='utf-8'))['rows']
+    done_runs = {r[0] for r in conn.execute("SELECT DISTINCT substring(note from 'GitHub Actions run ([0-9]+)') FROM llm_call WHERE note LIKE 'live trial, GitHub Actions run %'").fetchall()}
+    n = 0
+    for r in rows:
+        if str(r['github_run']) in done_runs: continue
+        k = max(1, int(r['calls']))
+        for _ in range(k):
+            conn.execute("""INSERT INTO llm_call (run_id, stage, task, prompt_version, model, status, cache_hit, input_tokens, cost_usd, note, created_at)
+                            VALUES (NULL, %s, %s, 'trial', %s, 'answered', false, %s, %s, %s, %s)""",
+                         (f"trial: {r['stage']}", r['task'], r['model'], r['tokens'] // k, r['cost_usd'] / k,
+                          f"live trial, GitHub Actions run {r['github_run']} ({r['variant']}, synthetic drawing)", r['at']))
+            n += 1
+    return n
+
+
 def worker_name():
     if os.environ.get('GITHUB_RUN_ID'): return f"github-actions run {os.environ['GITHUB_RUN_ID']}"
     return f'worker on {socket.gethostname()}'
@@ -306,6 +328,12 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not a.run_id and not a.poll: ap.error('give --run-id N or --poll')
     conn = connect()
+    if a.poll:
+        try:
+            k = record_trial_spend(conn)
+            if k: print(f'recorded {k} AI calls of earlier live trials', flush=True)
+        except Exception as e:                # never stops the worker
+            print(f'trial spend not recorded: {type(e).__name__}: {e}', flush=True)
     gh = None
     if os.environ.get('GITHUB_RUN_ID') and os.environ.get('GITHUB_REPOSITORY'):
         gh = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"

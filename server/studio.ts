@@ -32,6 +32,7 @@ export async function startFromDrop(actor: User, body: Record<string, unknown>) 
   const buyer_table = body.buyer_table === undefined ? hint?.buyer_table ?? null : pick(body.buyer_table, ch.buyer_tables, null);
   const price_book = body.price_book === undefined ? hint?.price_book ?? null : pick(body.price_book, ch.price_books, null);
   return createProduct(actor, { code, name: base, buyer: hint && buyer_table === hint.buyer_table ? hint.buyer : '', buyer_table, price_book,
+                                rnd_sizing: body.rnd_sizing !== false, supplier: body.supplier ?? null,
                                 notes: 'Started from the Costing studio (named after the drawing file).' });
 }
 
@@ -41,6 +42,7 @@ export async function recent(limit = 40) {
     `SELECT p.id::int AS product_id, p.code, p.created_at AS product_created,
             r.id::int AS run_id, r.status, r.blocked_reason, r.created_at, r.finished_at,
             (r.summary->'stages'->'5 cost'->'totals'->>'selling')::float AS selling,
+            (r.summary->'vs_drawing'->>'score')::float AS vs_drawing, p.rnd_sizing, p.supplier,
             (r.summary->'stages'->'5 cost'->'totals'->>'dm')::float AS dm
        FROM product p
        LEFT JOIN LATERAL (SELECT * FROM run WHERE product_id = p.id AND deleted_at IS NULL AND kind = 'cost' ORDER BY id DESC LIMIT 1) r ON true

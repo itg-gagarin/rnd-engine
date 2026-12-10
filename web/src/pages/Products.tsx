@@ -6,7 +6,7 @@ import { DataTable, type Col } from '@/components/ui/data-table';
 
 export interface Product {
   id: number; code: string; name: string; buyer: string; buyer_table: string | null; price_book: string | null;
-  in_sample: boolean; notes: string; rnd_sheet?: string; holdout?: string; updated_at: string; files?: number;
+  in_sample: boolean; notes: string; rnd_sheet?: string; rnd_sizing?: boolean; supplier?: string | null; holdout?: string; updated_at: string; files?: number;
 }
 
 const EMPTY = { code: '', name: '', buyer: '', buyer_table: '', price_book: '' };

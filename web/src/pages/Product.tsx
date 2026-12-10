@@ -11,7 +11,7 @@ import type { Product as P } from './Products';
 interface FileRow { id: number; kind: string; file_name: string; size_bytes: number; part_count: number; content_type: string; created_at: string; current: boolean; sha256: string }
 interface Kind { value: string; label: string; ext: string[] }
 interface RunListRow { id: number; status: string; until_stage: number; blocked_reason: string | null; error: string | null; created_at: string; started_by: string | null; selling: string | null }
-interface Detail { product: P; files: FileRow[]; kinds: Kind[]; buyer_tables: string[]; price_books: string[]; max_file_bytes: number }
+interface Detail { product: P; files: FileRow[]; kinds: Kind[]; buyer_tables: string[]; price_books: string[]; suppliers?: { code: string | null; name: string }[]; max_file_bytes: number }
 
 export function Product({ me }: { me: Me }) {
   const { id } = useParams();
@@ -50,7 +50,8 @@ export function Product({ me }: { me: Me }) {
 
   const save = () => run(() => api(`/products/${id}`, { method: 'PATCH', body: {
     code: form.code, name: form.name, buyer: form.buyer, buyer_table: form.buyer_table || null,
-    price_book: form.price_book || null, in_sample: form.in_sample, notes: form.notes, rnd_sheet: form.rnd_sheet } }));
+    price_book: form.price_book || null, in_sample: form.in_sample, notes: form.notes, rnd_sheet: form.rnd_sheet,
+    rnd_sizing: form.rnd_sizing !== false, supplier: form.supplier || null } }));
 
   const pick = (f: File | undefined) => {
     if (!f) return;
@@ -85,6 +86,13 @@ export function Product({ me }: { me: Me }) {
             <option value="">the form's own month</option>{d.price_books.map((t) => <option key={t}>{t}</option>)}
           </select>
         </label>
+        <label>Supplier
+          <select value={form.supplier || ''} disabled={!edit} onChange={(e) => setForm({ ...form, supplier: e.target.value || null })}>
+            <option value="">None</option>{(d.suppliers || []).map((x) => <option key={x.code || x.name} value={x.code || x.name}>{x.code ? `${x.code} · ${x.name}` : x.name}</option>)}
+          </select>
+        </label>
+        <label className="check"><input type="checkbox" checked={form.rnd_sizing !== false} disabled={!edit} onChange={(e) => setForm({ ...form, rnd_sizing: e.target.checked })} />
+          R&amp;D sizing rules (off: the sizes stay as read from the drawing; the rules only flag what they would change)</label>
         <label className="check"><input type="checkbox" checked={form.in_sample} disabled={!edit} onChange={(e) => setForm({ ...form, in_sample: e.target.checked })} />
           In-sample (R&amp;D's sheet for this product has been seen: not a blind test)</label>
         <label>R&amp;D sheet name (in R&amp;D's workbook)<input value={form.rnd_sheet || ''} disabled={!edit} placeholder="e.g. NIGHT STAND" onChange={(e) => setForm({ ...form, rnd_sheet: e.target.value })} /></label>

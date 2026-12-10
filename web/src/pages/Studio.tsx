@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, fetchBlob, type StoredFile } from '../files';
 import { RedrawViewer, type RView } from './RedrawViewer';
-import { STATUS_BADGE } from './StudioHome';
+import { STATUS_BADGE, Switch } from './StudioHome';
 import { RunProgress } from '../components/RunProgress';
 import { Bot, Check, ChevronDown, Pause, Play, Square, CircleCheck, CircleDashed, CircleX, Download, GitCompareArrows, Loader2, Pencil, RotateCcw, Save } from 'lucide-react';
 import { DataTable } from '@/components/ui/data-table';
@@ -25,7 +25,7 @@ interface CLine { kind: string; name: string; asm?: string | null; material_usd:
 interface Costing { lines: CLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
 interface Step { step: string; status: string; at: string; info?: Record<string, unknown> }
 interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; progress: Step[] | null; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
-  outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string }; llm_calls: LlmCall[] }
+  outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string; rnd_sizing?: boolean; supplier?: string | null }; llm_calls: LlmCall[] }
 interface LlmCall { stage: string; task: string; status: string; cache_hit: boolean; input_tokens: number; cache_read_tokens: number; cache_write_tokens: number; output_tokens: number; cost_usd: number | null }
 interface Draft { by: string; accepted: boolean; accepted_by?: string; patterns: string[]; parts: number; unexplained_left: number; resolve_kept: number; resolve_undone: number }
 
@@ -126,12 +126,18 @@ export function Studio({ me }: { me: Me }) {
   const draft: Draft | undefined = run.summary?.draft;
   const questions: string[] = run.summary?.questions || [];
   const canAccept = me.permissions.includes('products.edit');
+  const vsD = run.summary?.vs_drawing as { score: number; lines_explained: number; parts_backed: number; parts: number } | undefined;
+  const rnd = compares.filter((k) => k.part_score != null).sort((a, b) => b.id - a.id)[0];
   const aiRun = run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers;
   const canEdit = me.permissions.includes('products.edit') && ['done', 'blocked'].includes(run.status);
   const nEdits = Object.values(edits).reduce((n, e) => n + Object.values(e).filter((v) => v !== undefined && v !== '').length, 0);
   const act = async (what: 'pause' | 'resume' | 'cancel') => {
     setError(''); setBusy(what === 'pause' ? 'Pausing…' : what === 'resume' ? 'Resuming…' : 'Cancelling…');
     try { await api(`/runs/${run.id}/${what}`, { method: 'POST' }); await load(); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
+  };
+  const setRnd = async (v: boolean) => {
+    setError(''); setBusy('Saving…');
+    try { await api(`/products/${product.id}`, { method: 'PATCH', body: { rnd_sizing: v } }); await load(); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   };
   const rerun = async () => {
     setError(''); setBusy('Starting again…');
@@ -170,13 +176,35 @@ export function Studio({ me }: { me: Me }) {
           <span className="text-xs text-muted-foreground"><Link to="/" className="!text-muted-foreground hover:!text-primary">Studio</Link> / run {run.id}</span>
           <div className="flex min-w-0 items-center gap-2"><b className="truncate text-lg tracking-tight" title={product.code}>{product.code}</b>
             <Badge variant={STATUS_BADGE[run.status] || 'secondary'}>{STATUS_TEXT[run.status] || run.status}</Badge></div>
-          <span className="text-xs text-muted-foreground">buyer table {run.summary?.buyer_table || 'none'} · price book {run.summary?.price_book || 'form month'}</span>
+          <span className="text-xs text-muted-foreground">buyer table {run.summary?.buyer_table || 'none'} · price book {run.summary?.price_book || 'form month'}
+            {run.summary?.supplier ? ` · supplier ${run.summary.supplier}` : ''}{run.summary?.rnd_sizing === false ? ' · sizes as drawn (R&D sizing rules off)' : ''}</span>
         </Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Direct material</div><div className="text-[22px] font-bold tracking-tight">{totals ? `$${usd(totals.dm)}` : '-'}</div><div className="text-xs text-muted-foreground">per piece</div></Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">AI spend</div><div className="text-[22px] font-bold tracking-tight">{spendUsd ? `$${spendUsd.toFixed(3)}` : '-'}</div><div className="text-xs text-muted-foreground">{spendTok ? `${spendTok.toLocaleString()} tokens` : run.use_llm ? 'no call recorded' : 'AI agents not used'}</div></Card>
         <Card className="border-transparent bg-gradient-to-br from-[#87a493] to-[#5d8169] p-5 text-white"><div className="text-[13px] text-white/85">Factory selling price</div>
           <div className="text-[26px] font-bold tracking-tight">{totals ? `$${usd(totals.selling)}` : '-'}</div><div className="text-xs text-white/75">USD per piece · unvalidated</div></Card>
       </div>
+      {!active && run.status !== 'paused' && (
+        <div className="grid gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))_minmax(0,1.2fr)]">
+          <Card className="p-5">
+            <div className="flex items-baseline justify-between gap-2"><span className="text-[13px] text-muted-foreground">vs drawing</span><span className="text-xs text-muted-foreground">from the drawing itself</span></div>
+            <div className="text-[26px] font-bold tracking-tight">{vsD ? `${vsD.score} %` : '-'}</div>
+            <div className="text-xs text-muted-foreground">{vsD ? `${vsD.lines_explained} % of the drawn lines explained by parts · ${vsD.parts_backed} % of ${vsD.parts} parts drawn` : 'needs the drawing check (stage 4)'}</div>
+          </Card>
+          <Card className="p-5">
+            <div className="flex items-baseline justify-between gap-2"><span className="text-[13px] text-muted-foreground">vs R&amp;D</span><span className="text-xs text-muted-foreground">after you upload R&amp;D's Excel</span></div>
+            <div className="text-[26px] font-bold tracking-tight">{rnd?.part_score != null ? `${Math.round(rnd.part_score * 100)} %` : '-'}</div>
+            <div className="text-xs text-muted-foreground">{rnd?.part_score != null ? <>part agreement · price {rnd.diff_pct != null ? `${rnd.diff_pct > 0 ? '+' : ''}${rnd.diff_pct} %` : '-'} · <Link to={`/compare/${rnd.id}`}>details</Link></>
+              : 'upload the manual costing (right pane, Compare) to see it'}</div>
+          </Card>
+          <Card className="flex items-start gap-3 p-5">
+            <Switch checked={product.rnd_sizing !== false} disabled={!canEdit || !!busy} onChange={setRnd} />
+            <div className="min-w-0 text-sm"><b>R&amp;D sizing rules {product.rnd_sizing !== false ? 'on' : 'off'}</b>
+              <div className="text-xs text-muted-foreground">{product.rnd_sizing !== false ? "R&D's rules and buyer habits may resize parts." : 'Sizes as read from the drawing; the rules only flag.'}
+                {' '}{(run.summary?.rnd_sizing !== false) !== (product.rnd_sizing !== false) ? <b className="text-foreground">Changed: press Run again to cost with it.</b> : 'This costing used this setting.'}</div></div>
+          </Card>
+        </div>
+      )}
       {!active && <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => dl('MBF_costing.xlsx')} disabled={!out('MBF_costing.xlsx')}><Download />Costing (MBF .xlsx)</Button>
         <Button variant="outline" onClick={() => dl('redraw.dwg')} disabled={!out('redraw.dwg')}><Download />Redraw (.dwg)</Button>

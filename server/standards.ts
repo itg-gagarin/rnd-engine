@@ -26,6 +26,7 @@ import { audit } from './audit.js';
 import { db, tx } from './db.js';
 import { HttpError } from './http.js';
 import type { User } from './auth.js';
+import { parseSuppliers, type Supplier } from './masterdata.js';
 
 export const STANDARD_KINDS = {
   house_rules: 'House rules (construction values: spares, offsets, klos)',
@@ -33,6 +34,7 @@ export const STANDARD_KINDS = {
   price_book: 'Price book (material and labour prices)',
   rulebook: 'Rulebook version (the rules and their tiers)',
   known_product: 'Known product (a parts file R&D has costed; a pattern for Claude)',
+  supplier: 'Supplier master data (ITG supplier list: code and name; Excel, CSV or JSON)',
   reference: 'Reference document (costing standard, master data; for people)',
 } as const;
 type StdKind = keyof typeof STANDARD_KINDS;
@@ -59,15 +61,26 @@ export async function standardChoices() {
   return {
     buyer_tables: [...new Set([...BUYER_TABLES, ...up.filter((t) => !t.startsWith('price_books/'))])],
     price_books: [...new Set([...PRICE_BOOKS, ...up.filter((t) => t.startsWith('price_books/'))])],
+    suppliers: await suppliers(),
   };
 }
+
+/** The newest supplier master data upload (the list the supplier dropdown offers; "none" is always allowed too). */
+export async function suppliers(): Promise<Supplier[]> {
+  const r = await db().query("SELECT meta FROM standard_file WHERE kind = 'supplier' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1");
+  return (r.rows[0]?.meta?.suppliers as Supplier[]) || [];
+}
+
+/** The value stored for a supplier choice: its master-data code (or its name when the list has no codes); null = none. */
+export const supplierKey = (s: Supplier) => s.code || s.name;
 
 export async function listStandards() {
   const r = await db().query(
     `SELECT s.id::int, s.kind, s.file_name, s.target_path, s.meta, s.size_bytes, s.note, s.created_at, u.name AS uploaded_by,
-            s.id = (SELECT max(x.id) FROM standard_file x WHERE x.deleted_at IS NULL AND x.target_path IS NOT DISTINCT FROM s.target_path) AS in_use
+            CASE WHEN s.kind = 'supplier' THEN s.id = (SELECT max(x.id) FROM standard_file x WHERE x.deleted_at IS NULL AND x.kind = 'supplier')
+                 ELSE s.id = (SELECT max(x.id) FROM standard_file x WHERE x.deleted_at IS NULL AND x.target_path IS NOT DISTINCT FROM s.target_path) END AS in_use
        FROM standard_file s LEFT JOIN app_user u ON u.id = s.created_by WHERE s.deleted_at IS NULL ORDER BY s.id DESC`);
-  return { uploads: r.rows.map((x) => ({ ...x, in_use: x.target_path ? x.in_use : null })), kinds: STANDARD_KINDS,
+  return { uploads: r.rows.map((x) => ({ ...x, meta: x.kind === 'supplier' ? { count: String(x.meta?.suppliers?.length ?? 0) } : x.meta, in_use: x.target_path || x.kind === 'supplier' ? x.in_use : null })), kinds: STANDARD_KINDS,
            built_in: { buyer_tables: BUYER_TABLES, price_books: PRICE_BOOKS, other: ['house_rules.json', 'rulebook_v1.json (newest version used)', 'engine_settings.json (Engine settings screen)', '4 known products (NI1, NI2, DR1, AW 4050)'] } };
 }
 
@@ -81,8 +94,12 @@ export async function uploadStandard(actor: User, body: Record<string, unknown>)
   if (!bytes.length) throw new HttpError(400, 'The file is empty.');
   if (bytes.length > MAX_BYTES) throw new HttpError(413, 'Files up to 3 MB.');
   const target = targetFor(kind, fileName);
-  const meta: Record<string, string> = {};
-  if (kind !== 'reference') {
+  const meta: Record<string, unknown> = {};
+  if (kind === 'supplier') {
+    const list = parseSuppliers(bytes, fileName);
+    meta.suppliers = list;
+    meta.count = String(list.length);
+  } else if (kind !== 'reference') {
     let j: any;
     try { j = JSON.parse(bytes.toString('utf8')); } catch (e) { throw new HttpError(400, `This is not valid JSON (${(e as Error).message}). Engine files are JSON; upload Excel or PDF as a reference document.`); }
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new HttpError(400, 'An engine file must be a JSON object { ... }.');

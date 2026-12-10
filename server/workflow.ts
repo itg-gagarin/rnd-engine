@@ -149,10 +149,12 @@ export async function usage() {
   const byDay = await q(
     `SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, count(*)::int AS calls, sum(${tok})::bigint AS tokens, coalesce(sum(cost_usd), 0)::float AS cost_usd
        FROM llm_call WHERE created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 1`);
+  const trials = (await q(`SELECT count(*)::int AS calls, coalesce(sum(${tok}), 0)::bigint AS tokens, coalesce(sum(cost_usd), 0)::float AS cost_usd
+       FROM llm_call WHERE run_id IS NULL AND note LIKE 'live trial%'`))[0];
   const n = (rows: any[]): any[] => rows.map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'string' && /^\d+$/.test(v) && k !== 'day' && k !== 'code' ? Number(v) : v])));
   const agents = n(byAgent);
   return {
     total: { calls: agents.reduce((s, a) => s + a.calls, 0), tokens: agents.reduce((s, a) => s + a.tokens, 0), cost_usd: agents.reduce((s, a) => s + a.cost_usd, 0) },
-    by_agent: agents, by_run: n(byRun), by_day: n(byDay),
+    by_agent: agents, by_run: n(byRun), by_day: n(byDay), trials: n([trials])[0],   // live trials outside costings (included in total)
   };
 }

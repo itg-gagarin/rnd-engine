@@ -24,7 +24,7 @@ product.json (paths are relative to the product file; standards files relative t
 
 Stages: 0 read (inventory + conventions) | 1-2 parts, material (rulebook gate) | 3 redraw | 4 reconcile (gate: every cluster
 and section explained) | 5 buyer habits, cost, MBF, as-drawn sheet | score (only with rnd). Output: run_summary.json + .md."""
-import argparse, hashlib, json, math, os, pickle, subprocess, sys, time
+import argparse, copy, hashlib, json, math, os, pickle, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..'))
@@ -223,7 +223,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         # step 5c (code, D-29): only values the MBF can cost go into it; the rest is asked to R&D
         from . import draft_check as DC
         mark('5c check the draft (code)')
-        bom, dc = DC.check(bom, _std(J.get('price_book')))
+        bom, dc = DC.check(bom, _std(J.get('price_book')), apply_rules=J.get('rnd_sizing', True) is not False)
         json.dump(dc, open(os.path.join(out, 'draft_check.json'), 'w'), indent=1, default=str)
         json.dump(bom, open(os.path.join(out, 'parts_checked.json'), 'w'), indent=1, default=str)
         S['questions'] = (S.get('questions') or []) + dc['questions']
@@ -249,6 +249,17 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         rungs = [1, 2]
         done('0 read', skipped='NO DWG: notes, lists and pictures were NOT read (allowed only for regression checks)')
 
+    # ---------------- the owner's switch (10 Dec 2026): R&D's sizing rules on (default) or the sizes as read from the drawing only.
+    # Off: every part's T, W and L are locked, so a rule may only FLAG what it would change (setf, A16), and the buyer habits are skipped.
+    rnd_sizing = J.get('rnd_sizing', True) is not False
+    S['rnd_sizing'] = rnd_sizing
+    if J.get('supplier'): S['supplier'] = J['supplier']
+    if not rnd_sizing:
+        bom = copy.deepcopy(bom)
+        for p in bom['parts']:
+            if p.get('role') != 'assembly':
+                p['locked'] = dict(p.get('locked') or {}, **{k: 'drawing size (R&D sizing rules switched off)' for k in ('T', 'W', 'L')})
+
     # ---------------- stages 1-2
     mark('1-2 parts and material')
     r = LAD.run(bom, rules, std, inv, rungs=rungs)
@@ -269,6 +280,14 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         RD.write_dxf(b, views, os.path.join(out, 'redraw.dxf')); RD.draw_png(b, views, segs, os.path.join(out, 'redraw_vs_dwg.png'), S['product'])
         RD.write_dwg(os.path.join(out, 'redraw.dxf'), os.path.join(out, 'redraw.dwg'))
         rec = RC.run(b, views, segs); rec_parts, studio_checked = rec['parts'], True
+        # "vs drawing" (owner, 10 Dec 2026): from the drawing alone - drawn lines the parts explain, and parts whose outline is drawn
+        ex = [v['explained'] for v in rec['views'].values() if v.get('explained') is not None]
+        boxed = [x for x in rec['parts'] if x.get('shape', 'box') == 'box']
+        backed = [x for x in boxed if x['best'] >= ST.get('measure', 'accept')]
+        if ex and boxed:
+            lines_pct, parts_pct = round(100 * sum(ex) / len(ex)), round(100 * len(backed) / len(boxed))
+            S['vs_drawing'] = dict(score=round((lines_pct + parts_pct) / 2), lines_explained=lines_pct, parts_backed=parts_pct,
+                                   parts=len(boxed), not_backed=[x['name'] for x in boxed if x['best'] < ST.get('measure', 'accept')][:20])
         hw = HD.classify(HD.detect(segs, views), b, views); sug = HD.suggest(hw)
         clo = RC.closure(rec, views, b, hw, res)
         if clo: RC.crops(clo, views, segs, os.path.join(out, 'stage4_clusters.png'))
@@ -319,7 +338,9 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                 log_all.append(dict(pass_no='5', code='R5', rule='hardware layer: drawn bolt count', conf='Medium', part=h[0], field='qty', old=h[1], new=sug['bolts_total'], msg='drawn threaded fasteners'))
                 h[3] = f"{h[3]}; stage 4 hardware layer: {sug['bolts_total']} threaded fasteners drawn (was {h[1]})"; h[1] = sug['bolts_total']
     dual = []
-    if std:
+    if std and not rnd_sizing:
+        flags.append(dict(code='L1', sev='FLAG', msg='R&D sizing rules are switched off: buyer layout habits were not applied (sizes as read from the drawing)', part='', change={}, rule='owner switch', conf='High'))
+    if std and rnd_sizing:
         fl, dual = RL.apply(b, std, Finding)
         for f in fl:
             if f.sev == 'FIX':

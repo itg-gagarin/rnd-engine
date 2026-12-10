@@ -29,7 +29,7 @@ export async function getRun(id: number) {
   const outputs = await db().query(
     `SELECT id::int, file_name, content_type, size_bytes::int, part_count, status FROM product_file
       WHERE run_id = $1 AND deleted_at IS NULL AND status = 'ready' ORDER BY file_name`, [id]);
-  const product = await db().query('SELECT id::int, code, name FROM product WHERE id = $1', [r.rows[0].product_id]);
+  const product = await db().query('SELECT id::int, code, name, rnd_sizing, supplier FROM product WHERE id = $1', [r.rows[0].product_id]);
   const llm = await db().query(
     `SELECT stage, task, model, status, cache_hit, batch, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, cost_usd::float, duration_ms, note
        FROM llm_call WHERE run_id = $1 AND deleted_at IS NULL ORDER BY id`, [id]);

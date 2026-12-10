@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.9, 10 Dec 2026: switchable R&D sizing, accuracy scores, suppliers
+- **R&D sizing rules on / off**: when you start a costing (and on the costing page for Run again). Off: the costing uses the sizes exactly as read from the drawing; the rules only flag what they would change.
+- **Accuracy instead of selling price on the dashboard**: "vs drawing" (how much of the drawing the parts explain, and how many parts the drawing really draws) on every costing, and "vs R&D" once you upload R&D's Excel on Compare. Both also on each costing page.
+- **Supplier master data**: upload ITG's supplier list (Excel, CSV or JSON) on Standards; choose the supplier, or None, when you start a costing. Shown on the costing; prices do not use it yet.
+- The AI spend on screens now includes the live test runs made on 9-10 Dec (18.17 USD).
+- The Standards upload form no longer overlaps; the start options fit their card.
+
 ## 1.8, 10 Dec 2026: your agent flow, clear stops
 - The AI flow now follows your diagram: after the drafter, the engine draws the draft over the DWG and compares the two drawings, then the drafter revises its breakdown once with every mismatch. A change is kept only when it makes the drawing match better. The reviser after costing is no longer used for AI drafts.
 - **Pause, Resume and Cancel** while a costing runs: Pause stops after the current step (nothing done is lost), Resume continues where it stopped (the steps already done reuse their AI answers at no cost), Cancel stops it for good.

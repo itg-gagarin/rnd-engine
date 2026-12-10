@@ -2,7 +2,7 @@
 // Drop the drawing and the costing starts at once: no name, code or buyer to type (named after the drawing).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bot, CircleDollarSign, Cpu, FileUp, ShieldCheck, Sparkles } from 'lucide-react';
+import { Bot, Cpu, FileUp, ShieldCheck, Sparkles, Target } from 'lucide-react';
 import { api, type Me } from '../api';
 import { detect, KIND_LABEL, plan, type Dropped } from '../detect';
 import { uploadFile } from '../files';
@@ -15,8 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DataTable } from '@/components/ui/data-table';
 import { cn } from '@/lib/utils';
 
-interface Preview { name: string; buyer: string | null; buyer_table: string | null; price_book: string | null; buyer_tables: string[]; price_books: string[] }
-interface Recent { product_id: number; code: string; run_id: number | null; status: string | null; blocked_reason: string | null; created_at: string | null; selling: number | null; product_created: string }
+interface Supplier { code: string | null; name: string }
+interface Preview { name: string; buyer: string | null; buyer_table: string | null; price_book: string | null; buyer_tables: string[]; price_books: string[]; suppliers: Supplier[] }
+interface Recent { product_id: number; code: string; run_id: number | null; status: string | null; blocked_reason: string | null; created_at: string | null; selling: number | null; product_created: string; vs_drawing: number | null; rnd_sizing: boolean }
 interface Spend { cost_usd: number; tokens: number; calls: number; all_time: { cost_usd: number; tokens: number } }
 
 export const STATUS_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'secondary'> = { done: 'success', blocked: 'warning', failed: 'danger', queued: 'info', running: 'info', paused: 'secondary' };
@@ -27,8 +28,8 @@ const STEPS: [string, string, string, 'code' | 'agent'][] = [
   ['readers', 'Reader agents', 'one per sheet; every fact quotes the drawing', 'agent'],
   ['planner', 'Planner agent', 'views, size and key numbers, tied to dimensions', 'agent'],
   ['draft', 'Drafter agent', 'the first breakdown, patterned on known products', 'agent'],
-  ['resolve', 'Redraw & reconcile', 'parts over the drawing; the resolver fixes what does not fit', 'agent'],
-  ['rebreak', 'Re-breakdown', "R&D's rules, buyer habits, final check", 'code'],
+  ['resolve', 'Redraw & reconcile', 'the draft drawn over the DWG; drawing compared with drawing', 'code'],
+  ['rebreak', 'Re-breakdown', "the drafter revises with every mismatch; then R&D's rules (switchable)", 'agent'],
   ['cost', 'Costing', 'price book, MBF recalculated in LibreOffice', 'code'],
 ];
 export function Flow({ step, compact }: { step?: 'queued' | 'running' | 'done' | 'idle'; compact?: boolean }) {
@@ -48,6 +49,16 @@ export function Flow({ step, compact }: { step?: 'queued' | 'running' | 'done' |
         );
       })}
     </ol>
+  );
+}
+
+// a small on/off switch (no extra library): the owner's R&D sizing rules toggle
+export function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <button type="button" data-shell role="switch" aria-checked={checked} disabled={disabled} onClick={(e) => { e.preventDefault(); onChange(!checked); }}
+      className={cn('relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full !p-0 transition-colors disabled:opacity-50', checked ? '!bg-primary' : '!bg-[#cfd6d1]')}>
+      <span className={cn('inline-block size-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[22px]' : 'translate-x-[2px]')} />
+    </button>
   );
 }
 
@@ -91,6 +102,9 @@ export function StudioHome({ me }: { me: Me }) {
   const [pv, setPv] = useState<Preview | null>(null);
   const [bt, setBt] = useState('none');
   const [pb, setPb] = useState('none');
+  const [sup, setSup] = useState('none');
+  const [rndSizing, setRndSizing] = useState(true);   // the owner's switch: R&D's sizing rules, or the sizes as read from the drawing
+  const [compares, setCompares] = useState<{ part_score: number | null; status: string }[]>([]);
   const dwgName = files.find((f) => f.kind === 'dwg')?.file.name;
   useEffect(() => {          // the name and buyer the studio will use, shown before starting
     if (!dwgName) { setPv(null); return; }
@@ -101,6 +115,7 @@ export function StudioHome({ me }: { me: Me }) {
 
   useEffect(() => {
     api<{ costings: Recent[] }>('/studio/recent').then((d) => setRecent(d.costings)).catch(() => {});
+    api<{ compares: { part_score: number | null; status: string }[] }>('/compare').then((d) => setCompares(d.compares)).catch(() => {});
     if (me.permissions.includes('admin.view')) api<{ claude: Spend }>('/admin/overview').then((d) => setSpend(d.claude)).catch(() => {});
   }, [me]);
 
@@ -123,7 +138,7 @@ export function StudioHome({ me }: { me: Me }) {
     try {
       const dwg = files.find((f) => f.kind === 'dwg')!;
       setBusy('Creating the costing…');
-      const { product } = await api<{ product: { id: number } }>('/studio/start', { method: 'POST', body: { file_name: dwg.file.name, buyer_table: bt, price_book: pb } });
+      const { product } = await api<{ product: { id: number } }>('/studio/start', { method: 'POST', body: { file_name: dwg.file.name, buyer_table: bt, price_book: pb, supplier: sup, rnd_sizing: rndSizing } });
       for (const f of files.filter((x) => x.kind !== 'skip')) {
         await uploadFile(product.id, f.kind, f.file, (share) => setBusy(`Uploading ${f.file.name} ${Math.round(share * 100)}%`));
       }
@@ -139,14 +154,28 @@ export function StudioHome({ me }: { me: Me }) {
     const done = recent.filter((r) => r.status === 'done' && r.selling != null);
     const active = recent.filter((r) => r.status === 'queued' || r.status === 'running').length;
     const needs = recent.filter((r) => r.status === 'blocked').length;
-    return { thisMonth, last: done[0], prices: done.slice(0, 6).map((r) => r.selling!).reverse(), active, needs };
-  }, [recent]);
+    // accuracy (owner, 10 Dec 2026): vs drawing from the drawing itself; vs R&D from the comparisons with uploaded manual costings
+    const withD = recent.filter((r) => r.vs_drawing != null);
+    const vsD = withD.slice(0, 10);
+    const cmp = compares.filter((c) => c.part_score != null).slice(0, 10);
+    return { thisMonth, active, needs, vsDrawing: vsD.length ? Math.round(vsD.reduce((n, r) => n + r.vs_drawing!, 0) / vsD.length) : null, nD: vsD.length,
+             vsRnd: cmp.length ? Math.round((100 * cmp.reduce((n, c) => n + c.part_score!, 0)) / cmp.length) : null, nR: cmp.length,
+             bars: withD.slice(0, 6).map((r) => r.vs_drawing!).reverse(), last: done[0] };
+  }, [recent, compares]);
 
   return (
     <div className="grid gap-5">
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Costings this month" value={String(stats.thisMonth)} sub={`${recent.length} in the library`} side={stats.prices.length > 1 ? <Bars values={stats.prices} /> : undefined} />
-        <Stat label="Last selling price" value={stats.last ? `$${stats.last.selling!.toFixed(2)}` : '-'} sub={stats.last?.code} icon={<CircleDollarSign className="size-5" />} />
+        <Stat label="Costings this month" value={String(stats.thisMonth)} sub={`${recent.length} in the library`} />
+        <Card className="flex items-center gap-4 p-5">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground"><Target className="size-5" /></span>
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-3">
+            <div className="min-w-0" title={`average of the last ${stats.nD} costings with a drawing check`}><div className="text-[13px] text-muted-foreground">vs drawing</div>
+              <div className="text-[22px] font-bold tracking-tight">{stats.vsDrawing != null ? `${stats.vsDrawing} %` : '-'}</div><div className="truncate text-xs text-muted-foreground">last {stats.nD}</div></div>
+            <div className="min-w-0" title={`average part agreement of the last ${stats.nR} comparisons with R&D's Excel`}><div className="text-[13px] text-muted-foreground">vs R&amp;D</div>
+              <div className="text-[22px] font-bold tracking-tight">{stats.vsRnd != null ? `${stats.vsRnd} %` : '-'}</div><div className="truncate text-xs text-muted-foreground">{stats.nR} comparison{stats.nR === 1 ? '' : 's'}</div></div>
+          </div>
+        </Card>
         {spend ? <Stat label="AI spend, 30 days" value={`$${spend.cost_usd.toFixed(2)}`} sub={`${spend.tokens.toLocaleString()} tokens · $${spend.all_time.cost_usd.toFixed(2)} since start`} icon={<Bot className="size-5" />} />
                : <Stat label="Needs a person" value={String(stats.needs)} sub="blocked costings" icon={<Bot className="size-5" />} />}
         <Stat tone="sage" label="Engine" value={stats.active ? `${stats.active} working` : 'Ready'} sub={stats.needs ? `${stats.needs} waiting for a person` : 'GitHub Actions worker'} side={<Wave light />} />
@@ -180,15 +209,26 @@ export function StudioHome({ me }: { me: Me }) {
                 </label>
                 {files.length > 0 && <p className={cn('!m-0 text-sm', p.ok ? 'text-muted-foreground' : 'text-destructive')}>{busy || p.text}</p>}
                 {pv && (
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div className="grid gap-1 text-xs text-muted-foreground">Named<span className="truncate text-sm font-medium text-foreground">{pv.name}</span>
+                  <div className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
+                    <div className="grid gap-1 text-xs text-muted-foreground sm:col-span-3">Named<span className="truncate text-sm font-medium text-foreground">{pv.name}</span>
                       <span>{pv.buyer ? `${pv.buyer} detected from the file name` : 'no buyer found in the file name'}</span></div>
                     <div className="grid gap-1 text-xs text-muted-foreground">Buyer table
-                      <Select value={bt} onValueChange={setBt}><SelectTrigger><SelectValue /></SelectTrigger>
+                      <Select value={bt} onValueChange={setBt}><SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
                         <SelectContent><SelectItem value="none">none (Tier 2 rules only flag)</SelectItem>{pv.buyer_tables.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
                     <div className="grid gap-1 text-xs text-muted-foreground">Price book
-                      <Select value={pb} onValueChange={setPb}><SelectTrigger><SelectValue /></SelectTrigger>
+                      <Select value={pb} onValueChange={setPb}><SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
                         <SelectContent><SelectItem value="none">the form's own month</SelectItem>{pv.price_books.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
+                    <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">Supplier
+                      <Select value={sup} onValueChange={setSup}><SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="none">None</SelectItem>
+                          {(pv.suppliers || []).map((x) => <SelectItem key={x.code || x.name} value={x.code || x.name}>{x.code ? `${x.code} · ${x.name}` : x.name}</SelectItem>)}</SelectContent></Select>
+                      {!(pv.suppliers || []).length && <span>No supplier list yet: upload the supplier master data on the Standards page.</span>}</div>
+                    <label className="!flex !cursor-pointer items-start gap-3 rounded-xl border border-border p-3 !text-sm !text-foreground sm:col-span-3">
+                      <Switch checked={rndSizing} onChange={setRndSizing} />
+                      <span><b>R&amp;D sizing rules</b> {rndSizing ? 'on' : 'off'}<br /><span className="text-xs text-muted-foreground">{rndSizing
+                        ? "R&D's rules and buyer habits may resize parts (spares, strips, drawer box). Switch off to cost the sizes exactly as read from the drawing."
+                        : 'Sizes stay as read from the drawing; the rules only flag what they would change.'}</span></span>
+                    </label>
                   </div>
                 )}
                 {files.length > 0 && (
@@ -222,6 +262,8 @@ export function StudioHome({ me }: { me: Me }) {
                 { key: 'code', header: 'Drawing', sort: (r) => r.code, cell: (r) => <span className="block max-w-[280px] truncate font-medium">{r.code}</span> },
                 { key: 'status', header: 'Status', sort: (r) => (r.status ? STATUS_TEXT[r.status] || r.status : 'no run yet'),
                   cell: (r) => (r.status ? <Badge variant={STATUS_BADGE[r.status] || 'secondary'}>{STATUS_TEXT[r.status] || r.status}</Badge> : <span className="text-muted-foreground">no run yet</span>) },
+                { key: 'vsd', header: 'vs drawing', align: 'right', sort: (r) => r.vs_drawing, text: () => '',
+                  cell: (r) => <span className="font-mono">{r.vs_drawing != null ? `${Math.round(r.vs_drawing)} %` : ''}{r.rnd_sizing === false ? <span className="ml-1 whitespace-nowrap text-[10px] text-muted-foreground" title="R&amp;D sizing rules off">drawn</span> : null}</span> },
                 { key: 'selling', header: 'Selling price', align: 'right', sort: (r) => r.selling, text: () => '', cell: (r) => <span className="font-mono">{r.selling != null ? `$${r.selling.toFixed(2)}` : ''}</span> },
                 { key: 'when', header: 'When', sort: (r) => r.created_at || r.product_created, text: () => '', cell: (r) => <span className="whitespace-nowrap text-muted-foreground">{new Date(r.created_at || r.product_created).toLocaleString()}</span> },
               ]} />

@@ -43,7 +43,7 @@ def _num(x):
         return None
 
 
-def check(bom, price_book_path):
+def check(bom, price_book_path, apply_rules=True):
     """Returns (checked copy of bom, report). See the module note."""
     import copy
     b = copy.deepcopy(bom)
@@ -87,7 +87,7 @@ def check(bom, price_book_path):
     # S04 (Tier 1, 'cross strips are net: L = skin W - 2 x long strip') for EVERY skin with long and cross strips, not only the top
     # (the engine's code applied it to the top only; live 10 Dec: drafted base cross strips 359 where the rule gives 352)
     skin_plus = ST.get('measure', 'skin_plus_mm')
-    for asm in {p.get('asm') for p in b['parts'] if p.get('asm')}:
+    for asm in ({p.get('asm') for p in b['parts'] if p.get('asm')} if apply_rules else ()):   # R&D sizing rules switched off: sizes as drawn
         grp = [p for p in b['parts'] if p.get('asm') == asm and p.get('qty') and p.get('role') != 'assembly']
         skins = [p for p in grp if str(p.get('role', '')).endswith('_skin')]
         longs = [p for p in grp if str(p.get('role', '')).endswith('_core_long')]

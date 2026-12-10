@@ -87,6 +87,13 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual(self.W.execute(self.c, run, engine=eng), 'cancelled')
         self.assertEqual(self.row(run['id'])['error'], 'Cancelled by A.')
 
+    def test_earlier_live_trials_are_recorded_once(self):
+        n1 = self.W.record_trial_spend(self.c)
+        self.assertGreater(n1, 0)
+        self.assertEqual(self.W.record_trial_spend(self.c), 0)                   # once only
+        usd = self.c.execute("SELECT sum(cost_usd) FROM llm_call WHERE run_id IS NULL").fetchone()[0]
+        self.assertAlmostEqual(float(usd), json.load(open(os.path.join(HERE, '..', '..', 'db', 'seed', 'trial_spend_2026-12.json')))['total_usd'], 2)
+
     def test_claim_is_atomic_and_only_queued_runs(self):
         rid = self.queue({})
         self.assertEqual(self.W.claim(self.c, rid, 't')['id'], rid)

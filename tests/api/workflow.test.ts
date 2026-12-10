@@ -1,7 +1,9 @@
 // Run again, edit and recost, compare with a manual costing, Claude usage, uploaded standards (server/workflow.ts,
 // server/standards.ts; D-24).
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { db } from '../../server/db.js';
+import { parseSuppliers } from '../../server/masterdata.js';
 import { addUser, call, closeDb, cookieFor, resetDb, upload } from '../helpers.js';
 
 beforeEach(resetDb);
@@ -105,5 +107,23 @@ describe('standards and master data', () => {
     expect(pv.buyer_tables).toContain('buyer_XYZ.json');
     expect((await call('DELETE', `/api/standards/${a.data.file.id}`, { cookie: cookieFor(await addUser('engineer')) })).status).toBe(403);
     expect((await call('GET', `/api/standards/${ref.data.file.id}`, { cookie: c })).data.file_name).toBe('Costing standard.pdf');
+  });
+
+  it('supplier master data: Excel, CSV or JSON; the newest list fills the dropdown; a product takes a supplier from it or none', async () => {
+    const xl = parseSuppliers(readFileSync(new URL('../fixtures/suppliers_example.xlsx', import.meta.url)), 'suppliers_example.xlsx');
+    expect(xl).toEqual([{ code: 'SUP-001', name: 'PT Contoh Kayu' }, { code: 'SUP-002', name: 'CV Contoh Papan & Co' }]);
+    expect(parseSuppliers(Buffer.from('Nama\nPT Tanpa Kode\n'), 'a.csv')).toEqual([{ code: null, name: 'PT Tanpa Kode' }]);   // no code: none invented
+    const c = cookieFor(await addUser('admin'));
+    expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'supplier', file_name: 's.pdf', content_base64: b64('%PDF') } })).status).toBe(400);
+    const up = await call('POST', '/api/standards', { cookie: c, body: { kind: 'supplier', file_name: 'suppliers.csv', content_base64: b64('Code;Name\nS-1;PT Satu\nS-2;PT Dua\n') } });
+    expect(up.status).toBe(201);
+    const pv = (await call('POST', '/api/studio/preview', { cookie: c, body: { file_name: 'x.dwg' } })).data;
+    expect(pv.suppliers).toEqual([{ code: 'S-1', name: 'PT Satu' }, { code: 'S-2', name: 'PT Dua' }]);
+    const list = (await call('GET', '/api/standards', { cookie: c })).data.uploads;
+    expect(list[0]).toMatchObject({ kind: 'supplier', in_use: true, meta: { count: '2' } });
+    const p = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'Chair A.dwg', supplier: 'S-2', rnd_sizing: false } })).data.product;
+    expect(p).toMatchObject({ supplier: 'S-2', rnd_sizing: false });
+    expect((await call('PATCH', `/api/products/${p.id}`, { cookie: c, body: { supplier: 'S-9' } })).status).toBe(400);        // not in the master data
+    expect((await call('PATCH', `/api/products/${p.id}`, { cookie: c, body: { supplier: null, rnd_sizing: true } })).data.product).toMatchObject({ supplier: null, rnd_sizing: true });
   });
 });

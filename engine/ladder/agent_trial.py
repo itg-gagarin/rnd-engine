@@ -176,6 +176,20 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT, overrides=N
         S = RP.run(jp, settings=sp, use_llm=True, gateway=gw)
     finally:
         os.remove(jp)
+    if live and os.environ.get('DATABASE_URL'):         # the platform's AI spend includes trials (owner, 10 Dec 2026)
+        try:
+            import psycopg
+            with psycopg.connect(os.environ['DATABASE_URL'], autocommit=True) as conn:
+                note = f"live trial, GitHub Actions run {os.environ.get('GITHUB_RUN_ID', 'local')} ({variant}, synthetic drawing)"
+                for c in gw.store.calls:
+                    conn.execute("""INSERT INTO llm_call (run_id, stage, task, prompt_version, model, status, cache_hit, input_tokens, cache_read_tokens,
+                                                      cache_write_tokens, output_tokens, cost_usd, duration_ms, note)
+                                    VALUES (NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                                 ('trial: ' + (c.get('stage') or ''), c.get('task'), c.get('prompt_version'), c.get('model'), c.get('status'), bool(c.get('cache_hit')),
+                                  c.get('input_tokens', 0), c.get('cache_read_tokens', 0), c.get('cache_write_tokens', 0), c.get('output_tokens', 0),
+                                  c.get('cost_usd'), c.get('duration_ms'), note))
+        except Exception as e:
+            print(f'trial spend not recorded in the platform: {type(e).__name__}', flush=True)
     return dict(variant=variant, mode='live' if live else 'estimate', minutes=round((time.time() - t0) / 60, 2), blocked=S.get('blocked'), timing=S.get('timing'),
                 vs_hand=compare_parts(os.path.join(out, 'parts_resolved.json'), os.path.join(base, J['bom'])),
                 drawn=compare_final(os.path.join(out, 'parts_checked.json'), os.path.join(base, J['bom'])),      # as read from the drawing, before rules

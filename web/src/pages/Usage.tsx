@@ -9,7 +9,7 @@ import { DataTable } from '@/components/ui/data-table';
 interface Agent { task: string; calls: number; cache_hits: number; input: number; cache_read: number; cache_write: number; output: number; tokens: number; cost_usd: number; avg_ms: number; problems: number }
 interface RunU { run_id: number; code: string; at: string; calls: number; tokens: number; cost_usd: number; by_agent: Record<string, number> }
 interface Day { day: string; calls: number; tokens: number; cost_usd: number }
-interface U { total: { calls: number; tokens: number; cost_usd: number }; by_agent: Agent[]; by_run: RunU[]; by_day: Day[] }
+interface U { total: { calls: number; tokens: number; cost_usd: number }; by_agent: Agent[]; by_run: RunU[]; by_day: Day[]; trials?: { calls: number; tokens: number; cost_usd: number } }
 
 // what each agent (prompt) does, in plain words
 export const AGENT_TEXT: Record<string, string> = {
@@ -36,7 +36,8 @@ export function Usage() {
   return (
     <div className="grid gap-5">
       <div className="grid gap-5 sm:grid-cols-3">
-        <Card className="p-5"><div className="text-[13px] text-muted-foreground">Spent on AI, since the start</div><div className="text-[26px] font-bold">{usd(u.total.cost_usd)}</div></Card>
+        <Card className="p-5"><div className="text-[13px] text-muted-foreground">Spent on AI, since the start</div><div className="text-[26px] font-bold">{usd(u.total.cost_usd)}</div>
+          <div className="text-xs text-muted-foreground">{u.trials?.cost_usd ? `costings ${usd(u.total.cost_usd - u.trials.cost_usd)} + live test runs ${usd(u.trials.cost_usd)}` : 'all on costings'}</div></Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Tokens</div><div className="text-[26px] font-bold">{u.total.tokens.toLocaleString()}</div></Card>
         <Card className="border-transparent bg-gradient-to-br from-[#87a493] to-[#5d8169] p-5 text-white"><div className="text-[13px] text-white/85">AI calls</div>
           <div className="text-[26px] font-bold">{u.total.calls}</div><div className="text-xs text-white/75">answers reused from the cache cost nothing</div></Card>

@@ -31,7 +31,7 @@ revised confidence rating and repair of damaged DWG reader output.
 5. Ask R&D for holdout drawings: every accuracy number so far is in-sample.
 
 ## Decisions made
-- No new decision record this round (the tracker and download only read existing results). D-33 to D-35 earlier today.
+- D-36: confidence rating revised and damaged DWG reader output repaired (docs/DECISIONS.md). D-33 to D-35 earlier today.
 
 ## Open questions for the owner
 - Hidden parts (drawer box behind the face) and thin boards in grooves can still rate medium or low: the rating checks the

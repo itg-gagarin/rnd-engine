@@ -4,14 +4,15 @@
 # The log shows only run ids and status. Free on a public repository; on a private one it uses about 24 h of Actions minutes
 # a day, so switch to engine-run.yml (dispatch per run) when the repository becomes private.
 name: engine-poller
-# Always on (owner, 9 Dec 2026): one job at a time polls for up to 5 h 45 min; the schedule starts the next one, so a new
-# job is waiting whenever the last one ends. Note: polling keeps the Neon compute awake around the clock (free-plan compute).
+# Always on (owner, 9 Dec 2026): one job at a time polls for up to 5 h 40 min, then starts the next job itself (relay).
+# The schedule is only a backup: GitHub never ran it for this repository (no scheduled run at all, 9-10 Dec 2026). Note: polling keeps the Neon compute awake around the clock (free-plan compute).
 on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
+  actions: write          # each job starts the next one (GitHub never fired this repository's schedule, 9-10 Dec 2026)
 concurrency:
   group: engine-poller
   cancel-in-progress: false
@@ -64,3 +65,9 @@ jobs:
         run: |
           export LIBREDWG_HOME="$HOME/libredwg"
           timeout 20400 python -m ladder.platform_worker --poll --interval 5 || [ $? -eq 124 ]
+      - name: Start the next worker (a relay, so one is always on)
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run engine-poller.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" && echo "next worker queued"
+

@@ -75,6 +75,9 @@ export function stepStates(events: EngineStep[], runStatus: string, agent: boole
   return { flow, st, at, secs, since };
 }
 
+const STUCK = (sec: number) => `Nobody has taken this costing for ${Math.floor(sec / 60)} min: the engine worker is probably off. `
+  + 'An admin starts it in GitHub > Actions > engine-poller > Run workflow; this costing then starts within about 2 minutes (no need to upload again).';
+
 export function RunProgress({ events, runStatus, agent, startedAt, note }: {
   events: EngineStep[]; runStatus: string; agent: boolean; startedAt?: string | null; note?: string | null;
 }) {
@@ -90,7 +93,9 @@ export function RunProgress({ events, runStatus, agent, startedAt, note }: {
   useEffect(() => { if (!active) return; const t = setInterval(() => { setTick((x) => x + 1); setNow(Date.now()); }, 2600); return () => clearInterval(t); }, [active]);
   const words = current ? WORDS[current] : ['Waiting for the engine worker…', 'Warming up the DWG reader…', 'Fetching the drawing…'];
   const elapsed = startedAt ? Math.max(0, Math.round((now - new Date(startedAt).getTime()) / 1000)) : null;
-  const heading = runStatus === 'queued' ? 'Waiting for the engine' : active ? STEP[current || 'extract'].label
+  // queued for more than 2 minutes: no worker is taking runs (owner, 10 Dec 2026: 15 minutes at 0 % with no explanation)
+  const stuck = runStatus === 'queued' && elapsed != null && elapsed > 120;
+  const heading = runStatus === 'queued' ? (stuck ? 'No engine worker is running' : 'Waiting for the engine') : active ? STEP[current || 'extract'].label
     : runStatus === 'done' ? 'Costing finished' : runStatus === 'blocked' ? `Stopped at ${current ? STEP[current].label : 'a step'}` : `Failed at ${current ? STEP[current].label : 'a step'}`;
   const tag = runStatus === 'done' ? 'Done' : runStatus === 'blocked' ? 'Needs a person' : runStatus === 'failed' ? 'Failed' : 'Hold on';
 
@@ -123,7 +128,7 @@ export function RunProgress({ events, runStatus, agent, startedAt, note }: {
       </div>
       {showList && (
         <div className="-mt-5 rounded-t-[28px] bg-card px-7 pt-6 pb-6">
-          <StepList flow={flow} st={st} at={at} secs={secs} since={since} now={now} agent={agent} icon={icon} note={runStatus === 'queued' ? note : null} />
+          <StepList flow={flow} st={st} at={at} secs={secs} since={since} now={now} agent={agent} icon={icon} note={runStatus === 'queued' ? (stuck ? STUCK(elapsed!) : note) : null} />
         </div>
       )}
     </Card>

@@ -15,6 +15,13 @@ A costing can be paused, resumed and cancelled. On the synthetic test drawing, t
 - price −10 % vs R&D (the hand-written parts file gets −6.5 %).
 
 ## Done this session (10 Dec)
+- Latest (D-33):
+  - R&D sizing rules switch (product setting, studio start, costing page, product page);
+  - "vs drawing" and "vs R&D" scores, and an Accuracy card on the dashboard;
+  - supplier master data (Standards) with a Supplier dropdown that keeps None;
+  - the 18.17 USD of earlier live trials loaded into the platform's AI spend;
+  - Standards form overlap fixed.
+  All pushed to production (deploy READY, worker on the new code).
 - Worker:
   - GitHub never ran the schedule, so the worker now restarts itself (relay);
   - it hands over to a fresh job when new code is pushed;
@@ -55,6 +62,7 @@ A costing can be paused, resumed and cancelled. On the synthetic test drawing, t
 - D-28 flow, D-29 draft check, D-30 finishing/hardware/veneer, D-31 pause, D-32 target about 90 % breakdown and sizing (all in docs/DECISIONS.md).
 
 ## Open questions for the owner
+- The supplier is stored and shown, but prices do not use it yet. Should a supplier choose its own price book?
 - Did the costings that stopped quickly use the synthetic test drawing, or another DWG? With the new code, a drawing that may not go to the AI says so.
 - Who reviews pull requests? This branch is production.
 

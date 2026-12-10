@@ -62,3 +62,14 @@ class BuilderTextTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TotalsTest(unittest.TestCase):
+    def test_a_cell_error_in_the_totals_is_read_as_empty_never_as_text(self):
+        import openpyxl
+        from ladder.run_product import read_totals
+        d = tempfile.mkdtemp(); x = os.path.join(d, 'm.xlsx')
+        wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Tgl - Ket'
+        ws['W278'] = 55.04761; ws['W288'] = '#VALUE!'; ws['W283'] = 'n/a'; wb.save(x)
+        t = read_totals(x)
+        self.assertEqual((t['dm'], t['selling'], t['price'], t['added']), (55.0476, None, None, None))

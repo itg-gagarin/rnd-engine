@@ -62,6 +62,24 @@ describe('accuracy tracker', () => {
   });
 });
 
+describe('text where a number is stored', () => {
+  it('a costing whose MBF price is a cell error does not break the lists (owner, 10 Dec 2026)', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const p = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'NI1.dwg' } })).data.product;
+    await upload(c, p.id, 'dwg', 'NI1.dwg', Buffer.alloc(10, 1));
+    const run = (await call('POST', `/api/products/${p.id}/runs`, { cookie: c, body: { until: 0 } })).data.run;
+    await db().query("UPDATE run SET status = 'done', summary = $2 WHERE id = $1", [run.id, JSON.stringify({
+      stages: { '5 cost': { totals: { selling: '#VALUE!', dm: '#N/A' } } }, vs_drawing: { score: 'x', lines_explained: 50 } })]);
+    const r = await call('GET', '/api/studio/recent', { cookie: c });
+    expect(r.status).toBe(200);
+    expect(r.data.costings[0]).toMatchObject({ run_id: run.id, selling: null, dm: null, vs_drawing: null });
+    const a = await call('GET', '/api/studio/accuracy', { cookie: c });
+    expect(a.status).toBe(200);
+    expect(a.data.runs).toEqual([]);                                     // no usable vs drawing score: not plotted
+    expect((await call('GET', '/api/compare', { cookie: c })).status).toBe(200);
+  });
+});
+
 describe('studio buyer detection', () => {
   it('detects the buyer table and price book from the file name; can be overridden or switched off', async () => {
     const c = cookieFor(await addUser('admin'));

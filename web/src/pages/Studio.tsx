@@ -49,7 +49,8 @@ function Spend({ calls }: { calls: LlmCall[] }) {
   );
 }
 
-const usd = (v: number | null | undefined, d = 2) => (v == null ? '-' : `${v.toFixed(d)}`);
+// a stored value can be text (an MBF cell error such as "#VALUE!"): only real numbers are formatted, anything else shows '-'
+const usd = (v: unknown, d = 2) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '-');
 const lvKey = (l: Level | null) => (l === 'not checked' ? 'nc' : l || 'nc');
 
 async function readJson<T>(outputs: StoredFile[], name: string): Promise<T | null> {
@@ -183,17 +184,17 @@ export function Studio({ me }: { me: Me }) {
           <span><Badge variant={STATUS_BADGE[run.status] || 'secondary'}>{STATUS_TEXT[run.status] || run.status}</Badge></span>
           <span className="text-xs text-muted-foreground">{[run.summary?.buyer_table?.replace(/\.json$/, ''), run.summary?.supplier, run.summary?.rnd_sizing === false ? 'drawn sizes' : null].filter(Boolean).join(' · ') || 'no buyer table'}</span>
         </Card>
-        <Card className="p-5"><div className="text-[13px] text-muted-foreground">Direct material</div><div className="text-[22px] font-bold tracking-tight">{totals ? `$${usd(totals.dm)}` : '-'}</div><div className="text-xs text-muted-foreground">per piece</div></Card>
+        <Card className="p-5"><div className="text-[13px] text-muted-foreground">Direct material</div><div className="text-[22px] font-bold tracking-tight">{usd(totals?.dm) === '-' ? '-' : `$${usd(totals?.dm)}`}</div><div className="text-xs text-muted-foreground">per piece</div></Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">AI spend</div><div className="text-[22px] font-bold tracking-tight">{spendUsd ? `$${spendUsd.toFixed(3)}` : '-'}</div><div className="text-xs text-muted-foreground">{spendTok ? `${Math.round(spendTok / 1000)}k tokens` : run.use_llm ? 'none yet' : 'no AI'}</div></Card>
         <Card className="border-transparent bg-gradient-to-br from-[#87a493] to-[#5d8169] p-5 text-white"><div className="text-[13px] text-white/85">Factory selling price</div>
-          <div className="text-[26px] font-bold tracking-tight">{totals ? `$${usd(totals.selling)}` : '-'}</div><div className="text-xs text-white/75">USD per piece</div></Card>
+          <div className="text-[26px] font-bold tracking-tight">{usd(totals?.selling) === '-' ? '-' : `$${usd(totals?.selling)}`}</div><div className="text-xs text-white/75">USD per piece</div></Card>
       </div>
       {!active && run.status !== 'paused' && (
         <div className="grid gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))_minmax(0,1.2fr)]">
           <Card className="p-5">
             <div className="text-[13px] text-muted-foreground">vs drawing</div>
-            <div className="text-[26px] font-bold tracking-tight">{vsD ? `${vsD.score} %` : '-'}</div>
-            <div className="text-xs text-muted-foreground">{vsD ? `lines ${vsD.lines_explained} % · parts ${vsD.parts_backed} %` : 'not checked'}</div>
+            <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
+            <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `lines ${vsD.lines_explained} % · parts ${vsD.parts_backed} %` : 'not checked'}</div>
           </Card>
           <Card className="p-5">
             <div className="text-[13px] text-muted-foreground">vs R&amp;D</div>
@@ -219,6 +220,13 @@ export function Studio({ me }: { me: Me }) {
         <Button asChild variant="ghost"><Link to={`/runs/${run.id}`} className="!text-foreground">Run details →</Link></Button>
       </div>}
       {error && <div className="blockbar failed !mb-0"><span>{error}</span></div>}
+      {(() => {        // the MBF had formula errors: say where, prices that depend on them are not reliable (owner, 10 Dec 2026)
+        const c5 = run.summary?.stages?.['5 cost'];
+        const n = typeof c5?.formula_errors === 'number' ? c5.formula_errors : 0;
+        if (!n) return null;
+        const at = Object.entries((c5.errors_at || {}) as Record<string, unknown[]>).map(([t, l]) => `${t} at ${(l || []).slice(0, 5).join(', ')}`).join('; ');
+        return <div className="rounded-2xl border border-[#ecc4bd] bg-[#fbefec] px-4 py-3 text-sm"><b>The MBF has {n} formula error{n > 1 ? 's' : ''}</b>{at ? ` (${at})` : ''}: prices that depend on them are not reliable. Open the MBF to see the cells.</div>;
+      })()}
       {draft && (
         <Card className="flex flex-wrap items-center gap-3 border-[#ead9b3] bg-[#fbf6ea] p-4">
           <span className="grid size-10 place-items-center rounded-full bg-[#f3e4c2] text-[#94650f]"><Bot className="size-5" /></span>

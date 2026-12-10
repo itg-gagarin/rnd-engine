@@ -26,9 +26,10 @@ interface C { totals: Record<string, { label: string; engine: number | null; man
   parts: P[]; missing: P[]; extra: { engine: string; cost_engine: number | null }[]; biggest: P[]; sheet: string;
   by_confidence?: Record<string, { paired: number; exact: number }> }
 
-const money = (v: number | null | undefined, d = 2) => (v == null ? '-' : `$${v.toFixed(d)}`);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);   // stored values can be text ("#VALUE!")
+const money = (v: unknown, d = 2) => (isNum(v) ? `$${v.toFixed(d)}` : '-');
 const pct = (v: number | null | undefined) => (v == null ? '-' : `${Math.round(v * 100)} %`);
-const signed = (v: number | null | undefined) => (v == null ? '-' : `${v > 0 ? '+' : ''}${v.toFixed(2)}`);
+const signed = (v: unknown) => (isNum(v) ? `${v > 0 ? '+' : ''}${v.toFixed(2)}` : '-');
 
 interface Costing { product_id: number; code: string; run_id: number | null; status: string | null; selling: number | null; created_at: string | null }
 
@@ -211,7 +212,7 @@ export function Compare() {
             <div className="grid gap-1.5 text-sm">
               {Object.entries(c.summary).filter(([, v]) => v.engine || v.manual).map(([k, v]) => (
                 <div key={k} className="grid grid-cols-[1fr_auto_auto] gap-3"><span className="truncate text-muted-foreground">{v.label}</span>
-                  <span className="font-mono">{v.engine?.toFixed(2) ?? '-'} / {v.manual?.toFixed(2) ?? '-'}</span>
+                  <span className="font-mono">{isNum(v.engine) ? v.engine.toFixed(2) : '-'} / {isNum(v.manual) ? v.manual.toFixed(2) : '-'}</span>
                   <span className={cn('w-14 text-right font-mono', (v.diff || 0) < 0 ? 'text-[#a8392d]' : 'text-[#2f6b45]')}>{signed(v.diff)}</span></div>
               ))}
             </div>

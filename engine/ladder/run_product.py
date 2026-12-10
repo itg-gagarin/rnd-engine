@@ -388,7 +388,12 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         subprocess.run([sys.executable, MBF.RECALC, xl, '200'], capture_output=True, text=True)
     REP.write(os.path.join(out, 'ladder_report.xlsx'), {'run': dict(res=dict(r5, log=log_all, open=flags), score=None, inv=inv, recalc=rc)})
     json.dump(dict(log=log_all, flags=flags, dual=dual), open(os.path.join(out, 'changes.json'), 'w'), indent=1, default=str)
-    done('5 cost', recalc=rc.get('status'), formula_errors=rc.get('total_errors'), totals=totals, flags=len(flags), rule_changes=len(log_all))
+    errors_at = {t: (e.get('locations') or [])[:8] for t, e in (rc.get('error_summary') or {}).items()}
+    if rc.get('total_errors'):                             # where the MBF went wrong, so a person (or the maintainer) can look
+        where = '; '.join(f"{t} at {', '.join(map(str, locs))}" for t, locs in errors_at.items())
+        flags.append(dict(code='M1', sev='FLAG', part='', rule='MBF recalculation', conf='High', change={},
+                          msg=f"The MBF has {rc['total_errors']} formula errors ({where}): prices that depend on them are not reliable"))
+    done('5 cost', recalc=rc.get('status'), formula_errors=rc.get('total_errors'), errors_at=errors_at, totals=totals, flags=len(flags), rule_changes=len(log_all))
     STU.write(out, final, views, segs, rec_parts, flags, log_all, checked=studio_checked, xlsx=xl)
     S['outputs'] = [f for f in sorted(os.listdir(out)) if os.path.isfile(os.path.join(out, f))]
 
@@ -430,7 +435,10 @@ def read_totals(xlsx, sheet='Tgl - Ket'):
     import openpyxl
     wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=True)
     ws = wb[sheet if sheet in wb.sheetnames else wb.sheetnames[0]]
-    return {k: (round(ws[c].value, 4) if isinstance(ws[c].value, (int, float)) else ws[c].value) for k, c in TOT.items()}
+    # a number, or None: a cell error ("#VALUE!", "#N/A") or text is never passed on as a price (owner, 10 Dec 2026:
+    # one such value broke every list on the platform); the cell errors themselves are recorded by the costing stage
+    num = lambda v: round(v, 4) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    return {k: num(ws[c].value) for k, c in TOT.items()}
 
 
 def summary_md(S):

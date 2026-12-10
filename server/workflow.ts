@@ -6,7 +6,7 @@
 //  - compare: a manual costing (R&D's MBF workbook) is compared with a finished run's parts and MBF in a run of its own
 //  - usage: Claude's tokens and USD per agent (task), per run and per day, from the usage log (no prompt text, D-15)
 import { audit } from './audit.js';
-import { db, tx } from './db.js';
+import { db, tx, jnum } from './db.js';
 import { dispatchRun } from './dispatch.js';
 import { checkJson, storeBytes } from './files.js';
 import { HttpError } from './http.js';
@@ -120,9 +120,9 @@ export async function startCompare(actor: User, runId: number, body: Record<stri
 export async function listCompares() {
   const r = await db().query(
     `SELECT r.id::int, r.status, r.created_at, r.source_run_id::int, p.code, p.id::int AS product_id, r.error,
-            (r.summary->'totals'->'selling'->>'engine')::float AS engine_selling, (r.summary->'totals'->'selling'->>'manual')::float AS manual_selling,
-            (r.summary->'totals'->'selling'->>'diff_pct')::float AS diff_pct, (r.summary->'score'->>'part')::float AS part_score,
-            (r.summary->'score'->>'identified')::float AS identified, s.use_llm AS source_used_claude
+            ${jnum("r.summary->'totals'->'selling'->'engine'")} AS engine_selling, ${jnum("r.summary->'totals'->'selling'->'manual'")} AS manual_selling,
+            ${jnum("r.summary->'totals'->'selling'->'diff_pct'")} AS diff_pct, ${jnum("r.summary->'score'->'part'")} AS part_score,
+            ${jnum("r.summary->'score'->'identified'")} AS identified, s.use_llm AS source_used_claude
        FROM run r JOIN product p ON p.id = r.product_id LEFT JOIN run s ON s.id = r.source_run_id
       WHERE r.kind = 'compare' AND r.deleted_at IS NULL ORDER BY r.id DESC LIMIT 100`);
   return r.rows;

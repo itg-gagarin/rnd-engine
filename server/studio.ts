@@ -6,7 +6,7 @@
 //  - the buyer table and price book are detected from the file name (e.g. "BJS - ..."), or chosen on the drop screen
 //    ("none" = no buyer table: Tier 2 rules only flag). They change the price, so the screen always shows them.
 import { audit } from './audit.js';
-import { db, tx } from './db.js';
+import { db, tx, jnum } from './db.js';
 import { checkJson, storeBytes } from './files.js';
 import { HttpError } from './http.js';
 import { createProduct } from './products.js';
@@ -41,9 +41,9 @@ export async function recent(limit = 40) {
   const r = await db().query(
     `SELECT p.id::int AS product_id, p.code, p.created_at AS product_created,
             r.id::int AS run_id, r.status, r.blocked_reason, r.created_at, r.finished_at,
-            (r.summary->'stages'->'5 cost'->'totals'->>'selling')::float AS selling,
-            (r.summary->'vs_drawing'->>'score')::float AS vs_drawing, p.rnd_sizing, p.supplier,
-            (r.summary->'stages'->'5 cost'->'totals'->>'dm')::float AS dm
+            ${jnum("r.summary->'stages'->'5 cost'->'totals'->'selling'")} AS selling,
+            ${jnum("r.summary->'vs_drawing'->'score'")} AS vs_drawing, p.rnd_sizing, p.supplier,
+            ${jnum("r.summary->'stages'->'5 cost'->'totals'->'dm'")} AS dm
        FROM product p
        LEFT JOIN LATERAL (SELECT * FROM run WHERE product_id = p.id AND deleted_at IS NULL AND kind = 'cost' ORDER BY id DESC LIMIT 1) r ON true
       WHERE p.deleted_at IS NULL
@@ -98,23 +98,23 @@ export async function acceptDraft(actor: User, runId: number) {
  *    T, W, L agree, material, part = all five fields agree, all 0-100; price difference in %.
  *  Nothing is stored for it: it reads the runs' own summaries, so old runs are in it too. */
 export async function accuracy(limit = 300) {
-  const pct = (path: string) => `round(((${path})::float * 100)::numeric, 1)::float`;
+  const pct = (path: string) => `round((${jnum(path)} * 100)::numeric, 1)::float`;
   const runs = (await db().query(
     `SELECT r.id::int AS run_id, p.id::int AS product_id, p.code, r.created_at, r.use_llm, p.rnd_sizing,
-            (r.summary->'vs_drawing'->>'score')::float AS vs_drawing,
-            (r.summary->'vs_drawing'->>'lines_explained')::float AS lines_explained,
-            (r.summary->'vs_drawing'->>'parts_backed')::float AS parts_backed
+            ${jnum("r.summary->'vs_drawing'->'score'")} AS vs_drawing,
+            ${jnum("r.summary->'vs_drawing'->'lines_explained'")} AS lines_explained,
+            ${jnum("r.summary->'vs_drawing'->'parts_backed'")} AS parts_backed
        FROM run r JOIN product p ON p.id = r.product_id
-      WHERE r.kind = 'cost' AND r.deleted_at IS NULL AND p.deleted_at IS NULL AND r.summary->'vs_drawing'->>'score' IS NOT NULL
+      WHERE r.kind = 'cost' AND r.deleted_at IS NULL AND p.deleted_at IS NULL AND ${jnum("r.summary->'vs_drawing'->'score'")} IS NOT NULL
       ORDER BY r.id DESC LIMIT $1`, [limit])).rows.reverse();
   const compares = (await db().query(
     `SELECT r.id::int AS compare_id, r.source_run_id::int AS run_id, p.id::int AS product_id, p.code, r.created_at,
-            ${pct("r.summary->'score'->>'identified'")} AS breakdown, ${pct("r.summary->'score'->>'size'")} AS sizing,
-            ${pct("r.summary->'score'->>'mat'")} AS material, ${pct("r.summary->'score'->>'part'")} AS part,
-            (r.summary->'totals'->'selling'->>'diff_pct')::float AS price_diff_pct
+            ${pct("r.summary->'score'->'identified'")} AS breakdown, ${pct("r.summary->'score'->'size'")} AS sizing,
+            ${pct("r.summary->'score'->'mat'")} AS material, ${pct("r.summary->'score'->'part'")} AS part,
+            ${jnum("r.summary->'totals'->'selling'->'diff_pct'")} AS price_diff_pct
        FROM run r JOIN product p ON p.id = r.product_id
       WHERE r.kind = 'compare' AND r.status = 'done' AND r.deleted_at IS NULL AND p.deleted_at IS NULL
-        AND r.summary->'score'->>'identified' IS NOT NULL
+        AND ${jnum("r.summary->'score'->'identified'")} IS NOT NULL
       ORDER BY r.id DESC LIMIT $1`, [limit])).rows.reverse();
   return { runs, compares, target: 90 };
 }

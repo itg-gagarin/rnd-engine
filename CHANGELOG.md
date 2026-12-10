@@ -2,6 +2,7 @@
 Each entry says what users will notice.
 
 ## 1.13, 10 Dec 2026: confidence rating, damaged drawings
+- One costing with an error in its MBF totals no longer empties the dashboard list or crashes a page; the costing page names the MBF cells with errors.
 - A costing page no longer opens blank: if part of its data could not be prepared, the page says what and shows the rest; any page that fails shows the error and a Try again button.
 - **Confidence rating revised**: round or turned parts (bun feet) are judged by their outer box instead of a straight outline; a part whose size is written as a dimension on the drawing is high; open questions no longer lower the rating and show as "? n open" next to the part, listed under "Open for R&D".
 - A costing no longer fails at the MBF step with only "exit status 1": texts with hidden control characters are cleaned, a long AI breakdown is fitted into the form (repeated lines merged; hardware beyond the form's rows, 12 for buyers who cost hardware as added cost, combined into one "Other hardware" line with the same total), and any other problem shows its real message.

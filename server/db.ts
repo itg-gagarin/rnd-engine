@@ -29,3 +29,8 @@ export async function tx<T>(fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
     c.release();
   }
 }
+
+/** SQL for a number stored in a run's JSON summary: the number, or NULL when the value is missing or is not a number
+ *  (an MBF cell error such as "#VALUE!" once made one run's text break every list, owner 10 Dec 2026).
+ *  path is a jsonb expression, e.g. `r.summary->'vs_drawing'->'score'`. */
+export const jnum = (path: string) => `(CASE WHEN jsonb_typeof(${path}) = 'number' THEN (${path})::text::float END)`;

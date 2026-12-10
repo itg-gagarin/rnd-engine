@@ -99,6 +99,13 @@ class Checks(unittest.TestCase):
         b2, rep2 = DC.check(base, pb)
         self.assertEqual({p['id']: p for p in b2['parts']}['P39']['L'], 352)   # S04: skin 442 - 2 x 45
 
+    def test_an_unread_picture_stops_a_persons_file_but_is_a_question_on_an_ai_draft(self):
+        from ladder.checks import r0_notes
+        inv = dict(must_read=[], pictures=[dict(id='OLE1', png='x.png')])
+        self.assertEqual([f.sev for f in r0_notes(dict(parts=[], notes_ack={}), dict(inventory=inv))], ['BLOCK'])
+        f = r0_notes(dict(parts=[], notes_ack={}, drafted_from=dict(patterns=[])), dict(inventory=inv))
+        self.assertEqual([x.sev for x in f], ['FLAG']); self.assertIn('R&D to check', f[0].msg)
+
     def test_long_answers_are_streamed(self):
         p = G.load_prompt('drafter')
         self.assertGreater(G.Gateway().params(p, 'claude-opus-5-5', 'medium', 'q', [])['max_tokens'], G.MAX_TOKENS_NON_STREAMING)

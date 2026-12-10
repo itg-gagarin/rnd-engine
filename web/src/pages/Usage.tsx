@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
+import { SpendLine } from '../components/SpendLine';
 
 interface Agent { task: string; calls: number; cache_hits: number; input: number; cache_read: number; cache_write: number; output: number; tokens: number; cost_usd: number; avg_ms: number; problems: number }
 interface RunU { run_id: number; code: string; at: string; calls: number; tokens: number; cost_usd: number; by_agent: Record<string, number> }
@@ -32,7 +33,6 @@ export function Usage() {
   useEffect(() => { api<U>('/usage').then(setU).catch((e) => setError(e.message)); }, []);
   if (error) return <p className="error">{error}</p>;
   if (!u) return <p className="muted">Loading…</p>;
-  const maxDay = Math.max(...u.by_day.map((d) => d.cost_usd), 0.0001);
   return (
     <div className="grid gap-5">
       <div className="grid gap-5 sm:grid-cols-3">
@@ -48,11 +48,9 @@ export function Usage() {
         <CardContent className="pt-0">
           <DataTable rows={u.by_agent} rowKey={(a) => a.task} initialSort={{ key: 'usd', dir: 'desc' }} maxHeight={460} filterPlaceholder="Filter agents" empty="No AI call yet." cols={[
             { key: 'task', header: 'Agent', sort: (a) => a.task, text: (a) => `${a.task} ${AGENT_TEXT[a.task] || ''}`,
-              cell: (a) => <><b>{a.task}</b><div className="text-xs text-muted-foreground">{AGENT_TEXT[a.task] || ''}{a.problems ? ` · ${a.problems} declined / invalid / failed` : ''}</div></> },
+              cell: (a) => <><b>{a.task}</b>{a.problems ? <div className="text-xs text-muted-foreground">{a.problems} not answered</div> : null}</> },
             { key: 'calls', header: 'Calls', align: 'right', sort: (a) => a.calls, text: () => '', cell: (a) => <span className="font-mono">{a.calls}{a.cache_hits ? <span className="text-muted-foreground"> ({a.cache_hits} cached)</span> : ''}</span> },
-            { key: 'input', header: 'Input', align: 'right', sort: (a) => a.input, text: () => '', cell: (a) => <span className="font-mono">{a.input.toLocaleString()}</span> },
-            { key: 'cache', header: 'Cache read', align: 'right', sort: (a) => a.cache_read, text: () => '', cell: (a) => <span className="font-mono">{a.cache_read.toLocaleString()}</span> },
-            { key: 'output', header: 'Output', align: 'right', sort: (a) => a.output, text: () => '', cell: (a) => <span className="font-mono">{a.output.toLocaleString()}</span> },
+            { key: 'tokens', header: 'Tokens', align: 'right', sort: (a) => a.input + a.cache_read + a.output, text: () => '', cell: (a) => <span className="font-mono">{Math.round((a.input + a.cache_read + a.output) / 1000).toLocaleString()}k</span> },
             { key: 'ms', header: 'Avg time', align: 'right', sort: (a) => a.avg_ms, text: () => '', cell: (a) => <span className="font-mono">{a.avg_ms ? `${(a.avg_ms / 1000).toFixed(0)} s` : '-'}</span> },
             { key: 'usd', header: 'USD', align: 'right', sort: (a) => a.cost_usd, text: () => '', cell: (a) => <span className="font-mono">{usd(a.cost_usd)}</span> },
             { key: 'share', header: 'Share', align: 'right', text: () => '', cell: (a) => <span className="font-mono">{u.total.cost_usd ? `${Math.round((100 * a.cost_usd) / u.total.cost_usd)} %` : '-'}</span> },
@@ -77,16 +75,9 @@ export function Usage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Last 30 days</CardTitle><CardDescription>USD per day</CardDescription></CardHeader>
-          <CardContent className="grid gap-1.5">
-            {u.by_day.map((d) => (
-              <div key={d.day} className="grid grid-cols-[84px_1fr_64px] items-center gap-2 text-xs">
-                <span className="text-muted-foreground">{d.day}</span>
-                <span className="h-2.5 rounded-full bg-secondary"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(3, (100 * d.cost_usd) / maxDay)}%` }} /></span>
-                <span className="text-right font-mono">{usd(d.cost_usd)}</span>
-              </div>
-            ))}
-            {!u.by_day.length && <p className="text-sm text-muted-foreground">Nothing yet.</p>}
+          <CardHeader><CardTitle>AI spend per day</CardTitle><CardDescription>last 30 days, USD</CardDescription></CardHeader>
+          <CardContent>
+            <SpendLine days={u.by_day} />
           </CardContent>
         </Card>
       </div>

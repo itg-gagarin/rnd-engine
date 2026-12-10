@@ -15,9 +15,10 @@ export interface Col<T> {
 }
 
 export function DataTable<T>({ rows, cols, rowKey, initialSort, pageSizes = [10, 20, 50, 100], pageSize: ps0 = 10, filterPlaceholder = 'Filter…',
-  maxHeight = 560, onRowClick, rowClassName, groupBy, toolbar, empty = 'Nothing here yet.', className }: {
+  onRowClick, rowClassName, groupBy, toolbar, actions, card, empty = 'Nothing here yet.', className }: {
   rows: T[]; cols: Col<T>[]; rowKey: (row: T, i: number) => string | number; initialSort?: { key: string; dir: 'asc' | 'desc' };
   pageSizes?: number[]; pageSize?: number; filterPlaceholder?: string; maxHeight?: number | string; onRowClick?: (row: T) => void;
+  actions?: React.ReactNode; card?: boolean;
   rowClassName?: (row: T) => string | undefined; groupBy?: { key: (row: T) => string; label?: (group: string, rows: T[]) => React.ReactNode; defaultOpen?: boolean };
   toolbar?: React.ReactNode; empty?: string; className?: string;
 }) {
@@ -83,7 +84,7 @@ export function DataTable<T>({ rows, cols, rowKey, initialSort, pageSizes = [10,
   }
 
   return (
-    <div className={cn('dt grid gap-3', className)}>
+    <div className={cn('dt grid gap-3', card && 'rounded-2xl border border-border bg-card p-5 shadow-sm', className)}>
       <div className="flex flex-wrap items-center gap-2">
         <label className="!flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-xl border border-input bg-card px-3 sm:max-w-[320px]">
           <Search className="size-4 text-muted-foreground" />
@@ -92,8 +93,9 @@ export function DataTable<T>({ rows, cols, rowKey, initialSort, pageSizes = [10,
         </label>
         {toolbar}
         <span className="ml-auto text-xs text-muted-foreground">{sorted.length === rows.length ? `${rows.length} rows` : `${sorted.length} of ${rows.length} rows`}</span>
+        {actions}
       </div>
-      <div className="overflow-auto rounded-xl border border-border" style={{ maxHeight }}>
+      <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full border-separate border-spacing-0 text-sm">
           <thead>
             <tr>

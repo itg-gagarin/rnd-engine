@@ -185,7 +185,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     # the run used to fall into the person-reads-the-notes route and looked "stuck at the planner")
     if bom is None and not J.get('key_numbers') and gw is not None and inv and ST.get('llm', 'agents') and not drawing_allowed(dwg_sha):
         mark('2 readers (Claude)'); mark('2 readers (Claude)', 'stopped')
-        S['blocked'] = ('AI reading of buyer drawings is off until the DX lead approves it (llm.send_drawing_content, D-02). '
+        S['blocked'] = ('AI reading of buyer drawings is off until the DX lead approves it (setting llm.send_drawing_content). '
                         'Add the parts file to cost this drawing without AI.')
         return finish()
     # ---------------- steps 3-4 (D-14): no parts file, but key numbers -> parts from the template; rules size them below
@@ -229,7 +229,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         done('5c check the draft (code)', fixed=len(dc['fixed']), not_costed=len(dc['not_costed']))
         json.dump(dict(views=views), open(os.path.join(out, 'views_draft.json'), 'w'), indent=1)
     if bom is None and not J.get('key_numbers') and gw is not None and ST.get('llm', 'agents') and not drawing_allowed(dwg_sha):
-        S['blocked'] = ('no parts file: drafting the breakdown with Claude (D-20) sends the drawing to Claude, which is off '
+        S['blocked'] = ('no parts file: drafting the breakdown with the AI sends the drawing to Claude, which is off '
                         '(llm.send_drawing_content, D-02 amendment waiting for the DX lead) - upload a parts file instead')
         return finish()
     if bom is None and gw is not None and inv:

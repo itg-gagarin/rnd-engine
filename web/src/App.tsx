@@ -121,7 +121,7 @@ export function App() {
             )}
           </header>
           {me.authMode === 'dummy' && (
-            <div className="banner mb-5">Shared test login: anyone with the password can open every costing here (D-34).</div>
+            <div className="banner mb-5">Shared test login: anyone with the password can open every costing here.</div>
           )}
           {/* phones: the sidebar becomes a row of icons */}
           <nav className="mb-4 flex gap-1 overflow-x-auto rounded-2xl bg-card p-1.5 md:hidden">

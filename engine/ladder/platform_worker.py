@@ -315,6 +315,22 @@ def record_trial_spend(conn, path=None):
     return n
 
 
+def requeue(conn, run_id):
+    """Run again from GitHub Actions (engine-requeue.yml): the same as the Run again button - a new costing of the same product with
+    the same input files and options; the AI answers already paid for are reused from the answer cache."""
+    r = conn.execute("SELECT product_id, until_stage, input_files, use_llm, created_by, kind FROM run WHERE id = %s AND deleted_at IS NULL", (run_id,)).fetchone()
+    if not r: raise SystemExit(f'run {run_id} does not exist')
+    if r[5] != 'cost': raise SystemExit(f'run {run_id} is not a costing')
+    busy = conn.execute("SELECT id FROM run WHERE product_id = %s AND status IN ('queued', 'running') AND deleted_at IS NULL", (r[0],)).fetchone()
+    if busy: raise SystemExit(f'run {busy[0]} of the same product is still waiting or running')
+    new = conn.execute("""INSERT INTO run (product_id, until_stage, input_files, use_llm, kind, created_by, updated_by, dispatch_note)
+                          VALUES (%s, %s, %s, %s, 'cost', %s, %s, 'Queued again from GitHub Actions (engine-requeue).') RETURNING id""",
+                       (r[0], r[1], json.dumps(r[2]), r[3], r[4], r[4])).fetchone()[0]
+    conn.execute("INSERT INTO audit_log (action, entity, entity_id, after) VALUES ('run.rerun', 'run', %s, %s)",
+                 (new, json.dumps(dict(source_run=run_id, by='engine-requeue workflow'))))
+    return new
+
+
 def worker_name():
     if os.environ.get('GITHUB_RUN_ID'): return f"github-actions run {os.environ['GITHUB_RUN_ID']}"
     return f'worker on {socket.gethostname()}'
@@ -324,8 +340,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--run-id', type=int); ap.add_argument('--poll', action='store_true'); ap.add_argument('--once', action='store_true')
     ap.add_argument('--interval', type=int, default=10, help='seconds between looks for queued runs (with --poll)')
+    ap.add_argument('--requeue', type=int, help='queue a costing again with the same files (Run again, from GitHub Actions)')
     ap.add_argument('--stop-file', help='with --poll: stop between runs once this file exists (new engine code: the next job takes over)')
     a = ap.parse_args(argv)
+    if a.requeue:
+        conn = connect(); print(f'run {a.requeue} queued again as run {requeue(conn, a.requeue)}', flush=True); return 0
     if not a.run_id and not a.poll: ap.error('give --run-id N or --poll')
     conn = connect()
     if a.poll:

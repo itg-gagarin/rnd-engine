@@ -49,12 +49,19 @@ def r0_notes(b, ctx):
     inv = ctx.get('inventory')
     if not inv: return [Finding('A0', 'BLOCK', 'No DWG inventory: run ladder.inventory on the DWG first')]
     out = []
+    # A person's parts file is stopped until every note and picture is acknowledged. An AI draft is a proposal a person accepts
+    # (D-20): what it did not acknowledge becomes a question for R&D and the draft is still costed (live 10 Dec 2026: a real
+    # drawing's embedded picture stopped the whole AI costing).
+    draft = bool(b.get('drafted_from'))
+    sev = 'FLAG' if draft else 'BLOCK'
     for n in inv['must_read']:
         if n['id'] not in b.get('notes_ack', {}):
-            out.append(Finding('A0', 'BLOCK', f"Note {n['id']} not acknowledged: {n['text'][:90]!r}", rule='A0 read every note'))
+            out.append(Finding('A0', sev, (f"R&D to check note {n['id']} (the AI draft did not use it): {n['text'][:90]!r}" if draft
+                                           else f"Note {n['id']} not acknowledged: {n['text'][:90]!r}"), rule='A0 read every note'))
     for p in inv['pictures']:
         if p['id'] not in b.get('notes_ack', {}):
-            out.append(Finding('A0', 'BLOCK', f"Embedded picture {p['id']} not read ({p.get('png', '')}) - pictures can carry notes (NI2: hardware, finish, knob)", rule='A0 read every picture'))
+            out.append(Finding('A0', sev, (f"R&D to check embedded picture {p['id']}: the AI draft did not read it (it can carry hardware, finish or knob notes)" if draft
+                                           else f"Embedded picture {p['id']} not read - pictures can carry notes (NI2: hardware, finish, knob)"), rule='A0 read every picture'))
     if not out: out.append(Finding('A0', 'PASS', f"{len(inv['must_read'])} must-read notes and {len(inv['pictures'])} pictures acknowledged"))
     return out
 

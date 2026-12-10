@@ -258,7 +258,7 @@ function ClaudeCard({ calls, usage }: { calls: LlmCall[]; usage?: { tokens: numb
       <b className="text-base">AI tokens, cost and time per call</b>
       {notSent ? (
         <p className="muted">No call was made. Either nothing needed asking, the API key is not set, or sending drawing content is off
-          (setting <code>llm.send_drawing_content</code>, D-02). The stages table says which.</p>
+          The steps say which.</p>
       ) : (
         <>
           <p>{calls.length} {calls.length === 1 ? 'question' : 'questions'} · {calls.filter((c) => c.cache_hit).length} answered from the cache · {tokens.toLocaleString()} tokens · <b>{cost.toFixed(4)} USD</b>

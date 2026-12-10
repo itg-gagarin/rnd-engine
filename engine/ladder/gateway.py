@@ -275,7 +275,7 @@ class Gateway:
         model, effort = self._model_effort(simple, task)
         base = dict(stage=stage, task=task, prompt_version=prompt['version'], model=model)
         if (images or drawing_content) and not drawing_allowed((key_inputs or {}).get('dwg') if isinstance(key_inputs, dict) else None):
-            return Answer('not_sent', note='sending drawing content to Claude is off (llm.send_drawing_content, D-02 amendment): a person reads it')
+            return Answer('not_sent', note='sending drawing content to Claude is off (setting llm.send_drawing_content): a person reads it')
         k = self.key(task, prompt, model, effort, question, key_inputs, images)
         if ST.get('llm', 'cache_answers'):
             hit = self.store.get(k)

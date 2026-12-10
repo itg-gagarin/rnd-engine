@@ -25,7 +25,7 @@ export function Admin() {
         <h3>Database space</h3>
         <div className="meter"><span className={s.warn ? 'warn' : ''} style={{ width: `${Math.min(100, pct)}%` }} /></div>
         <p>{size(s.used_bytes)} of {size(s.limit_bytes)} used ({pct}%).{' '}
-          {s.warn ? <b className="error">Over {Math.round(100 * s.warn_share)}%: delete old products or files, or move to a larger plan (D-12).</b>
+          {s.warn ? <b className="error">Over {Math.round(100 * s.warn_share)}%: delete old products or files, or move to a larger plan.</b>
                   : <span className="muted">Warning at {Math.round(100 * s.warn_share)}%. The limit is the DB_STORAGE_LIMIT_MB setting: check it against the Neon dashboard.</span>}</p>
         <DataTable rows={s.files} rowKey={(f) => f.kind} initialSort={{ key: 'bytes', dir: 'desc' }} maxHeight={320} empty="No files yet." cols={[
           { key: 'kind', header: 'Kind of file', sort: (f) => f.kind, cell: (f) => f.kind },
@@ -48,10 +48,10 @@ export function Admin() {
             { key: 'usd', header: 'USD', align: 'right', sort: (x) => x.cost_usd, text: () => '', cell: (x) => x.cost_usd.toFixed(4) },
           ]} />
         )}
-        <p className="muted">Prices from engine/standards/llm_prices.json. No prompt or answer text is stored (D-15).</p>
+        <p className="muted">Prices from engine/standards/llm_prices.json. No prompt or answer text is stored.</p>
       </div>
       <h3>Runs waiting or running for more than {d.stuck_minutes} minutes</h3>
-      <DataTable rows={d.stuck} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={360}
+      <DataTable card rows={d.stuck} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={360}
         empty="None. (If runs wait here, no worker is taking them: check the GitHub Actions secrets or start a poll worker.)" cols={[
           { key: 'run', header: 'Run', sort: (r) => r.id, text: (r) => `Run ${r.id}`, cell: (r) => <Link to={`/runs/${r.id}`}>Run {r.id}</Link> },
           { key: 'code', header: 'Product', sort: (r) => r.code, cell: (r) => r.code },
@@ -59,7 +59,7 @@ export function Admin() {
           { key: 'note', header: 'Note', text: (r) => r.dispatch_note || '', cell: (r) => <span className="muted">{r.dispatch_note}</span> },
         ]} />
       <h3>Failed runs, last 7 days</h3>
-      <DataTable rows={d.failed} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={360} empty="None." cols={[
+      <DataTable card rows={d.failed} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={360} empty="None." cols={[
         { key: 'run', header: 'Run', sort: (r) => r.id, text: (r) => `Run ${r.id}`, cell: (r) => <Link to={`/runs/${r.id}`}>Run {r.id}</Link> },
         { key: 'code', header: 'Product', sort: (r) => r.code, cell: (r) => r.code },
         { key: 'error', header: 'What went wrong', text: (r) => r.error || '', cell: (r) => r.error },

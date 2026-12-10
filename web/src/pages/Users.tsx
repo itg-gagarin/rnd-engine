@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type Me } from '../api';
 import { DataTable, type Col } from '@/components/ui/data-table';
+import { Modal } from '@/components/ui/modal';
+import { Button } from '@/components/ui/button';
+import { UserPlus } from 'lucide-react';
 
 interface Person { id: number; email: string; name: string; role: string }
 interface RoleOpt { value: string; label: string }
@@ -11,6 +14,7 @@ export function Users({ me }: { me: Me }) {
   const [error, setError] = useState('');
   const [form, setForm] = useState({ email: '', name: '', role: 'admin' });
   const manage = me.permissions.includes('users.manage');
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -27,7 +31,7 @@ export function Users({ me }: { me: Me }) {
 
   const add = (e: FormEvent) => {
     e.preventDefault();
-    act(async () => { await api('/users', { method: 'POST', body: form }); setForm({ email: '', name: '', role: form.role }); });
+    act(async () => { await api('/users', { method: 'POST', body: form }); setForm({ email: '', name: '', role: form.role }); setAdding(false); });
   };
 
   const cols: Col<Person>[] = [
@@ -47,18 +51,18 @@ export function Users({ me }: { me: Me }) {
   return (
     <section>
       {error && <p className="error">{error}</p>}
-      <DataTable rows={people} cols={cols} rowKey={(p) => p.id} initialSort={{ key: 'name', dir: 'asc' }} filterPlaceholder="Filter name, email or role" empty="No people yet." />
-      {manage && (
-        <form className="card row" onSubmit={add}>
-          <strong>Add a person</strong>
-          <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <input placeholder="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-            {roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-          </select>
-          <button type="submit">Add</button>
+      <DataTable card rows={people} cols={cols} rowKey={(p) => p.id} initialSort={{ key: 'name', dir: 'asc' }} filterPlaceholder="Filter people" empty="No people yet."
+        actions={manage ? <Button onClick={() => setAdding(true)}><UserPlus />Add person</Button> : undefined} />
+      <Modal open={adding} onClose={() => setAdding(false)} title="Add a person">
+        <form className="grid gap-3" onSubmit={add}>
+          <label className="grid gap-1 !text-xs">Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
+          <label className="grid gap-1 !text-xs">Email<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
+          <label className="grid gap-1 !text-xs">Role<select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+            {roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
+          {error && <p className="error !m-0">{error}</p>}
+          <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit">Add</Button></div>
         </form>
-      )}
+      </Modal>
     </section>
   );
 }

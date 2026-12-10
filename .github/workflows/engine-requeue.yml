@@ -1,0 +1,28 @@
+# Run a costing again from GitHub (the same as the Run again button on the costing page): a new costing of the same product
+# with the same files. The AI answers already paid for are reused from the answer cache. Needs ENGINE_DATABASE_URL.
+name: engine-requeue
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: the run number to cost again (shown on the costing page, "run N")
+        required: true
+permissions:
+  contents: read
+jobs:
+  requeue:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q "psycopg[binary]"
+      - name: Queue it again
+        working-directory: engine
+        env:
+          DATABASE_URL: ${{ secrets.ENGINE_DATABASE_URL }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "run_id must be a number"; exit 1; }
+          python -m ladder.platform_worker --requeue "$RUN_ID"

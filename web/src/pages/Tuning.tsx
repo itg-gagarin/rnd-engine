@@ -23,6 +23,9 @@ const GROUP: Record<string, [string, string]> = {
   gate: ['Merge gate', 'How much a change may lower the scores before it is refused'],
 };
 
+// decision numbers (D-12 ...) are for the decision log, not the screen
+const plain = (t: string) => t.replace(/\s*\((?:[^()]*?[;,]\s*)?D-\d+[^()]*\)/g, '').replace(/[;,]?\s*\bD-\d+\b/g, '');
+
 export function Tuning() {
   const [d, setD] = useState<Data | null>(null);
   const [edit, setEdit] = useState<Record<string, string>>({});
@@ -63,7 +66,7 @@ export function Tuning() {
           <DataTable rows={Object.entries(keys).map(([k, spec]) => ({ k, spec, n: `${sec}.${k}` }))} rowKey={(r) => r.n} pageSize={20} maxHeight={480}
             filterPlaceholder="Filter settings" rowClassName={(r) => (changed.some(([c]) => c === r.n) ? 'changed' : undefined)} cols={[
               { key: 'k', header: 'Setting', sort: (r) => r.k, cell: (r) => <span className="mono">{r.k}</span> },
-              { key: 'meaning', header: 'Meaning', sort: (r) => r.spec.meaning, cell: (r) => r.spec.meaning },
+              { key: 'meaning', header: 'Meaning', sort: (r) => r.spec.meaning, cell: (r) => plain(r.spec.meaning) },
               { key: 'range', header: 'Safe range', text: () => '', cell: ({ spec }) => <span className="nowrap">{spec.type === 'number' ? `${spec.min} to ${spec.max}` : spec.type === 'boolean' ? 'true / false' : 'text'}</span> },
               { key: 'value', header: 'Value', text: (r) => String(d.values[sec][r.k]), cell: ({ k, spec, n }) => {
                 const cur = d.values[sec][k], raw = edit[n] ?? String(cur);
@@ -83,7 +86,7 @@ export function Tuning() {
       </div>
 
       <h3>Earlier proposals</h3>
-      <DataTable rows={d.proposals} rowKey={(p) => p.id} initialSort={{ key: 'id', dir: 'desc' }} maxHeight={420} empty="None yet." cols={[
+      <DataTable card rows={d.proposals} rowKey={(p) => p.id} initialSort={{ key: 'id', dir: 'desc' }} maxHeight={420} empty="None yet." cols={[
         { key: 'id', header: '#', sort: (p) => p.id, cell: (p) => p.id },
         { key: 'when', header: 'When', sort: (p) => p.created_at, text: () => '', cell: (p) => <span className="nowrap">{new Date(p.created_at).toLocaleString()}</span> },
         { key: 'by', header: 'By', sort: (p) => p.by, cell: (p) => p.by },

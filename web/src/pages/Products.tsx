@@ -3,6 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { DataTable, type Col } from '@/components/ui/data-table';
+import { Modal } from '@/components/ui/modal';
+import { Button } from '@/components/ui/button';
+import { Plus } from 'lucide-react';
 
 export interface Product {
   id: number; code: string; name: string; buyer: string; buyer_table: string | null; price_book: string | null;
@@ -22,6 +25,7 @@ export function Products({ me }: { me: Me }) {
   useEffect(() => { setFilter(params.get('q') || ''); }, [params]);
   const edit = me.permissions.includes('products.edit');
   const nav = useNavigate();
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -53,26 +57,27 @@ export function Products({ me }: { me: Me }) {
   return (
     <section>
       {error && <p className="error">{error}</p>}
-      {q && <p className="muted">Showing products matching “{filter}”. <button className="link" onClick={() => nav('/products')}>Show all</button></p>}
-      <DataTable rows={shown} cols={cols} rowKey={(p) => p.id} initialSort={{ key: 'changed', dir: 'desc' }} filterPlaceholder="Filter code, name or buyer"
-        onRowClick={(p) => nav(`/products/${p.id}`)} empty="No products yet." />
-      {edit && (
-        <form className="card row" onSubmit={create}>
-          <strong>New product</strong>
-          <input placeholder="Code (from the buyer / ITG)" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} required />
-          <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <input placeholder="Buyer" value={form.buyer} onChange={(e) => setForm({ ...form, buyer: e.target.value })} />
-          <select value={form.buyer_table} onChange={(e) => setForm({ ...form, buyer_table: e.target.value })}>
-            <option value="">Buyer table: none (Tier 2 rules only flag)</option>
+      {q && <p className="muted">Showing products matching “{filter}”. <button className="link" onClick={() => nav('/library')}>Show all</button></p>}
+      <DataTable card rows={shown} cols={cols} rowKey={(p) => p.id} initialSort={{ key: 'changed', dir: 'desc' }} filterPlaceholder="Filter code, name or buyer"
+        onRowClick={(p) => nav(`/products/${p.id}`)} empty="No products yet." 
+        actions={edit ? <Button onClick={() => setAdding(true)}><Plus />New product</Button> : undefined} />
+      <Modal open={adding} onClose={() => setAdding(false)} title="New product">
+        <form className="grid gap-3" onSubmit={create}>
+          <input className="w-full" placeholder="Code (from the buyer / ITG)" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} required />
+          <input className="w-full" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+          <input className="w-full" placeholder="Buyer" value={form.buyer} onChange={(e) => setForm({ ...form, buyer: e.target.value })} />
+          <select className="w-full" value={form.buyer_table} onChange={(e) => setForm({ ...form, buyer_table: e.target.value })}>
+            <option value="">Buyer table: none</option>
             {tables.map((t) => <option key={t}>{t}</option>)}
           </select>
-          <select value={form.price_book} onChange={(e) => setForm({ ...form, price_book: e.target.value })}>
+          <select className="w-full" value={form.price_book} onChange={(e) => setForm({ ...form, price_book: e.target.value })}>
             <option value="">Price book: the form's own month</option>
             {books.map((t) => <option key={t}>{t}</option>)}
           </select>
-          <button type="submit">Create</button>
+                    {error && <p className="error !m-0">{error}</p>}
+          <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit">Create</Button></div>
         </form>
-      )}
+      </Modal>
     </section>
   );
 }

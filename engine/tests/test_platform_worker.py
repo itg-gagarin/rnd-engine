@@ -94,6 +94,13 @@ class WorkerTest(unittest.TestCase):
         usd = self.c.execute("SELECT sum(cost_usd) FROM llm_call WHERE run_id IS NULL").fetchone()[0]
         self.assertAlmostEqual(float(usd), json.load(open(os.path.join(HERE, '..', '..', 'db', 'seed', 'trial_spend_2026-12.json')))['total_usd'], 2)
 
+    def test_requeue_is_run_again_with_the_same_files(self):
+        old = self.queue({'dwg': 1}); self.c.execute("UPDATE run SET status = 'blocked' WHERE id = %s", (old,))
+        new = self.W.requeue(self.c, old)
+        st, files = self.c.execute('SELECT status, input_files FROM run WHERE id = %s', (new,)).fetchone()
+        self.assertEqual((st, files), ('queued', {'dwg': 1}))
+        with self.assertRaises(SystemExit): self.W.requeue(self.c, old)       # one waiting run per product
+
     def test_claim_is_atomic_and_only_queued_runs(self):
         rid = self.queue({})
         self.assertEqual(self.W.claim(self.c, rid, 't')['id'], rid)

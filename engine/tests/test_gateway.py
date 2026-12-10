@@ -88,7 +88,7 @@ class GatewayTest(unittest.TestCase):
         fake = FakeClaude(message(REVISER_OK))
         a = self.ask(G.Gateway(client=fake), images=img)
         self.assertEqual(a.status, 'not_sent')
-        self.assertIn('D-02', a.note)
+        self.assertIn('llm.send_drawing_content', a.note)
         self.assertEqual(fake.requests, [])
         with setting(send_drawing_content=True):
             self.assertEqual(self.ask(G.Gateway(client=fake), images=img).status, 'answered')

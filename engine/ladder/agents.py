@@ -507,8 +507,9 @@ def revise(bom, geo, ent, segs, views, gw, dwg_sha, rounds, g=None, patterns=())
                 bom, g, changed = cand, g2, True
         if not changed: break
     tried = [x for x in log if x.get('after') is not None or x['why'] != 'no part change']
+    real = lambda n: None if n is None or n >= 10 ** 6 else n          # 10**6 means the check itself stopped: not a count
     return bom, dict(rounds=rounds_run, kept=sum(1 for x in log if x['kept']), undone=sum(1 for x in tried if not x['kept']),
-                     unexplained_before=log[0]['before'] if log and 'before' in log[0] else g['n'], unexplained_after=g['n'], log=log,
+                     unexplained_before=real(log[0]['before'] if log and 'before' in log[0] else g['n']), unexplained_after=real(g['n']), log=log,
                      questions=questions, left=[Geometry.key(it) for it in g['items']], stopped=g['stopped'], budget=budget_note)
 
 
@@ -570,7 +571,8 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
         # the owner's flow (10 Dec 2026, D-28): redraw the draft and reconcile drawing with drawing (code), then ONE revision by the drafter
         mark('5a redraw and reconcile the draft (code)')
         g0 = geo.check(bom)
-        stages['5a redraw and reconcile the draft (code)'] = dict(unexplained=g0['n'], explained=g0.get('explained'))
+        stages['5a redraw and reconcile the draft (code)'] = (dict(stopped=str(g0['stopped'])[:200]) if g0['stopped']
+                                                              else dict(unexplained=g0['n'], explained=g0.get('explained')))
         mark('5a redraw and reconcile the draft (code)', 'done', unexplained=g0['n'])
         mark('5b revise (drafter + geometry gate)')
         bom, rs = revise(bom, geo, ent, segs, views, gw, dwg_sha, int(ST.get('llm', 'revise_rounds')), g=g0, patterns=examples)

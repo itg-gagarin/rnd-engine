@@ -106,7 +106,7 @@ export function Product({ me }: { me: Me }) {
 
 
       <h3>Input files <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>· the files each run made are on its result page</span></h3>
-      <DataTable rows={d.files.filter((f) => f.kind !== 'output')} rowKey={(f) => f.id} initialSort={{ key: 'when', dir: 'desc' }} maxHeight={420}
+      <DataTable card rows={d.files.filter((f) => f.kind !== 'output')} rowKey={(f) => f.id} initialSort={{ key: 'when', dir: 'desc' }} maxHeight={420}
         rowClassName={(f) => (f.current ? undefined : 'old')} empty="No files yet. A run needs at least the drawing (DWG) and the parts file (or key numbers)." cols={[
           { key: 'kind', header: 'Kind', sort: (f) => label(f.kind), cell: (f) => <>{label(f.kind)}{!f.current && <span className="tag">older</span>}</> },
           { key: 'file', header: 'File', sort: (f) => f.file_name, cell: (f) => <span title={`sha256 ${f.sha256}`}>{f.file_name}</span> },
@@ -130,7 +130,7 @@ export function Product({ me }: { me: Me }) {
       )}
 
       <h3>Engine runs</h3>
-      <DataTable rows={runs} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={420} onRowClick={(r) => nav(`/runs/${r.id}`)} empty="No runs yet." cols={[
+      <DataTable card rows={runs} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={420} onRowClick={(r) => nav(`/runs/${r.id}`)} empty="No runs yet." cols={[
         { key: 'run', header: 'Run', sort: (r) => r.id, text: (r) => `Run ${r.id}`, cell: (r) => <Link to={`/runs/${r.id}`} onClick={(e) => e.stopPropagation()}>Run {r.id}</Link> },
         { key: 'status', header: 'Status', sort: (r) => STATUS_TEXT[r.status] || r.status, cell: (r) => <span className={`pill ${r.status}`}>{STATUS_TEXT[r.status] || r.status}</span> },
         { key: 'until', header: 'Stop after', sort: (r) => r.until_stage, text: (r) => `stage ${r.until_stage}`, cell: (r) => `stage ${r.until_stage}` },

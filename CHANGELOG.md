@@ -1,6 +1,12 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.11, 10 Dec 2026: real drawing fixes, cleaner screens
+- An AI costing no longer stops on a picture or note in the drawing that the AI did not read: it becomes a question for R&D and the costing finishes.
+- Tables fit their rows (no scroll bar inside), all in the same card style; "Add person" and "New product" are buttons above the table that open a form.
+- Token usage: spend per day is a line chart.
+- Decision numbers (D-...) no longer appear on the screens.
+
 ## 1.10, 10 Dec 2026: real drawings
 - The AI agents now read real buyer drawings (approved by the owner as DX lead, D-34). Before, only the synthetic test drawing could go to the AI.
 - Production still uses the shared test login: anyone with the password can open every costing (banner on every page).

@@ -10,7 +10,8 @@ the price book, so it adds no product, buyer or R&D information:
     draft_check.board_snap_mm (a drawn board includes its veneer), else the part is not costed;
   - size: numbers above 0, none larger than the product's (or its carton's) largest size plus draft_check.size_margin_mm;
   - quantity: a whole number from 1 to draft_check.max_qty;
-  - veneer sides: [face, backer], each 0, 1 or 2, else the role's standard (the rulebook's veneer rule).
+  - veneer sides: [face, backer], each 0, 1 or 2, else the role's standard (the rulebook's veneer rule);
+  - S04 for every skin with long and cross strips: cross strip L = skin W - 2 x long strip W (Tier 1).
 A part that fails is kept in the breakdown with qty 0 (so it is not costed) and a note, and the reason goes to R&D."""
 import json, os, re
 from . import settings as ST
@@ -83,4 +84,20 @@ def check(bom, price_book_path):
             questions.append(f"{p['name']} ({p['id']}): not costed - {'; '.join(why)}. R&D: give the right value.")
             p['qty_drafted'] = p.get('qty'); p['qty'] = 0
             p['note'] = ((p.get('note') or '') + ' | [draft check] not costed: ' + '; '.join(why))[:500]
+    # S04 (Tier 1, 'cross strips are net: L = skin W - 2 x long strip') for EVERY skin with long and cross strips, not only the top
+    # (the engine's code applied it to the top only; live 10 Dec: drafted base cross strips 359 where the rule gives 352)
+    skin_plus = ST.get('measure', 'skin_plus_mm')
+    for asm in {p.get('asm') for p in b['parts'] if p.get('asm')}:
+        grp = [p for p in b['parts'] if p.get('asm') == asm and p.get('qty') and p.get('role') != 'assembly']
+        skins = [p for p in grp if str(p.get('role', '')).endswith('_skin')]
+        longs = [p for p in grp if str(p.get('role', '')).endswith('_core_long')]
+        cross = [p for p in grp if str(p.get('role', '')).endswith('_core_cross')]
+        if len(skins) != 1 or not longs or not cross: continue
+        skin_w = sorted([_num(skins[0]['W']) or 0, _num(skins[0]['L']) or 0])[0]          # the skin's costing width (shorter side)
+        lw = max(_num(x['W']) or 0 for x in longs)
+        want = skin_w - 2 * lw
+        for p in cross:
+            if want > 0 and abs((_num(p['L']) or 0) - want) > 0.5:
+                fixed.append(dict(id=p['id'], name=p['name'], field='L', was=p['L'], now=want, rule='S04'))
+                p['L'] = int(want) if float(want).is_integer() else want
     return b, dict(fixed=fixed, not_costed=held, questions=questions, stocked={k: v for k, v in st.items()})

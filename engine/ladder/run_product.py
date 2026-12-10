@@ -225,6 +225,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         mark('5c check the draft (code)')
         bom, dc = DC.check(bom, _std(J.get('price_book')))
         json.dump(dc, open(os.path.join(out, 'draft_check.json'), 'w'), indent=1, default=str)
+        json.dump(bom, open(os.path.join(out, 'parts_checked.json'), 'w'), indent=1, default=str)
         S['questions'] = (S.get('questions') or []) + dc['questions']
         done('5c check the draft (code)', fixed=len(dc['fixed']), not_costed=len(dc['not_costed']))
         json.dump(dict(views=views), open(os.path.join(out, 'views_draft.json'), 'w'), indent=1)

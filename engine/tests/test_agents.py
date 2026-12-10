@@ -86,6 +86,11 @@ class Checks(unittest.TestCase):
         self.assertEqual(len(rep['questions']), 3)
         self.assertNotIn('veneer', B['P01'])                               # falls back to the rule's sides
         self.assertIn('veneer', {f['field'] for f in rep['fixed']})
+        base = json.loads(json.dumps(hand))
+        Q = {p['id']: p for p in base['parts']}
+        Q['P39']['L'] = 359                                                # a base cross strip drafted at net + 10
+        b2, rep2 = DC.check(base, pb)
+        self.assertEqual({p['id']: p for p in b2['parts']}['P39']['L'], 352)   # S04: skin 442 - 2 x 45
 
     def test_long_answers_are_streamed(self):
         p = G.load_prompt('drafter')

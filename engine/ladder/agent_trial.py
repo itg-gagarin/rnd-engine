@@ -178,7 +178,7 @@ def run_variant(variant, live, thinking_factor=0.0, product=PRODUCT, overrides=N
         os.remove(jp)
     return dict(variant=variant, mode='live' if live else 'estimate', minutes=round((time.time() - t0) / 60, 2), blocked=S.get('blocked'), timing=S.get('timing'),
                 vs_hand=compare_parts(os.path.join(out, 'parts_resolved.json'), os.path.join(base, J['bom'])),
-                drawn=compare_final(os.path.join(out, 'parts_resolved.json'), os.path.join(base, J['bom'])),      # as read from the drawing, before rules
+                drawn=compare_final(os.path.join(out, 'parts_checked.json'), os.path.join(base, J['bom'])),      # as read from the drawing, before rules
                 final=compare_final(os.path.join(out, 'bom_final.json'), os.path.join(base, 'out', 'bom_final.json')),   # as costed, both after the same rules
                 by_box={k: compare_geo(os.path.join(out, f), os.path.join(base, J['bom']))
                         for k, f in (('draft', 'parts_draft.json'), ('measured', 'parts_measured.json'), ('resolved', 'parts_resolved.json'))},
@@ -339,7 +339,7 @@ def table(rep):
         if r.get('readers'): L.append(f"   readers: {json.dumps(r['readers'])[:400]}")
         if r.get('planner'): L.append(f"   planner: {json.dumps(r['planner'])[:700]}")
         if r.get('vs_hand'): L.append(f"   draft vs hand-written parts file: {json.dumps(r['vs_hand'])[:900]}")
-        for lab, k in (('AS READ FROM THE DRAWING (draft vs hand-written file, before rules)', 'drawn'), ('AS COSTED (final vs the hand-written file\'s final, same rules)', 'final')):
+        for lab, k in (('AS READ FROM THE DRAWING (checked draft vs hand-written file, before R&D layout rules)', 'drawn'), ('AS COSTED (final vs the hand-written file\'s final, same rules)', 'final')):
             f = r.get(k)
             if not f: continue
             L.append(f"   {lab}: breakdown {f['found']}/{f['hand']} = {f['breakdown_pct']} %, sizing {f['size_right']}/{f['found']} = {f['sizing_pct']} % "

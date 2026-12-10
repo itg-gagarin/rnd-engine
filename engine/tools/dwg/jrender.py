@@ -14,7 +14,8 @@ def H(h):
 def load(path):
     pk = path + '.pkl'
     if os.path.exists(pk): return pickle.load(open(pk, 'rb'))
-    d = json.load(open(path))
+    import jfix                                            # repairs damaged values in LibreDWG's output
+    d = jfix.load(open(path, encoding='utf-8', errors='replace').read())[0]
     objs = d['OBJECTS']
     byh = {}; owned = {}
     for o in objs:

@@ -30,3 +30,20 @@ class RepairTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class HatchAfterRepairTest(unittest.TestCase):
+    """The hatch step (drawing check in the AI flow, step 5a) failed on the raw reader output (owner, 10 Dec 2026):
+    it now reads the repaired copy, and a value the repair left empty is skipped or defaulted."""
+    def test_hatches_with_damaged_values_are_read(self):
+        from ladder import conventions as CV
+        seg = lambda a, b: '{"first_endpoint": [%s], "second_endpoint": [%s]}' % (a, b)
+        good = '{"entity": "HATCH", "type": 78, "handle": [0, 1, 10], "name": "ANSI31", "angle": nan, "scale_spacing": , "paths": [{"segs": [%s, %s]}]}' % (seg('0, 0', '100, 0'), seg('100, 0', '100, 50'))
+        bad = '{"entity": "HATCH", "type": 78, "handle": [0, 1, 11], "name": "ANSI31", "angle": 0, "scale_spacing": 1, "paths": [{"segs": [%s]}]}' % seg('nan, nan', '-nan, nan')
+        d = tempfile.mkdtemp(); p = os.path.join(d, 'drawing.json')
+        open(p, 'w').write('{"OBJECTS": [%s, %s]}' % (good, bad))
+        for prepared in (False, True):                       # without and with the prepared copy (.pkl)
+            if prepared: jfix.main(p)
+            h = CV.hatches(p)
+            self.assertEqual(len(h), 1)                       # the hatch with only damaged corners is skipped
+            self.assertEqual((h[0]['angle'], h[0]['scale'], h[0]['box']), (0, 1, (0, 0, 100, 50)))

@@ -31,17 +31,25 @@ def _poly(h):
 
 
 def hatches(json_path):
-    d = json.load(open(json_path))
-    lay = {o['handle'][-1]: o.get('name') for o in d['OBJECTS'] if o.get('object') == 'LAYER'}
+    """Hatches of the drawing. Reads the prepared copy (json_path + '.pkl', written by tools/dwg/jfix.py, which repairs
+    damaged values in LibreDWG's output); a value the repair left empty is skipped or defaulted, never a crash."""
+    from .inventory import load as _objects
+    objs = _objects(json_path)
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    lay = {o['handle'][-1]: o.get('name') for o in objs if o.get('object') == 'LAYER' and o.get('handle')}
     out = []
-    for h in d['OBJECTS']:
-        if h.get('entity') != 'HATCH': continue
-        pts = _poly(h)
+    for h in objs:
+        if h.get('entity') != 'HATCH' or not h.get('handle'): continue
+        try:
+            pts = [p for p in _poly(h) if len(p) == 2 and num(p[0]) and num(p[1])]
+        except (TypeError, KeyError, IndexError):           # a damaged boundary: skip this hatch
+            continue
         if not pts: continue
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        angle, scale = h.get('angle'), h.get('scale_spacing')
         out.append(dict(handle=h['handle'][-1], pattern=h.get('name'), solid=bool(h.get('is_solid_fill')), color=(h.get('color') or {}).get('index'),
-                        angle=round(math.degrees(h.get('angle', 0))) % 180, scale=round(h.get('scale_spacing', 1), 2), layer=lay.get((h.get('layer') or [0])[-1]),
-                        box=(min(xs), min(ys), max(xs), max(ys))))
+                        angle=round(math.degrees(angle if num(angle) else 0)) % 180, scale=round(scale if num(scale) else 1, 2),
+                        layer=lay.get((h.get('layer') or [0])[-1]), box=(min(xs), min(ys), max(xs), max(ys))))
     return out
 
 

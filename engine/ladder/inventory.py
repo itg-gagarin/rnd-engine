@@ -2,7 +2,7 @@
 Counts entities by type and returns every note: MTEXT/TEXT anywhere (also outside sheet frames and inside blocks, no de-duplication),
 block ATTRIB values (title block), MULTILEADER text, OLE embedded pictures (saved as PNG), PDF / image underlays (listed).
 Input: LibreDWG JSON (dwgread -O JSON) prepared by tools/dwgprep.sh (adds .pkl with text injected from the DXF)."""
-import os, re, json, pickle, struct, collections, io
+import os, re, sys, json, pickle, struct, collections, io
 
 FMT = [(r'\\P', '\n'), (r'\\[Ll]', ''), (r'\\[ACcfFHQTWp][^;\\{}]*;', ''), (r'\\S([^;]*)#([^;]*);', r'\1/\2'), (r'\\S([^;]*);', r'\1'), (r'[{}]', '')]
 
@@ -22,7 +22,9 @@ def load(path):
     if os.path.exists(pk):
         objs = pickle.load(open(pk, 'rb'))[0]
     else:
-        objs = json.load(open(path, errors='replace'))['OBJECTS']
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'dwg'))
+        import jfix                                        # repairs damaged values in LibreDWG's output
+        objs = jfix.load(open(path, encoding='utf-8', errors='replace').read())[0]['OBJECTS']
     return objs
 
 

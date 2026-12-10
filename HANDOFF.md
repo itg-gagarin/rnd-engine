@@ -5,7 +5,7 @@ Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also producti
 Production (https://rnd-engine.vercel.app, demo per D-23) runs the owner's AI flow on real buyer drawings (D-34).
 The dashboard now has an **Accuracy tracker**: every costing's "vs drawing" score and every R&D comparison
 (breakdown found, sizing agreed) on one chart against the 90 % target, with one row per drawing and a CSV record.
-A comparison page has **Download Excel** (differences in red). Latest: D-36 (commits 66a0bae to b35cda1) and D-37 (acfe454: R&D sizing off = drawn sizes), deploy READY:
+A comparison page has **Download Excel** (differences in red). Latest: D-36 (commits 66a0bae to b35cda1) D-37 (R&D sizing off = drawn sizes) and D-38 (5702d01: drawing as read, fairer pairing, Excel downloads), deploy READY:
 revised confidence rating and repair of damaged DWG reader output.
 
 ## Done this session (10 Dec, latest first)
@@ -23,6 +23,11 @@ revised confidence rating and repair of damaged DWG reader output.
 - Run 9 (real drawing NI1-06261-2): its result can't be seen from this session (production is not reachable from here). The owner checks it.
 
 ## Next steps (in order)
+0. Real drawings, size and breakdown (D-38 findings): (a) step 1 merges views on NS 3 DRAWER (plan + front; a scaled detail block)
+   and misses NI1 views inside blocks - fix view grouping and open blocks; (b) dimensions now keep their measured points: try
+   snapping drafted part edges to dimension points (code, no AI) - needs the run outputs bom_final.json + views_draft.json of
+   runs 9 and 19 from the owner to test offline before any paid run; (c) skins/panels missing R&D's +10 (14-17 %): apply S01/S06
+   in code for AI drafts; (d) an AW product patterned on BJS products inherits BJS price structure (price, later).
 1. A real costing's MBF had formula errors in its totals; "#VALUE!" stored as the price emptied the dashboard list (fixed in
    b35cda1). Ask the owner to Run again on it: the costing page now names the error cells - find why the MBF breaks there.
 2. Ask for run 9's result and R&D's Excel for it; upload it on Compare: the tracker's first real vs R&D point, and the

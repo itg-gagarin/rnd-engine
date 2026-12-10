@@ -5,7 +5,7 @@ Written: 10 Dec 2026 · Branch: claude/eloquent-heisenberg-qnqrce (also producti
 Production (https://rnd-engine.vercel.app, demo per D-23) runs the owner's AI flow on real buyer drawings (D-34).
 The dashboard now has an **Accuracy tracker**: every costing's "vs drawing" score and every R&D comparison
 (breakdown found, sizing agreed) on one chart against the 90 % target, with one row per drawing and a CSV record.
-A comparison page has **Download Excel** (differences in red). Latest: D-36 (commit 66a0bae, deploy READY):
+A comparison page has **Download Excel** (differences in red). Latest: D-36 (commits 66a0bae and a855368, deploy READY):
 revised confidence rating and repair of damaged DWG reader output.
 
 ## Done this session (10 Dec, latest first)
@@ -23,7 +23,7 @@ revised confidence rating and repair of damaged DWG reader output.
 - Run 9 (real drawing NI1-06261-2): its result can't be seen from this session (production is not reachable from here). The owner checks it.
 
 ## Next steps (in order)
-1. Ask the owner to drop the drawing that failed at step 0 again (with the new code) and say if it now runs.
+1. The drawing that failed (step 0, then step 5a) is fixed as of a855368: ask the owner to press Run again on it and report.
 2. Ask for run 9's result and R&D's Excel for it; upload it on Compare: the tracker's first real vs R&D point, and the
    Confidence vs R&D card shows whether the new rating predicts errors on a real drawing (on the synthetic one it does not).
 3. Sizing "as costed" about 74 % on the synthetic product: check the layout numbers (Hc, W_in, D_in) against the drawing in code.

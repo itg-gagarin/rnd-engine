@@ -96,6 +96,8 @@
     "_timeout_s": "Seconds to wait for Claude before giving up. Safe range 10 to 900.",
     "timeout_s": 120,
     "_auto_apply": "false = Claude's answers are saved as proposals for a person to accept. true = applied (still logged).",
-    "auto_apply": false
+    "auto_apply": false,
+    "_send_drawing_content": "true = the drawing's notes, pictures and crops may go to the AI (D-02 amendment, approved by the owner as DX lead on 10 Dec 2026, D-34).",
+    "send_drawing_content": true
   }
 }

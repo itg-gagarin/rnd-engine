@@ -59,7 +59,7 @@ function UploadManual({ me }: { me: Me }) {
   return (
     <Card>
       <CardHeader><CardTitle>Upload a manual costing</CardTitle>
-        <CardDescription>Choose a finished engine costing, then upload R&amp;D's MBF (.xlsx) for the same product. The engine pairs every line and shows where it went wrong.</CardDescription></CardHeader>
+        <CardDescription>Pick a costing, then upload R&amp;D's Excel.</CardDescription></CardHeader>
       <CardContent className="pt-0">
         {!can ? <p className="!m-0 text-sm text-muted-foreground">Your role can view comparisons but not upload a manual costing (R&amp;D lead or admin).</p> : (
           <div className="grid items-end gap-3 md:grid-cols-[minmax(220px,2fr)_minmax(140px,1fr)_auto]">
@@ -97,7 +97,7 @@ export function CompareList({ me }: { me: Me }) {
       <UploadManual me={me} />
       <Card>
         <CardHeader><CardTitle>Comparisons</CardTitle>
-          <CardDescription>Each comparison shows where the engine went wrong; this list shows whether it is getting better. You can also start one from a costing in the studio.</CardDescription></CardHeader>
+          <CardDescription>Engine vs R&amp;D, newest first.</CardDescription></CardHeader>
         <CardContent className="pt-0">
           <DataTable rows={rows || []} rowKey={(r) => r.id} initialSort={{ key: 'when', dir: 'desc' }} filterPlaceholder="Filter products" onRowClick={(r) => nav(`/compare/${r.id}`)}
             empty={rows ? 'No comparison yet. Upload a manual costing above.' : 'Loading…'} cols={[

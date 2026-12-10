@@ -44,7 +44,7 @@ export function Usage() {
       </div>
 
       <Card>
-        <CardHeader><CardTitle>Per agent</CardTitle><CardDescription>Input is what the agent reads; output includes the model's thinking. Cache read is the rulebook prefix, billed at 5 %.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Per agent</CardTitle><CardDescription>Tokens and USD per agent.</CardDescription></CardHeader>
         <CardContent className="pt-0">
           <DataTable rows={u.by_agent} rowKey={(a) => a.task} initialSort={{ key: 'usd', dir: 'desc' }} maxHeight={460} filterPlaceholder="Filter agents" empty="No AI call yet." cols={[
             { key: 'task', header: 'Agent', sort: (a) => a.task, text: (a) => `${a.task} ${AGENT_TEXT[a.task] || ''}`,

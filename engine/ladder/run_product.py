@@ -185,9 +185,8 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     # the run used to fall into the person-reads-the-notes route and looked "stuck at the planner")
     if bom is None and not J.get('key_numbers') and gw is not None and inv and ST.get('llm', 'agents') and not drawing_allowed(dwg_sha):
         mark('2 readers (Claude)'); mark('2 readers (Claude)', 'stopped')
-        S['blocked'] = ('The AI agents may not read this drawing: only the synthetic test drawing may be sent to the AI until the '
-                        'DX lead approves sending buyer drawings (llm.send_drawing_content is off: D-02 amendment, D-21). To cost this drawing now, upload its parts '
-                        'file with it (or use the synthetic test drawing to try the AI flow).')
+        S['blocked'] = ('AI reading of buyer drawings is off until the DX lead approves it (llm.send_drawing_content, D-02). '
+                        'Add the parts file to cost this drawing without AI.')
         return finish()
     # ---------------- steps 3-4 (D-14): no parts file, but key numbers -> parts from the template; rules size them below
     if bom is None and J.get('key_numbers'):

@@ -12,7 +12,7 @@ Fill in the "This app" section when the project starts. Everything else stays th
 - **Owner:** [name, R&D costing lead - to confirm] (decides what the engine does and approves releases)
 - **Reviewer:** [name - to confirm] (approves every pull request before release)
 - **Users:** R&D costing engineers; the engine owner who tunes it; Claude Code sessions that read drawings and run tests
-- **Hosted in the accounts of:** [builder's name] (GitHub `itg-gagarin/rnd-engine`, currently PUBLIC, see D-07; Vercel and Neon accounts exist, project not yet connected)
+- **Hosted in the accounts of:** [builder's name] (GitHub `itg-gagarin/rnd-engine`, currently PUBLIC, see D-07; Vercel project `rnd-engine` and Neon `integra-mbf`; production is the demo of D-23 with real drawings under the shared test login, D-34)
 - **Spec:** `docs/SPEC.md`. **Plan:** `docs/PLAN.md`. **Last session:** `HANDOFF.md`.
 - **Engine guides:** `docs/engine/HOW_TO_RUN.md`, `docs/engine/TUNING.md`, `docs/engine/READER_GUIDE.md`, `docs/engine/CLAUDE_API.md`.
 - **Engine knowledge:** `docs/engine/RULEBOOK_AND_TEST_PROTOCOL.md`, `docs/engine/DRAWING_AUDIT_CHECKLIST.md`, `docs/engine/COSTING_STANDARD_NIGHTSTANDS.md`.

@@ -121,7 +121,7 @@ export function App() {
             )}
           </header>
           {me.authMode === 'dummy' && (
-            <div className="banner mb-5">Test login: do not upload real buyer drawings or R&amp;D workbooks until Google login is on (D-11).</div>
+            <div className="banner mb-5">Shared test login: anyone with the password can open every costing here (D-34).</div>
           )}
           {/* phones: the sidebar becomes a row of icons */}
           <nav className="mb-4 flex gap-1 overflow-x-auto rounded-2xl bg-card p-1.5 md:hidden">

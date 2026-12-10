@@ -54,7 +54,7 @@ class LlmStepsTest(unittest.TestCase):
 
     def test_drawing_content_off_nothing_is_sent_and_the_run_is_unchanged(self):
         fake = FakeClaude(message({'changes': [], 'questions': []}))
-        S = self.run_engine(G.Gateway(client=fake), resolutions=True)
+        S = self.run_engine(G.Gateway(client=fake), resolutions=True, send_drawing_content=False)   # switched off (the default since D-34 is on)
         self.assertEqual(S['stages']['0b notes (Claude)']['status'], 'not_sent')
         self.assertAlmostEqual(S['stages']['5 cost']['totals']['selling'], 88.0761, places=3)
         self.assertEqual([r['_endpoint'] for r in fake.requests], ['beta'])        # only the reviser (parts list, allowed by D-02)

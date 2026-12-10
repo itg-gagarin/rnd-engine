@@ -87,7 +87,7 @@ export function Login({ onDone }: { onDone: () => void }) {
             <Button type="submit" size="lg" className="h-14 rounded-2xl text-base" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</Button>
             <p className="!m-0 text-center text-sm text-muted-foreground">No account yet? Ask an admin to add your email.</p>
           </form>
-          <div className="flex justify-center gap-6 pt-6 text-sm text-muted-foreground"><span>Test login (D-11)</span><span>Synthetic drawings only</span></div>
+          <div className="flex justify-center gap-6 pt-6 text-sm text-muted-foreground"><span>Shared test login (D-34)</span></div>
         </div>
       </div>
     </div>

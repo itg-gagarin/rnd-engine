@@ -49,10 +49,17 @@ class Checks(unittest.TestCase):
     def test_only_the_public_test_drawing_is_allowed_while_drawing_content_is_off(self):
         import hashlib
         ST.use(ST.DEFAULT_PATH)
-        self.assertFalse(ST.get('llm', 'send_drawing_content'))
-        sha = hashlib.sha256(open(os.path.join(SYN, 'synthetic_NI1.dwg'), 'rb').read()).hexdigest()
-        self.assertTrue(G.drawing_allowed(sha))
-        self.assertFalse(G.drawing_allowed('0' * 64)); self.assertFalse(G.drawing_allowed(None))
+        self.assertTrue(ST.get('llm', 'send_drawing_content'))             # D-34: approved by the owner as DX lead, 10 Dec 2026
+        self.assertTrue(G.drawing_allowed('0' * 64))                       # any buyer drawing may go to the AI now
+        d = json.load(open(ST.DEFAULT_PATH)); d['llm']['send_drawing_content'] = False
+        off = os.path.join(tempfile.mkdtemp(), 's.json'); json.dump(d, open(off, 'w'))
+        try:
+            ST.use(off)                                                      # switched off again: only the public test drawing
+            sha = hashlib.sha256(open(os.path.join(SYN, 'synthetic_NI1.dwg'), 'rb').read()).hexdigest()
+            self.assertTrue(G.drawing_allowed(sha))
+            self.assertFalse(G.drawing_allowed('0' * 64)); self.assertFalse(G.drawing_allowed(None))
+        finally:
+            ST.use(ST.DEFAULT_PATH)
 
     def test_at_the_token_cap_the_resolve_loop_stops_asking_instead_of_blocking(self):
         from unittest import mock

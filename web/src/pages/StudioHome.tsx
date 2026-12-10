@@ -2,7 +2,7 @@
 // Drop the drawing and the costing starts at once: no name, code or buyer to type (named after the drawing).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bot, Cpu, FileUp, ShieldCheck, Sparkles, Target } from 'lucide-react';
+import { Bot, Cpu, FileUp, GitCompareArrows, ShieldCheck, Sparkles, Target } from 'lucide-react';
 import { api, type Me } from '../api';
 import { detect, KIND_LABEL, plan, type Dropped } from '../detect';
 import { uploadFile } from '../files';
@@ -165,26 +165,19 @@ export function StudioHome({ me }: { me: Me }) {
 
   return (
     <div className="grid gap-5">
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Costings this month" value={String(stats.thisMonth)} sub={`${recent.length} in the library`} />
-        <Card className="flex items-center gap-4 p-5">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground"><Target className="size-5" /></span>
-          <div className="grid min-w-0 flex-1 grid-cols-2 gap-3">
-            <div className="min-w-0" title={`average of the last ${stats.nD} costings with a drawing check`}><div className="text-[13px] text-muted-foreground">vs drawing</div>
-              <div className="text-[22px] font-bold tracking-tight">{stats.vsDrawing != null ? `${stats.vsDrawing} %` : '-'}</div><div className="truncate text-xs text-muted-foreground">last {stats.nD}</div></div>
-            <div className="min-w-0" title={`average part agreement of the last ${stats.nR} comparisons with R&D's Excel`}><div className="text-[13px] text-muted-foreground">vs R&amp;D</div>
-              <div className="text-[22px] font-bold tracking-tight">{stats.vsRnd != null ? `${stats.vsRnd} %` : '-'}</div><div className="truncate text-xs text-muted-foreground">{stats.nR} comparison{stats.nR === 1 ? '' : 's'}</div></div>
-          </div>
-        </Card>
-        {spend ? <Stat label="AI spend, 30 days" value={`$${spend.cost_usd.toFixed(2)}`} sub={`${spend.tokens.toLocaleString()} tokens · $${spend.all_time.cost_usd.toFixed(2)} since start`} icon={<Bot className="size-5" />} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <Stat label="Costings this month" value={String(stats.thisMonth)} sub={`${recent.length} in all`} />
+        <Stat label="vs drawing" value={stats.vsDrawing != null ? `${stats.vsDrawing} %` : '-'} sub={`last ${stats.nD}`} icon={<Target className="size-5" />} />
+        <Stat label="vs R&D" value={stats.vsRnd != null ? `${stats.vsRnd} %` : '-'} sub={`${stats.nR} compared`} icon={<GitCompareArrows className="size-5" />} />
+        {spend ? <Stat label="AI spend" value={`$${spend.all_time.cost_usd.toFixed(2)}`} sub={`$${spend.cost_usd.toFixed(2)} in 30 days`} icon={<Bot className="size-5" />} />
                : <Stat label="Needs a person" value={String(stats.needs)} sub="blocked costings" icon={<Bot className="size-5" />} />}
-        <Stat tone="sage" label="Engine" value={stats.active ? `${stats.active} working` : 'Ready'} sub={stats.needs ? `${stats.needs} waiting for a person` : 'GitHub Actions worker'} side={<Wave light />} />
+        <Stat tone="sage" label="Engine" value={stats.active ? `${stats.active} working` : 'Ready'} sub={stats.needs ? `${stats.needs} need you` : 'worker on'} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex-row items-center justify-between">
-            <div><CardTitle>New costing</CardTitle><CardDescription>Drop the buyer drawing. Nothing to type: the costing is named after the file.</CardDescription></div>
+            <div><CardTitle>New costing</CardTitle><CardDescription>Drop the buyer drawing.</CardDescription></div>
             <Badge variant="success">DWG → breakdown → MBF</Badge>
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -205,7 +198,7 @@ export function StudioHome({ me }: { me: Me }) {
                 </div>
                 <label className="!flex !cursor-pointer items-start gap-3 rounded-xl bg-secondary p-3 !text-sm !text-foreground">
                   <Checkbox checked={useLlm} onCheckedChange={(v) => setUseLlm(v === true)} className="mt-0.5" />
-                  <span><b>Use the AI agents</b>: draft the breakdown from the drawing alone (or answer open items when you add a parts file). Tokens and USD are shown on the result.</span>
+                  <span><b>Use the AI agents</b> to draft the breakdown from the drawing.</span>
                 </label>
                 {files.length > 0 && <p className={cn('!m-0 text-sm', p.ok ? 'text-muted-foreground' : 'text-destructive')}>{busy || p.text}</p>}
                 {pv && (
@@ -226,8 +219,7 @@ export function StudioHome({ me }: { me: Me }) {
                     <label className="!flex !cursor-pointer items-start gap-3 rounded-xl border border-border p-3 !text-sm !text-foreground sm:col-span-3">
                       <Switch checked={rndSizing} onChange={setRndSizing} />
                       <span><b>R&amp;D sizing rules</b> {rndSizing ? 'on' : 'off'}<br /><span className="text-xs text-muted-foreground">{rndSizing
-                        ? "R&D's rules and buyer habits may resize parts (spares, strips, drawer box). Switch off to cost the sizes exactly as read from the drawing."
-                        : 'Sizes stay as read from the drawing; the rules only flag what they would change.'}</span></span>
+                        ? "R&D's sizes" : 'sizes exactly as drawn'}</span></span>
                     </label>
                   </div>
                 )}
@@ -273,7 +265,7 @@ export function StudioHome({ me }: { me: Me }) {
         <Card className="flex flex-col items-center justify-center gap-3 p-6 text-center">
           <span className="grid size-16 place-items-center rounded-full bg-accent text-primary"><ShieldCheck className="size-8" strokeWidth={1.5} /></span>
           <div className="text-lg font-bold">Checked, not trusted</div>
-          <p className="!m-0 max-w-[260px] text-sm text-muted-foreground">Every costing is a draft for R&amp;D. Compare it with a manual costing to see where the engine went wrong, and accept or edit the AI agents' drafts.</p>
+          <p className="!m-0 max-w-[260px] text-sm text-muted-foreground">Every costing is a draft for R&amp;D to check.</p>
           <Button asChild variant="default"><Link to="/compare" className="!text-white"><Cpu />Compare with manual costings</Link></Button>
         </Card>
       </div>

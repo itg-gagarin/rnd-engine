@@ -60,7 +60,7 @@ export function Standards({ me }: { me: Me }) {
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Upload a standard or master data</CardTitle>
-            <CardDescription>The engine reads these on every costing. A new upload of the same file replaces the old one for the next costings; older costings keep what they used.</CardDescription></CardHeader>
+            <CardDescription>The newest upload is used from the next costing.</CardDescription></CardHeader>
           <CardContent className="grid gap-3">
             {edit ? (
               <>

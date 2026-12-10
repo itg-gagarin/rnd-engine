@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.10, 10 Dec 2026: real drawings
+- The AI agents now read real buyer drawings (approved by the owner as DX lead, D-34). Before, only the synthetic test drawing could go to the AI.
+- Production still uses the shared test login: anyone with the password can open every costing (banner on every page).
+- Simpler cards: "vs drawing" and "vs R&D" are separate cards; short labels instead of long explanations; the costing name is no longer cut off.
+
 ## 1.9, 10 Dec 2026: switchable R&D sizing, accuracy scores, suppliers
 - **R&D sizing rules on / off**: when you start a costing (and on the costing page for Run again). Off: the costing uses the sizes exactly as read from the drawing; the rules only flag what they would change.
 - **Accuracy instead of selling price on the dashboard**: "vs drawing" (how much of the drawing the parts explain, and how many parts the drawing really draws) on every costing, and "vs R&D" once you upload R&D's Excel on Compare. Both also on each costing page.

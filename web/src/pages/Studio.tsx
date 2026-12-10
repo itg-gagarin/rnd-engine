@@ -174,34 +174,31 @@ export function Studio({ me }: { me: Me }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
         <Card className="flex min-w-0 flex-col justify-center gap-1 p-5">
           <span className="text-xs text-muted-foreground"><Link to="/" className="!text-muted-foreground hover:!text-primary">Studio</Link> / run {run.id}</span>
-          <div className="flex min-w-0 items-center gap-2"><b className="truncate text-lg tracking-tight" title={product.code}>{product.code}</b>
-            <Badge variant={STATUS_BADGE[run.status] || 'secondary'}>{STATUS_TEXT[run.status] || run.status}</Badge></div>
-          <span className="text-xs text-muted-foreground">buyer table {run.summary?.buyer_table || 'none'} · price book {run.summary?.price_book || 'form month'}
-            {run.summary?.supplier ? ` · supplier ${run.summary.supplier}` : ''}{run.summary?.rnd_sizing === false ? ' · sizes as drawn (R&D sizing rules off)' : ''}</span>
+          <b className="text-lg leading-snug tracking-tight break-words">{product.code}</b>
+          <span><Badge variant={STATUS_BADGE[run.status] || 'secondary'}>{STATUS_TEXT[run.status] || run.status}</Badge></span>
+          <span className="text-xs text-muted-foreground">{[run.summary?.buyer_table?.replace(/\.json$/, ''), run.summary?.supplier, run.summary?.rnd_sizing === false ? 'drawn sizes' : null].filter(Boolean).join(' · ') || 'no buyer table'}</span>
         </Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Direct material</div><div className="text-[22px] font-bold tracking-tight">{totals ? `$${usd(totals.dm)}` : '-'}</div><div className="text-xs text-muted-foreground">per piece</div></Card>
-        <Card className="p-5"><div className="text-[13px] text-muted-foreground">AI spend</div><div className="text-[22px] font-bold tracking-tight">{spendUsd ? `$${spendUsd.toFixed(3)}` : '-'}</div><div className="text-xs text-muted-foreground">{spendTok ? `${spendTok.toLocaleString()} tokens` : run.use_llm ? 'no call recorded' : 'AI agents not used'}</div></Card>
+        <Card className="p-5"><div className="text-[13px] text-muted-foreground">AI spend</div><div className="text-[22px] font-bold tracking-tight">{spendUsd ? `$${spendUsd.toFixed(3)}` : '-'}</div><div className="text-xs text-muted-foreground">{spendTok ? `${Math.round(spendTok / 1000)}k tokens` : run.use_llm ? 'none yet' : 'no AI'}</div></Card>
         <Card className="border-transparent bg-gradient-to-br from-[#87a493] to-[#5d8169] p-5 text-white"><div className="text-[13px] text-white/85">Factory selling price</div>
-          <div className="text-[26px] font-bold tracking-tight">{totals ? `$${usd(totals.selling)}` : '-'}</div><div className="text-xs text-white/75">USD per piece · unvalidated</div></Card>
+          <div className="text-[26px] font-bold tracking-tight">{totals ? `$${usd(totals.selling)}` : '-'}</div><div className="text-xs text-white/75">USD per piece</div></Card>
       </div>
       {!active && run.status !== 'paused' && (
         <div className="grid gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))_minmax(0,1.2fr)]">
           <Card className="p-5">
-            <div className="flex items-baseline justify-between gap-2"><span className="text-[13px] text-muted-foreground">vs drawing</span><span className="text-xs text-muted-foreground">from the drawing itself</span></div>
+            <div className="text-[13px] text-muted-foreground">vs drawing</div>
             <div className="text-[26px] font-bold tracking-tight">{vsD ? `${vsD.score} %` : '-'}</div>
-            <div className="text-xs text-muted-foreground">{vsD ? `${vsD.lines_explained} % of the drawn lines explained by parts · ${vsD.parts_backed} % of ${vsD.parts} parts drawn` : 'needs the drawing check (stage 4)'}</div>
+            <div className="text-xs text-muted-foreground">{vsD ? `lines ${vsD.lines_explained} % · parts ${vsD.parts_backed} %` : 'not checked'}</div>
           </Card>
           <Card className="p-5">
-            <div className="flex items-baseline justify-between gap-2"><span className="text-[13px] text-muted-foreground">vs R&amp;D</span><span className="text-xs text-muted-foreground">after you upload R&amp;D's Excel</span></div>
+            <div className="text-[13px] text-muted-foreground">vs R&amp;D</div>
             <div className="text-[26px] font-bold tracking-tight">{rnd?.part_score != null ? `${Math.round(rnd.part_score * 100)} %` : '-'}</div>
-            <div className="text-xs text-muted-foreground">{rnd?.part_score != null ? <>part agreement · price {rnd.diff_pct != null ? `${rnd.diff_pct > 0 ? '+' : ''}${rnd.diff_pct} %` : '-'} · <Link to={`/compare/${rnd.id}`}>details</Link></>
-              : 'upload the manual costing (right pane, Compare) to see it'}</div>
+            <div className="text-xs text-muted-foreground">{rnd?.part_score != null ? <Link to={`/compare/${rnd.id}`}>price {rnd.diff_pct != null ? `${rnd.diff_pct > 0 ? '+' : ''}${rnd.diff_pct} %` : '-'}</Link> : 'upload R&D Excel'}</div>
           </Card>
           <Card className="flex items-start gap-3 p-5">
             <Switch checked={product.rnd_sizing !== false} disabled={!canEdit || !!busy} onChange={setRnd} />
             <div className="min-w-0 text-sm"><b>R&amp;D sizing rules {product.rnd_sizing !== false ? 'on' : 'off'}</b>
-              <div className="text-xs text-muted-foreground">{product.rnd_sizing !== false ? "R&D's rules and buyer habits may resize parts." : 'Sizes as read from the drawing; the rules only flag.'}
-                {' '}{(run.summary?.rnd_sizing !== false) !== (product.rnd_sizing !== false) ? <b className="text-foreground">Changed: press Run again to cost with it.</b> : 'This costing used this setting.'}</div></div>
+              <div className="text-xs text-muted-foreground">{(run.summary?.rnd_sizing !== false) !== (product.rnd_sizing !== false) ? <b className="text-foreground">Run again to apply</b> : product.rnd_sizing !== false ? "R&D's sizes" : 'drawn sizes'}</div></div>
           </Card>
         </div>
       )}
@@ -347,7 +344,7 @@ export function Studio({ me }: { me: Me }) {
                             onChange={(e) => setEdits({ ...edits, [sp.id]: { ...edits[sp.id], [k]: e.target.value === String(sp[k]) ? undefined : e.target.value } })} /></label>
                       ))}
                     </div>
-                    <p className="!mt-1 !mb-0 text-[11px] text-muted-foreground">Material: M solid mahogany, MX mixwood, m MDF, p particle board, l LVL. Edited sizes are locked: the rules flag them but never change them.</p>
+                    <p className="!mt-1 !mb-0 text-[11px] text-muted-foreground">M mahogany · MX mixwood · m MDF · p particle board · l LVL</p>
                   </div>
                 )}
                 <div>

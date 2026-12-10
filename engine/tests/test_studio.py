@@ -18,13 +18,23 @@ class ConfidenceTest(unittest.TestCase):
         self.assertEqual(STU.confidence(P, None, [], True)[0], 'low')                       # no position on the drawing
         self.assertEqual(STU.confidence(P, sup(0.95), [], False)[0], 'not checked')
         self.assertEqual(STU.confidence(dict(P, role='assembly'), sup(1), [], True)[0], None)
+        self.assertEqual(STU.confidence(P, sup(0.95), [], True)[2], [])
 
-    def test_an_open_flag_on_the_part_lowers_high_to_medium_and_is_listed(self):
+    def test_an_open_flag_is_listed_apart_and_does_not_lower_the_level(self):
         flags = [dict(sev='FLAG', part='side panel', msg='Tier 2 rule not covered by the buyer table'), dict(sev='FLAG', part='', msg='general')]
-        level, reasons = STU.confidence(P, dict(best=1.0, support={'front': 1.0}), flags, True)
-        self.assertEqual(level, 'medium')
-        self.assertTrue(any('Tier 2' in r for r in reasons))
-        self.assertFalse(any('general' in r for r in reasons))
+        level, reasons, own = STU.confidence(P, dict(best=1.0, support={'front': 1.0}), flags, True)
+        self.assertEqual(level, 'high')
+        self.assertEqual(own, ['Tier 2 rule not covered by the buyer table'])
+        self.assertFalse(any('Tier 2' in r for r in reasons))
+
+    def test_a_written_dimension_of_its_size_makes_it_high(self):
+        level, reasons, _ = STU.confidence(P, dict(best=0.2, support={'front': 0.2}, dimensioned={'side': ['600 up']}), [], True)
+        self.assertEqual(level, 'high')
+        self.assertTrue(any('written dimension' in r and '600 up' in r for r in reasons))
+
+    def test_a_round_part_says_so(self):
+        _, reasons, _ = STU.confidence(dict(P, name='kaki bunfeet'), dict(best=1.0, shape='round', support={'front': 1.0}), [], True)
+        self.assertIn('round part', reasons[0])
 
     def test_breakdown_counts_and_changes(self):
         bom = dict(parts=[dict(P, id='A1', role='assembly', name='ASM'), P, dict(P, id='P2', name='top')])
@@ -76,3 +86,26 @@ class CompareDownloadTest(unittest.TestCase):
         self.assertEqual(al.cell(r, 4).fill.fgColor.rgb[-6:], CMP.RED)      # manual W red
         self.assertEqual(al.cell(r, 10).fill.fgColor.rgb[-6:], CMP.RED)     # engine W red
         self.assertNotEqual(al.cell(r, 3).fill.fgColor.rgb[-6:], CMP.RED)   # T is the same: not red
+
+
+class RoundAndDimensionTest(unittest.TestCase):
+    """reconcile: round parts are judged by the sides of their box; written dimensions are matched to drawn spans."""
+    def test_a_turned_foot_drawn_as_a_curve_reaches_its_box(self):
+        import numpy as np
+        from ladder import reconcile as RC
+        # a turned foot 75 wide, 152 high, drawn as a polyline profile (no straight outline on the box edges)
+        prof = [(0, 0), (10, 30), (0, 60), (37.5, 152), (75, 60), (65, 30), (75, 0)]
+        S = np.array([(a[0], a[1], b[0], b[1]) for a, b in zip(prof, prof[1:])])
+        self.assertEqual(RC.box_reach(S, (0, 0, 75, 152), 1.0, 3.0), 1.0)
+        self.assertEqual(RC.box_reach(S, (0, 0, 90, 152), 1.0, 3.0), 0.75)       # a box 15 mm too wide misses one side
+        self.assertTrue(RC.is_round(dict(name='kaki bunfeet', role='leg')))
+        self.assertTrue(RC.is_round(dict(name='leg', shape='turned')))
+        self.assertFalse(RC.is_round(dict(name='side panel', shape='box')))
+
+    def test_a_dimension_matches_only_its_own_span_in_the_view(self):
+        from ladder import reconcile as RC
+        view = (0, 0, 1000, 1000)
+        dims = [((200, 520), 400.0, ''), ((50, 300), 600.0, ''), ((800, 520), 400.0, ''), ((200, 520), 18.0, ''), ((200, 1500), 400.0, '')]
+        # box 100..500 wide, 0..600 high: the 400 across it and the 600 beside it; not the 400 outside its span, not 18, not outside the view
+        self.assertEqual(RC.dimensioned((100, 0, 500, 600), dims, view), ['400 across', '600 up'])
+        self.assertEqual(RC.dimensioned((100, 0, 482, 600), dims[:1], view), [])  # 382 wide: the 400 does not state it

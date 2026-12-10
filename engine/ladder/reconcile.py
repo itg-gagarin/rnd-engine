@@ -1,6 +1,10 @@
 """Stage 4 - RECONCILE the redraw with the original DWG, view by view.
 1. Part support: how much of each part's projected outline lies on a line of the DWG (same direction, within tol mm).
    A part that the drawing does not draw anywhere is suspicious (wrong size, wrong place, or not in the design).
+   Round or turned parts (shape set, or a word of reconcile.round_part_words in the name) have no straight outline:
+   their support is the share of the four sides of their box that the drawn lines inside the box reach.
+   Written dimensions (owner, 10 Dec 2026): a dimension whose value equals the part's drawn length or width in a view,
+   written across that span, is listed per part (dimensioned) - the drawing states that size.
 2. Unexplained drawing: DWG lines inside the product outline that no part edge explains -> a part may be missing.
    Clustered into regions and reported in product coordinates (X, Y, Z mm).
 3. Labelled dimensions: each '<> name' label on the DWG is compared with the part it names (net size).
@@ -42,6 +46,40 @@ def _support(L, c, t0, t1, tol, step=None):
     return ok.mean(), len(ts)
 
 
+def is_round(p):
+    """round or turned: a shape other than a box, or a round-part word in the name"""
+    if p.get('shape') and p.get('shape') != 'box': return True
+    words = [w.strip().lower() for w in str(ST.get('reconcile', 'round_part_words') or '').split(',') if w.strip()]
+    name = (p.get('name') or '').lower()
+    return any(w in name for w in words)
+
+
+def box_reach(S, r, tol, reach):
+    """Round parts: share of the 4 sides of box r that drawn segments lying inside the box reach (within reach mm).
+    S: array of segments (x0, y0, x1, y1) of the view."""
+    x0, y0, x1, y1 = r
+    if not len(S): return 0.0
+    inside = S[(np.minimum(S[:, 0], S[:, 2]) >= x0 - tol) & (np.maximum(S[:, 0], S[:, 2]) <= x1 + tol) &
+               (np.minimum(S[:, 1], S[:, 3]) >= y0 - tol) & (np.maximum(S[:, 1], S[:, 3]) <= y1 + tol)]
+    if not len(inside): return 0.0
+    xs, ys = inside[:, [0, 2]], inside[:, [1, 3]]
+    hit = [abs(xs.min() - x0) <= reach, abs(xs.max() - x1) <= reach, abs(ys.min() - y0) <= reach, abs(ys.max() - y1) <= reach]
+    return sum(hit) / 4
+
+
+def dimensioned(r, dims, vbox, tol=None, min_mm=None):
+    """Written dimensions that state this box's width or height: value within tol of the span, text placed across the
+    span (inside its range) and inside the view. dims: [((x, y), value, style)]. Returns ['W 450', ...]."""
+    tol = ST.get('reconcile', 'dim_match_tol_mm', tol); min_mm = ST.get('reconcile', 'dim_match_min_mm', min_mm)
+    x0, y0, x1, y1 = r; vx0, vy0, vx1, vy1 = vbox
+    out = []
+    for (px, py), val, _ in dims or []:
+        if not isinstance(val, (int, float)) or not (vx0 <= px <= vx1 and vy0 <= py <= vy1): continue
+        if x1 - x0 >= min_mm and abs(val - (x1 - x0)) <= tol and x0 <= px <= x1: out.append(f'{round(val)} across')
+        elif y1 - y0 >= min_mm and abs(val - (y1 - y0)) <= tol and y0 <= py <= y1: out.append(f'{round(val)} up')
+    return sorted(set(out))
+
+
 def view_product_box(v, size):
     W, D, Hh = size['W'], size['D'], size['H']
     ext = {'X': W, 'Y': D, 'Z': Hh}
@@ -50,21 +88,34 @@ def view_product_box(v, size):
     return xs[0] - 1, ys[0] - 1, xs[1] + 1, ys[1] + 1
 
 
-def run(bom, views, segs, tol=None, cell=None):
+def run(bom, views, segs, tol=None, cell=None, dims=None):
     tol = ST.get('reconcile', 'line_tol_mm', tol); cell = ST.get('reconcile', 'cluster_cell_mm', cell)
+    reach = ST.get('reconcile', 'round_extent_tol_mm')
+    rounds = {p['id'] for p in bom['parts'] if p['role'] != 'assembly' and is_round(p)}
     part_sup = defaultdict(dict)
+    part_dims = defaultdict(dict)
     unexplained = {}
     view_stats = {}
     for vn, v in views.items():
         pb = view_product_box(v, bom['size'])
         H, V = hv(segs, pb)
         R = rects(bom, v)
+        SA = None
+        if rounds:                                         # every segment of the view (any direction) for round parts
+            SA = np.array([(a[0], a[1], b[0], b[1]) for a, b in segs
+                           if pb[0] <= a[0] <= pb[2] and pb[1] <= a[1] <= pb[3] and pb[0] <= b[0] <= pb[2] and pb[1] <= b[1] <= pb[3]]).reshape(-1, 4)
         for r in R:
             x0, y0, x1, y1 = r['r']
-            tot = 0; okw = 0
-            for L, c, t0, t1 in ((H, y0, x0, x1), (H, y1, x0, x1), (V, x0, y0, y1), (V, x1, y0, y1)):
-                f, n = _support(L, c, t0, t1, tol); tot += n; okw += f * n
-            s = okw / tot if tot else 0
+            if r['id'] in rounds:
+                s = box_reach(SA, r['r'], tol, reach)
+            else:
+                tot = 0; okw = 0
+                for L, c, t0, t1 in ((H, y0, x0, x1), (H, y1, x0, x1), (V, x0, y0, y1), (V, x1, y0, y1)):
+                    f, n = _support(L, c, t0, t1, tol); tot += n; okw += f * n
+                s = okw / tot if tot else 0
+            if dims:
+                dm = dimensioned(r['r'], dims, pb)
+                if dm: part_dims[r['id']][vn] = dm
             prev = part_sup[r['id']].get(vn)
             part_sup[r['id']][vn] = max(s, prev or 0)
         # drawing lines explained by any part edge
@@ -92,7 +143,8 @@ def run(bom, views, segs, tol=None, cell=None):
         if p['role'] == 'assembly' or not p.get('qty') or not p.get('geo'): continue
         s = part_sup.get(p['id'], {})
         best = max(s.values()) if s else 0
-        rows.append(dict(id=p['id'], name=p['name'], shape=p.get('shape', 'box'), support=s, best=round(best, 2)))
+        shape = p.get('shape') or ('round' if p['id'] in rounds else 'box')
+        rows.append(dict(id=p['id'], name=p['name'], shape=shape, support=s, best=round(best, 2), dimensioned=dict(part_dims.get(p['id'], {}))))
     return dict(parts=rows, unexplained=unexplained, views=view_stats)
 
 

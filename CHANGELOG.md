@@ -1,6 +1,10 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.13, 10 Dec 2026: confidence rating, damaged drawings
+- **Confidence rating revised**: round or turned parts (bun feet) are judged by their outer box instead of a straight outline; a part whose size is written as a dimension on the drawing is high; open questions no longer lower the rating and show as "? n open" next to the part, listed under "Open for R&D".
+- A drawing whose reader output has a few damaged values no longer fails at step 0: the damaged values are skipped and the run log says how many. If a drawing still cannot be read, the message says so and suggests saving it again from AutoCAD as 2018 DWG.
+
 ## 1.12, 10 Dec 2026: accuracy tracker, comparison download
 - **Accuracy tracker** on the Costing studio dashboard: every costing's "vs drawing" score and every comparison with R&D (breakdown found, sizing agreed) on one chart against the 90 % target, plus one row per drawing (first and latest score, price vs R&D). "Download record" saves every score as a CSV.
 - **Download a comparison**: on a comparison page, "Download Excel" gives Summary, Where it went wrong, All lines and Only in the engine, with the differing sizes in red on both sides. Comparisons made before today download as CSV (upload R&D's file again to get the Excel).

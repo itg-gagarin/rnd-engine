@@ -4,13 +4,16 @@
   redraw.json     per view: the drawing's lines and the engine's parts, in drawing coordinates, for an interactive check
   costing.json    line costs and the price summary, read from the recalculated MBF (the same numbers as the download)
 
-Confidence is a summary of evidence the engine already has, not a new accuracy claim:
-  - support: the share of the part's outline that lies on drawing lines (best view), from stage 4 (R1)
-  - open flags on the part (rules that could not settle it, Tier 2 / 3 questions)
-  high      drawn (support >= 0.6) and no open flag on the part
-  medium    drawn but support 0.3 - 0.6, or an open flag on the part
+Confidence is a summary of evidence the engine already has, not a new accuracy claim (revised with the owner, 10 Dec 2026):
+  - support: the share of the part's outline that lies on drawing lines (best view), from stage 4 (R1); for a round or
+    turned part, the share of the four sides of its box that the drawing reaches
+  - dimensioned: a written dimension on the drawing equals the part's drawn length or width, across that span
+  high      a written dimension states its size, or drawn (support >= 0.6)
+  medium    support 0.3 - 0.6
   low       support below 0.3 (the stage-4 R1 threshold), or no position on the drawing
-  not checked  the run stopped before the drawing check (stages 3-4)"""
+  not checked  the run stopped before the drawing check (stages 3-4)
+Open flags on the part (rules that could not settle it, questions for R&D) no longer lower the level: they are listed
+separately (open), so "the drawing shows it" and "R&D must confirm something" read apart."""
 import json, math, os
 
 from . import settings as ST
@@ -25,28 +28,31 @@ def _part_flags(flags, p):
 
 
 def confidence(p, support, flags, checked):
-    """(level, reasons) for one part."""
+    """(level, reasons, open) for one part. open: the part's open flags (messages), shown apart from the level."""
     if p['role'] == 'assembly':
-        return None, []
-    reasons = []
+        return None, [], []
+    own = [f"{f.get('msg', '')[:160]}" for f in _part_flags(flags, p)[:4]]
     if not checked:
-        return 'not checked', ['the run stopped before the drawing check (stages 3-4)']
+        return 'not checked', ['the run stopped before the drawing check (stages 3-4)'], own
+    reasons = []
     best = (support or {}).get('best')
     low = ST.get('reconcile', 'part_support_flag_below')
-    own = _part_flags(flags, p)
+    dims = (support or {}).get('dimensioned') or {}
+    round_part = (support or {}).get('shape', 'box') != 'box'
     if best is None:
         level = 'low'; reasons.append('no position on the drawing: the size was not checked against it')
     else:
-        reasons.append(f'{round(100 * best)}% of its outline lies on drawing lines' +
+        what = 'of the sides of its box are reached by drawn lines (round part)' if round_part else 'of its outline lies on drawing lines'
+        reasons.append(f'{round(100 * best)}% {what}' +
                        (' (' + ', '.join(f'{v} {round(100 * s)}%' for v, s in (support.get('support') or {}).items()) + ')' if support.get('support') else ''))
         level = 'high' if best >= HIGH_SUPPORT else ('medium' if best >= low else 'low')
-    if own:
-        reasons += [f"open: {f.get('msg', '')[:160]}" for f in own[:4]]
-        if level == 'high': level = 'medium'
+    if dims:
+        reasons.append('a written dimension states its size: ' + '; '.join(f"{v} {', '.join(d)}" for v, d in list(dims.items())[:3]))
+        level = 'high'
     ev = p.get('evidence')
     if ev: reasons.append({'ML': 'size or material from the material list', 'G': 'measured on the drawing', 'GEN': 'generated from the key numbers',
                            'R': 'from a rule'}.get(ev, f'evidence: {ev}'))
-    return level, reasons
+    return level, reasons, own
 
 
 def breakdown(bom, support_rows, flags, log, checked):
@@ -56,15 +62,16 @@ def breakdown(bom, support_rows, flags, log, checked):
         changes.setdefault(c.get('part'), []).append(dict(rule=c.get('rule'), code=c.get('code'), field=c.get('field'), old=c.get('old'), new=c.get('new')))
     parts, count = [], {}
     for p in bom['parts']:
-        level, reasons = confidence(p, sup.get(p['id']), flags, checked)
+        level, reasons, own = confidence(p, sup.get(p['id']), flags, checked)
         if level: count[level] = count.get(level, 0) + 1
         parts.append(dict(id=p['id'], asm=p.get('asm'), name=p['name'], role=p['role'], T=p.get('T'), W=p.get('W'), L=p.get('L'), qty=p.get('qty'),
                           mat=p.get('mat'), visible=p.get('visible'), evidence=p.get('evidence'), drawn=p.get('geo') or [],
-                          support=(sup.get(p['id']) or {}).get('best'), confidence=level, reasons=reasons,
+                          support=(sup.get(p['id']) or {}).get('best'), confidence=level, reasons=reasons, open=own,
+                          dimensioned=(sup.get(p['id']) or {}).get('dimensioned') or {},
                           changes=changes.get(p['name'], []) + changes.get(p['id'], []), note=(p.get('note') or '')[:600]))
     general = [f.get('msg', '')[:240] for f in flags or [] if f.get('sev') in ('FLAG', 'BLOCK') and not f.get('part')]
     return dict(parts=parts, counts=count, open_general=general[:30], checked=checked,
-                rule=dict(high=f'support >= {HIGH_SUPPORT} and no open flag', medium=f'support {ST.get("reconcile", "part_support_flag_below")} - {HIGH_SUPPORT}, or an open flag',
+                rule=dict(high=f'a written dimension states its size, or support >= {HIGH_SUPPORT}', medium=f'support {ST.get("reconcile", "part_support_flag_below")} - {HIGH_SUPPORT}',
                           low=f'support below {ST.get("reconcile", "part_support_flag_below")} or no position on the drawing'))
 
 

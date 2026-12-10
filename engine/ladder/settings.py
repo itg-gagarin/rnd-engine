@@ -41,6 +41,10 @@ SPEC = {
         'closure_hardware_near_mm': (20, 0, 200, 'A cluster this close to a detected fastener counts as explained by hardware.'),
         'resolution_match_mm': (30, 0, 200, 'A written resolution covers a cluster within this distance.'),
         'crop_half_size_mm': (70, 10, 500, 'Half the width of each cluster picture.'),
+        'round_part_words': ('bun, bubut, turned, bulat, round', None, None, 'A part whose name has one of these words (comma separated) is round or turned: its support is whether the drawing reaches the four sides of its box, not its outline.'),
+        'round_extent_tol_mm': (3.0, 0.1, 20, 'A round part counts a side of its box as drawn when drawn lines inside the box reach within this of it.'),
+        'dim_match_tol_mm': (0.6, 0, 5, "A written dimension matches a part's drawn length or width within this."),
+        'dim_match_min_mm': (50, 0, 2000, 'Only drawn lengths and widths of at least this are matched to written dimensions (short ones match too many parts).'),
     },
     'hardware': {
         'slanted_max_mm': (14.0, 1, 100, 'Short slanted lines up to this length are read as thread marks.'),

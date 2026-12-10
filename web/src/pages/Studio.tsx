@@ -19,7 +19,8 @@ import { STATUS_TEXT } from './Run';
 
 type Level = 'high' | 'medium' | 'low' | 'not checked';
 interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string;
-  drawn: number[][]; support: number | null; confidence: Level | null; reasons: string[]; changes: { rule: string; field: string; old: unknown; new: unknown }[]; note: string }
+  drawn: number[][]; support: number | null; confidence: Level | null; reasons: string[]; changes: { rule: string; field: string; old: unknown; new: unknown }[]; note: string;
+  open?: string[]; dimensioned?: Record<string, string[]> }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
 interface CLine { kind: string; name: string; asm?: string | null; material_usd: number | null; finishing_usd: number | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
 interface Costing { lines: CLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
@@ -269,7 +270,7 @@ export function Studio({ me }: { me: Me }) {
                       return (
                         <button key={p.id} id={`prow-${p.id}`} className={`prow ${sel === p.id ? 'sel' : ''}`} onClick={() => setSel(sel === p.id ? null : p.id)}>
                           <span className={`dot ${lvKey(p.confidence)}`} title={p.confidence || ''} />
-                          <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}</span>
+                          <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}{p.open?.length ? <span className="ml-1.5 rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length}</span> : null}</span>
                           <span className="c">{c != null ? usd(c) : ''}</span>
                           <span className="sub">{p.T} × {p.W} × {p.L} · {p.mat}</span>
                         </button>
@@ -362,6 +363,12 @@ export function Studio({ me }: { me: Me }) {
                   <h5><span>Why this confidence</span></h5>
                   <ul className="reasons">{sp.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
                 </div>
+                {!!sp.open?.length && (
+                  <div>
+                    <h5><span>Open for R&amp;D</span><span>{sp.open.length}</span></h5>
+                    <ul className="reasons">{sp.open.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                  </div>
+                )}
                 {sp.drawn.length > 0 && (
                   <div>
                     <h5><span>As drawn (net boxes)</span><span>x · y · z</span></h5>
@@ -429,7 +436,8 @@ export function Studio({ me }: { me: Me }) {
               { key: 'id', header: 'ID', sort: (p) => p.id, cell: (p) => <span className="font-mono text-xs text-muted-foreground">{p.id}</span> },
               { key: 'name', header: 'Part', sort: (p) => p.name, text: (p) => `${p.name} ${p.asm || ''}`, cell: (p) => <span className="font-medium">{p.name}</span> },
               { key: 'conf', header: 'Confidence', sort: (p) => ['high', 'medium', 'low', 'not checked'].indexOf(p.confidence || 'not checked'), text: (p) => p.confidence || '',
-                cell: (p) => <span className="inline-flex items-center gap-1.5 text-xs"><i className={`sw ${lvKey(p.confidence)}`} />{p.confidence || '-'}</span> },
+                cell: (p) => <span className="inline-flex items-center gap-1.5 text-xs"><i className={`sw ${lvKey(p.confidence)}`} />{p.confidence || '-'}
+                  {p.open?.length ? <span className="rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length} open</span> : null}</span> },
               { key: 'T', header: 'T', align: 'right', sort: (p) => p.T, text: () => '', cell: (p) => <span className="font-mono">{p.T}</span> },
               { key: 'W', header: 'W', align: 'right', sort: (p) => p.W, text: () => '', cell: (p) => <span className="font-mono">{p.W}</span> },
               { key: 'L', header: 'L', align: 'right', sort: (p) => p.L, text: () => '', cell: (p) => <span className="font-mono">{p.L}</span> },

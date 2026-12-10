@@ -130,6 +130,34 @@ const schema = {
       "min": 10,
       "max": 500,
       "meaning": "Half the width of each cluster picture."
+    },
+    "round_part_words": {
+      "type": "text",
+      "default": "bun, bubut, turned, bulat, round",
+      "min": null,
+      "max": null,
+      "meaning": "A part whose name has one of these words (comma separated) is round or turned: its support is whether the drawing reaches the four sides of its box, not its outline."
+    },
+    "round_extent_tol_mm": {
+      "type": "number",
+      "default": 3.0,
+      "min": 0.1,
+      "max": 20,
+      "meaning": "A round part counts a side of its box as drawn when drawn lines inside the box reach within this of it."
+    },
+    "dim_match_tol_mm": {
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 5,
+      "meaning": "A written dimension matches a part's drawn length or width within this."
+    },
+    "dim_match_min_mm": {
+      "type": "number",
+      "default": 50,
+      "min": 0,
+      "max": 2000,
+      "meaning": "Only drawn lengths and widths of at least this are matched to written dimensions (short ones match too many parts)."
     }
   },
   "hardware": {

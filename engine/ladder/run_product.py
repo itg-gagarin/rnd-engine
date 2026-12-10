@@ -63,9 +63,19 @@ def convert(dwg, work, log):
         r = subprocess.run(['bash', os.path.join(ROOT, 'tools', 'dwg', 'dwgprep.sh'), base + '.dwg'], capture_output=True, text=True,
                            env=dict(os.environ, PYTHON=sys.executable), timeout=1800)
         if not os.path.exists(base + '.json.pkl'):
-            raise RuntimeError('DWG conversion failed. Is LibreDWG installed (LIBREDWG_HOME or dwgread on PATH)? ' + (r.stderr or r.stdout)[-400:])
+            err = (r.stderr or r.stdout or '').strip()
+            if not os.path.exists(base + '.json') or os.path.getsize(base + '.json') == 0:
+                why = 'the DWG reader (LibreDWG dwgread) produced nothing: the file may be damaged, from a newer AutoCAD than the reader knows, or LibreDWG is missing on the worker'
+            else:
+                why = "the DWG reader's output could not be read even after repairing damaged values"
+            raise RuntimeError(f'Could not read the drawing: {why}. Save it again from AutoCAD (as 2018 DWG) and drop it again. Details: ' + err[-300:])
         open(stamp, 'w').write(sha)
-        log('converted the DWG')
+        rep = base + '.json.repairs'
+        if os.path.exists(rep):
+            n = len(open(rep).read().splitlines())
+            log(f'converted the DWG; {n} damaged values in the reader output were set to empty (the lines they belong to are skipped)')
+        else:
+            log('converted the DWG')
     inv = INV.inventory(base + '.json', os.path.join(work, 'img'), base + '.dxf' if os.path.exists(base + '.dxf') else None)
     from dtxt import get
     segs, _, _ = get(base)
@@ -278,7 +288,11 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         mark('3 redraw')
         RD.write_dxf(b, views, os.path.join(out, 'redraw.dxf')); RD.draw_png(b, views, segs, os.path.join(out, 'redraw_vs_dwg.png'), S['product'])
         RD.write_dwg(os.path.join(out, 'redraw.dxf'), os.path.join(out, 'redraw.dwg'))
-        rec = RC.run(b, views, segs); rec_parts, studio_checked = rec['parts'], True
+        dims = None
+        if dwg_json:                                       # written dimensions: a part whose drawn size is dimensioned is high confidence
+            from dtxt import get as _dtxt
+            dims = _dtxt(dwg_json[:-len('.json')])[2]
+        rec = RC.run(b, views, segs, dims=dims); rec_parts, studio_checked = rec['parts'], True
         # "vs drawing" (owner, 10 Dec 2026): from the drawing alone - drawn lines the parts explain, and parts whose outline is drawn
         ex = [v['explained'] for v in rec['views'].values() if v.get('explained') is not None]
         boxed = [x for x in rec['parts'] if x.get('shape', 'box') == 'box']

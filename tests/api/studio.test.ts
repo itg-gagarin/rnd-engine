@@ -37,6 +37,31 @@ describe('studio', () => {
   });
 });
 
+describe('accuracy tracker', () => {
+  it('lists every costing with a vs drawing score and every finished comparison, oldest first, in percent', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const p = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'NI1.dwg' } })).data.product;
+    await upload(c, p.id, 'dwg', 'NI1.dwg', Buffer.alloc(10, 1));
+    const set = (id: number, s: object, kind = 'cost', src: number | null = null) =>
+      db().query("UPDATE run SET status = 'done', kind = $3, source_run_id = $4, summary = $2 WHERE id = $1", [id, JSON.stringify(s), kind, src]);
+    const mk = async (s: object, kind = 'cost', src: number | null = null) => {    // one run at a time: finish it before the next
+      const run = (await call('POST', `/api/products/${p.id}/runs`, { cookie: c, body: { until: 0 } })).data.run;
+      await set(run.id, s, kind, src); return run;
+    };
+    const a = await mk({ vs_drawing: { score: 62, lines_explained: 70, parts_backed: 54 } });
+    const b = await mk({ vs_drawing: { score: 81, lines_explained: 85, parts_backed: 77 } });
+    await mk({ stages: {} });                                            // stopped before the drawing check: not in the tracker
+    await mk({ score: { identified: 0.875, size: 0.6, mat: 0.9, part: 0.7 }, totals: { selling: { diff_pct: -8.5 } } }, 'compare', b.id);
+    const r = await call('GET', '/api/studio/accuracy', { cookie: c });
+    expect(r.status).toBe(200);
+    expect(r.data.runs.map((x: any) => [x.run_id, x.vs_drawing])).toEqual([[a.id, 62], [b.id, 81]]);
+    expect(r.data.compares).toEqual([expect.objectContaining({ run_id: b.id, breakdown: 87.5, sizing: 60, material: 90, part: 70, price_diff_pct: -8.5 })]);
+    expect(r.data.target).toBe(90);
+    expect((await call('GET', '/api/studio/accuracy', { cookie: cookieFor(await addUser('viewer')) })).status).toBe(200);
+    expect((await call('GET', '/api/studio/accuracy')).status).toBe(401);
+  });
+});
+
 describe('studio buyer detection', () => {
   it('detects the buyer table and price book from the file name; can be overridden or switched off', async () => {
     const c = cookieFor(await addUser('admin'));

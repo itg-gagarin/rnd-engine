@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.12, 10 Dec 2026: accuracy tracker, comparison download
+- **Accuracy tracker** on the Costing studio dashboard: every costing's "vs drawing" score and every comparison with R&D (breakdown found, sizing agreed) on one chart against the 90 % target, plus one row per drawing (first and latest score, price vs R&D). "Download record" saves every score as a CSV.
+- **Download a comparison**: on a comparison page, "Download Excel" gives Summary, Where it went wrong, All lines and Only in the engine, with the differing sizes in red on both sides. Comparisons made before today download as CSV (upload R&D's file again to get the Excel).
+- A comparison now shows, per confidence level (high / medium / low), how many of the engine's parts were exactly right, so the confidence rating can be checked against R&D.
+
 ## 1.11, 10 Dec 2026: real drawing fixes, cleaner screens
 - An AI costing no longer stops on a picture or note in the drawing that the AI did not read: it becomes a question for R&D and the costing finishes.
 - Tables fit their rows (no scroll bar inside), all in the same card style; "Add person" and "New product" are buttons above the table that open a form.

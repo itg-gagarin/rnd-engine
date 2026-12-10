@@ -2,12 +2,13 @@
 // engine is getting better over time; one comparison shows where it went wrong, costliest difference first.
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, FileSpreadsheet, Loader2 } from 'lucide-react';
+import { ArrowRight, Download, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { api, type Me } from '../api';
 import { fetchBlob, uploadFile, type StoredFile } from '../files';
 import { STATUS_BADGE } from './StudioHome';
 import { STATUS_TEXT } from './Run';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { DataTable } from '@/components/ui/data-table';
@@ -18,10 +19,12 @@ import { cn } from '@/lib/utils';
 interface Row { id: number; status: string; created_at: string; source_run_id: number; code: string; product_id: number; error: string | null;
   engine_selling: number | null; manual_selling: number | null; diff_pct: number | null; part_score: number | null; identified: number | null; source_used_claude: boolean }
 type V = [string | null, number, number, number, number];
-interface P { manual: string | null; manual_v: V | null; engine: string | null; engine_v: V | null; differs: string[]; cost_manual: number | null; cost_engine: number | null; cost_diff: number }
+interface P { manual: string | null; manual_v: V | null; engine: string | null; engine_v: V | null; differs: string[]; cost_manual: number | null; cost_engine: number | null; cost_diff: number;
+  confidence?: string | null; reasons?: string[] }
 interface C { totals: Record<string, { label: string; engine: number | null; manual: number | null; diff: number | null; diff_pct: number | null }>;
   summary: Record<string, { label: string; engine?: number; manual?: number; diff?: number }>; score: Record<string, number>;
-  parts: P[]; missing: P[]; extra: { engine: string; cost_engine: number | null }[]; biggest: P[]; sheet: string }
+  parts: P[]; missing: P[]; extra: { engine: string; cost_engine: number | null }[]; biggest: P[]; sheet: string;
+  by_confidence?: Record<string, { paired: number; exact: number }> }
 
 const money = (v: number | null | undefined, d = 2) => (v == null ? '-' : `$${v.toFixed(d)}`);
 const pct = (v: number | null | undefined) => (v == null ? '-' : `${Math.round(v * 100)} %`);
@@ -125,10 +128,22 @@ function Dims({ v, diff }: { v: V | null; diff?: string[] }) {
   return <span className="font-mono text-xs">{v.map((x, i) => <span key={i} className={cn('mr-1.5', diff?.includes(f[i]) && 'rounded bg-[#f8e1dd] px-1 text-[#a8392d]')}>{i === 4 ? `×${x}` : String(x ?? '-')}</span>)}</span>;
 }
 
+// Comparisons made before 10 Dec 2026 have no compare.xlsx: the same lines as a CSV, built here from compare.json.
+function downloadCsv(c: C, name: string) {
+  const q = (v: unknown) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const head = ['Manual line', 'Mat', 'T', 'W', 'L', 'Qty', 'Engine part', 'Mat', 'T', 'W', 'L', 'Qty', 'What differs', 'Cost manual', 'Cost engine', 'Cost effect', 'Engine confidence'];
+  const rows = c.parts.map((p) => [p.manual, ...(p.manual_v || Array(5).fill('')), p.engine || 'MISSING in the engine', ...(p.engine_v || Array(5).fill('')),
+    p.differs.join(' ') || 'same', p.cost_manual, p.cost_engine, p.cost_diff, p.confidence || '']);
+  for (const x of c.extra) rows.push(['', '', '', '', '', '', x.engine, '', '', '', '', '', 'not in the manual costing', '', x.cost_engine, x.cost_engine, '']);
+  const url = URL.createObjectURL(new Blob([[head, ...rows].map((r) => r.map(q).join(',')).join('\n')], { type: 'text/csv' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
+}
+
 export function Compare() {
   const { id } = useParams();
   const [run, setRun] = useState<any>(null);
   const [c, setC] = useState<C | null>(null);
+  const [xlsx, setXlsx] = useState<StoredFile | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     try {
@@ -136,6 +151,7 @@ export function Compare() {
       setRun(d.run);
       const f = d.outputs.find((o) => o.file_name === 'compare.json');
       if (f) setC(JSON.parse(await (await fetchBlob(f)).text()));
+      setXlsx(d.outputs.find((o) => o.file_name === 'compare.xlsx') || null);
     } catch (e) { setError((e as Error).message); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -147,9 +163,16 @@ export function Compare() {
   if (run.status === 'failed') return <div className="blockbar failed"><span><b>The comparison failed.</b> {run.error}</span></div>;
   if (!c) return <p className="muted">No comparison file.</p>;
   const s = c.totals.selling;
+  const base = `compare ${run.source_run_id} vs R&D`;
+  const download = async () => {
+    if (!xlsx) return downloadCsv(c, `${base}.csv`);
+    const url = URL.createObjectURL(await fetchBlob(xlsx));
+    const a = document.createElement('a'); a.href = url; a.download = `${base}.xlsx`; a.click(); URL.revokeObjectURL(url);
+  };
   return (
     <div className="grid gap-5">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground"><Link to="/compare">Compare</Link> / <Link to={`/studio/${run.source_run_id}`}>costing run {run.source_run_id}</Link> <ArrowRight className="size-3.5" /> manual costing (sheet {c.sheet})</div>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Link to="/compare">Compare</Link> / <Link to={`/studio/${run.source_run_id}`}>costing run {run.source_run_id}</Link> <ArrowRight className="size-3.5" /> manual costing (sheet {c.sheet})
+        <Button className="ml-auto" variant="outline" size="sm" onClick={() => download().catch((e) => setError(e.message))}><Download />{xlsx ? 'Download Excel' : 'Download CSV'}</Button></div>
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Engine selling price</div><div className="text-[24px] font-bold">{money(s?.engine)}</div></Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Manual selling price</div><div className="text-[24px] font-bold">{money(s?.manual)}</div></Card>
@@ -170,13 +193,15 @@ export function Compare() {
         ]} />
       </CollapsibleCard>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-5 lg:grid-cols-3 items-start">
         <CollapsibleCard className="lg:col-span-2" title="All manual lines" description="Every line of the manual costing with the engine part paired to it" meta={`${c.parts.length} lines · ${c.missing.length} missing`} defaultOpen={false}>
           <DataTable rows={c.parts} rowKey={(_, i) => i} filterPlaceholder="Filter lines" rowClassName={(p) => (p.differs.length ? undefined : 'opacity-70')} cols={[
             { key: 'man', header: 'Manual line', sort: (p) => p.manual, cell: (p) => <span className="text-sm">{p.manual}</span> },
             { key: 'mv', header: 'Manual', text: (p) => String(p.manual_v?.[0] ?? ''), cell: (p) => <Dims v={p.manual_v} diff={p.differs} /> },
             { key: 'eng', header: 'Engine part', sort: (p) => p.engine || '', text: (p) => p.engine || 'missing', cell: (p) => <span className="text-sm">{p.engine || <Badge variant="danger">missing</Badge>}</span> },
             { key: 'ev', header: 'Engine', text: (p) => String(p.engine_v?.[0] ?? ''), cell: (p) => <Dims v={p.engine_v} diff={p.differs} /> },
+            { key: 'conf', header: 'Confidence', sort: (p) => ['high', 'medium', 'low'].indexOf(p.confidence || ''), text: (p) => p.confidence || '',
+              cell: (p) => <span className="text-xs text-muted-foreground" title={(p.reasons || []).join('\n')}>{p.confidence || ''}</span> },
             { key: 'ok', header: 'Matches', sort: (p) => p.differs.length, text: (p) => (p.differs.length ? p.differs.join(' ') : 'same'),
               cell: (p) => (p.differs.length ? <span className="text-xs text-[#a8392d]">{p.differs.join(', ')}</span> : <span className="text-xs text-muted-foreground">same</span>) },
           ]} />
@@ -191,6 +216,15 @@ export function Compare() {
               ))}
             </div>
           </CollapsibleCard>
+          {c.by_confidence && Object.keys(c.by_confidence).length > 0 && (
+            <CollapsibleCard title="Confidence vs R&D" description="Engine parts paired with R&D, by confidence: how many were exactly right">
+              <div className="grid gap-1.5 text-sm">
+                {['high', 'medium', 'low', 'not checked'].filter((k) => c.by_confidence![k]).map((k) => { const b = c.by_confidence![k]; return (
+                  <div key={k} className="grid grid-cols-[1fr_auto_auto] gap-3"><span className="text-muted-foreground">{k}</span>
+                    <span className="font-mono">{b.exact} / {b.paired}</span><span className="w-12 text-right font-mono">{Math.round((100 * b.exact) / b.paired)} %</span></div>); })}
+              </div>
+            </CollapsibleCard>
+          )}
           <CollapsibleCard title="Only in the engine" description="Parts the manual costing does not have" meta={String(c.extra.length)} defaultOpen={c.extra.length > 0}>
             <div className="grid gap-1 text-sm">{c.extra.length ? c.extra.map((x, i) => <div key={i}>{x.engine}</div>) : <span className="text-muted-foreground">none</span>}</div>
           </CollapsibleCard>

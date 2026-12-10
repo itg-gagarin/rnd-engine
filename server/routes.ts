@@ -32,6 +32,7 @@ import * as r_runs__id__rerun from './routes/runs/[id]/rerun.js';
 import * as r_runs__id__resume from './routes/runs/[id]/resume.js';
 import * as r_standards__id_ from './routes/standards/[id].js';
 import * as r_standards_index from './routes/standards/index.js';
+import * as r_studio_accuracy from './routes/studio/accuracy.js';
 import * as r_studio_preview from './routes/studio/preview.js';
 import * as r_studio_recent from './routes/studio/recent.js';
 import * as r_studio_start from './routes/studio/start.js';
@@ -77,6 +78,7 @@ export const ROUTES: [string, RouteModule, string][] = [
   ['/api/runs/:id/resume', r_runs__id__resume, 'runs/[id]/resume.ts'],
   ['/api/standards/:id', r_standards__id_, 'standards/[id].ts'],
   ['/api/standards', r_standards_index, 'standards/index.ts'],
+  ['/api/studio/accuracy', r_studio_accuracy, 'studio/accuracy.ts'],
   ['/api/studio/preview', r_studio_preview, 'studio/preview.ts'],
   ['/api/studio/recent', r_studio_recent, 'studio/recent.ts'],
   ['/api/studio/start', r_studio_start, 'studio/start.ts'],

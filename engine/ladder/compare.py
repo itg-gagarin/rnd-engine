@@ -7,6 +7,9 @@ Inputs: the engine run's final parts (bom_final.json) and MBF (MBF_costing.xlsx)
   parts    every manual line with the engine part paired to it, the fields that differ, and the cost of each side
   missing  manual lines the engine has no part for; extra: engine parts the manual costing does not have
   biggest  the differences that cost the most money, largest first: where to look first
+  by_confidence  per confidence level of the engine's parts (high / medium / low): how many matched R&D exactly, so the
+           confidence rating can be checked against R&D over time
+compare.xlsx is the same content as a workbook to download (owner, 10 Dec 2026): differing cells in red.
 Nothing here changes a rule: lessons go through the rulebook's tiers (ladder.learn) and the holdout gate."""
 import json
 
@@ -25,7 +28,7 @@ def _cost_by_name(costing):
     return out
 
 
-def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket'):
+def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=None):
     theirs = SC.rnd_lines(manual_xlsx, sheet)
     if not theirs:
         raise ValueError(f'no part lines found on sheet "{sheet}" of the manual costing (rows 18-142, names in column B)')
@@ -34,11 +37,16 @@ def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket'):
     te, tm = read_totals(engine_xlsx), read_totals(manual_xlsx, sheet)
     cost_e, cost_m = _cost_by_name(ce), _cost_by_name(cm)
     fields = ('material', 'T', 'W', 'L', 'qty')
+    conf = {}                                              # engine part name -> (confidence, reasons) from the costing's breakdown.json
+    for bp in (breakdown or {}).get('parts', []):
+        if bp.get('confidence'): conf.setdefault(bp['name'], (bp['confidence'], bp.get('reasons') or []))
     parts, missing = [], []
     for r in sc['rows']:
         diff = [f for f, k in zip(fields, ('mat', 'T', 'W', 'L', 'q')) if r['s'][k] < 1] if r['mine'] else list(fields)
         row = dict(manual=r['rd'], manual_v=r['rd_v'], engine=r['mine'], engine_v=r['my_v'], differs=diff,
-                   cost_manual=cost_m.get(r['rd']), cost_engine=cost_e.get(r['mine']) if r['mine'] else None)
+                   cost_manual=cost_m.get(r['rd']), cost_engine=cost_e.get(r['mine']) if r['mine'] else None,
+                   confidence=conf.get(r['mine'], (None, []))[0] if r['mine'] else None,
+                   reasons=conf.get(r['mine'], (None, []))[1][:4] if r['mine'] else [])
         a, b = row['cost_engine'] or 0, row['cost_manual'] or 0
         row['cost_diff'] = round(a - b, 4)
         parts.append(row)
@@ -60,11 +68,91 @@ def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket'):
                          diff_pct=round(100 * (e - m) / m, 1) if isinstance(e, (int, float)) and isinstance(m, (int, float)) and m else None)
     biggest = sorted([p for p in parts if p['differs']] + [dict(engine=x['engine'], differs=['not in the manual costing'], cost_diff=x['cost_engine'] or 0) for x in extra],
                      key=lambda p: -abs(p.get('cost_diff') or 0))[:15]
-    return dict(totals=totals, summary=summ, score=sc['agg'], parts=parts, missing=missing, extra=extra, biggest=biggest, sheet=sheet)
+    by_conf = {}
+    for p in parts:
+        if not p['engine'] or not p['confidence']: continue
+        b = by_conf.setdefault(p['confidence'], dict(paired=0, exact=0))
+        b['paired'] += 1; b['exact'] += 0 if p['differs'] else 1
+    return dict(totals=totals, summary=summ, score=sc['agg'], parts=parts, missing=missing, extra=extra, biggest=biggest, sheet=sheet,
+                by_confidence=by_conf)
 
 
-def write(out_dir, bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket'):
+RED = 'F8E1DD'
+
+
+def to_xlsx(c, path, title=''):
+    """The comparison as a workbook: Summary, Where it went wrong (costliest first), All lines, Only in the engine.
+    Manual and engine values side by side; a field that differs is red on both sides."""
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment
+    red, bold = PatternFill('solid', fgColor=RED), Font(bold=True)
+    head = PatternFill('solid', fgColor='E6EDE8')
+    wb = openpyxl.Workbook()
+
+    def header(ws, cols, widths):
+        ws.append(cols)
+        for i, w in enumerate(widths, 1):
+            ws.cell(1, i).font = bold; ws.cell(1, i).fill = head
+            ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
+        ws.freeze_panes = 'A2'
+
+    ws = wb.active; ws.title = 'Summary'
+    ws.append([title or 'Engine vs manual costing']); ws['A1'].font = Font(bold=True, size=13)
+    ws.append([f"Manual costing sheet: {c.get('sheet')}"]); ws.append([])
+    sc = c.get('score') or {}
+    ws.append(['Accuracy vs R&D', 'Share']); ws.cell(ws.max_row, 1).font = bold
+    for k, label in (('identified', 'Breakdown: R&D lines the engine found'), ('size', 'Sizing: T, W, L agree'), ('mat', 'Material agrees'),
+                     ('q', 'Quantity agrees'), ('part', 'Part agreement (all five fields)'), ('precision', 'Engine parts R&D also has')):
+        if sc.get(k) is not None:
+            ws.append([label, sc[k]]); ws.cell(ws.max_row, 2).number_format = '0%'
+    ws.append(['R&D lines / engine parts', f"{sc.get('n_rd')} / {sc.get('n_mine')}"]); ws.append([])
+    ws.append(['Price', 'Engine', 'Manual', 'Difference', 'Difference %']); ws.cell(ws.max_row, 1).font = bold
+    for t in (c.get('totals') or {}).values():
+        ws.append([t['label'], t['engine'], t['manual'], t['diff'], t['diff_pct'] / 100 if t.get('diff_pct') is not None else None])
+        ws.cell(ws.max_row, 5).number_format = '0.0%'
+    ws.append([]); ws.append(['Cost line (USD)', 'Engine', 'Manual', 'Difference']); ws.cell(ws.max_row, 1).font = bold
+    for v in (c.get('summary') or {}).values():
+        if v.get('engine') or v.get('manual'): ws.append([v['label'], v.get('engine'), v.get('manual'), v.get('diff')])
+    if c.get('by_confidence'):
+        ws.append([]); ws.append(['Engine confidence', 'Parts paired with R&D', 'Exactly the same', 'Share']); ws.cell(ws.max_row, 1).font = bold
+        for lv in ('high', 'medium', 'low', 'not checked'):
+            b = c['by_confidence'].get(lv)
+            if b: ws.append([lv, b['paired'], b['exact'], b['exact'] / b['paired'] if b['paired'] else None]); ws.cell(ws.max_row, 4).number_format = '0%'
+    ws.column_dimensions['A'].width = 40
+    for col in 'BCDE': ws.column_dimensions[col].width = 14
+
+    fields = ('material', 'T', 'W', 'L', 'qty')
+
+    def line(ws, p, with_conf):
+        mv, ev = p.get('manual_v') or [None] * 5, p.get('engine_v') or [None] * 5
+        row = [p.get('manual') or '', *mv, p.get('engine') or 'MISSING in the engine', *ev, ', '.join(p.get('differs') or []) or 'same',
+               p.get('cost_manual'), p.get('cost_engine'), p.get('cost_diff')]
+        if with_conf: row += [p.get('confidence') or '', ' | '.join(p.get('reasons') or [])]
+        ws.append(row)
+        r = ws.max_row
+        for i, f in enumerate(fields):
+            if f in (p.get('differs') or []) and p.get('manual'):
+                ws.cell(r, 2 + i).fill = red
+                if p.get('engine'): ws.cell(r, 8 + i).fill = red
+        if not p.get('engine'): ws.cell(r, 7).fill = red; ws.cell(r, 7).font = bold
+
+    cols = ['Manual line', 'Mat', 'T', 'W', 'L', 'Qty', 'Engine part', 'Mat', 'T', 'W', 'L', 'Qty', 'What differs', 'Cost manual', 'Cost engine', 'Cost effect']
+    widths = [34, 6, 7, 7, 7, 6, 34, 6, 7, 7, 7, 6, 26, 12, 12, 12]
+    ws = wb.create_sheet('Where it went wrong'); header(ws, cols, widths)
+    for p in c.get('biggest') or []: line(ws, p, False)
+    ws = wb.create_sheet('All lines'); header(ws, cols + ['Engine confidence', 'Why this confidence'], widths + [12, 70])
+    for p in c.get('parts') or []: line(ws, p, True)
+    ws = wb.create_sheet('Only in the engine'); header(ws, ['Engine part', 'Cost engine (USD)'], [40, 16])
+    for x in c.get('extra') or []: ws.append([x['engine'], x.get('cost_engine')])
+    for w in wb.worksheets:
+        for row in w.iter_rows():
+            for cell in row: cell.alignment = Alignment(vertical='top')
+    wb.save(path)
+
+
+def write(out_dir, bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=None, title=''):
     import os
-    c = compare(bom_final, engine_xlsx, manual_xlsx, sheet)
+    c = compare(bom_final, engine_xlsx, manual_xlsx, sheet, breakdown)
     with open(os.path.join(out_dir, 'compare.json'), 'w', encoding='utf-8') as f: json.dump(c, f, indent=1, default=str)
+    to_xlsx(c, os.path.join(out_dir, 'compare.xlsx'), title)
     return c

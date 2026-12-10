@@ -6,6 +6,7 @@ import { Bot, Cpu, FileUp, GitCompareArrows, ShieldCheck, Sparkles, Target } fro
 import { api, type Me } from '../api';
 import { detect, KIND_LABEL, plan, type Dropped } from '../detect';
 import { uploadFile } from '../files';
+import { AccuracyTracker } from '@/components/AccuracyTracker';
 import { STATUS_TEXT } from './Run';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -244,6 +245,8 @@ export function StudioHome({ me }: { me: Me }) {
           <CardContent><Flow /></CardContent>
         </Card>
       </div>
+
+      <AccuracyTracker />
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">

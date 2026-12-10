@@ -47,3 +47,32 @@ class CostingTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(os.path.exists(os.path.join(OUT, 'MBF_costing.xlsx')), 'needs a synthetic engine run (products/_example_synthetic/out)')
+class CompareDownloadTest(unittest.TestCase):
+    """The comparison download (owner, 10 Dec 2026): a manual costing that differs in one width shows that width in red,
+    and the engine's confidence is checked against R&D per level."""
+    def test_a_changed_width_is_red_in_the_workbook_and_confidence_is_scored(self):
+        import shutil, tempfile, openpyxl
+        from ladder import compare as CMP
+        d = tempfile.mkdtemp()
+        man = os.path.join(d, 'manual.xlsx'); shutil.copy(os.path.join(OUT, 'MBF_costing.xlsx'), man)
+        wb = openpyxl.load_workbook(man); ws = wb['Tgl - Ket']
+        self.assertEqual(ws['B19'].value, 'panel top')
+        ws['E19'] = 300; wb.save(man)                                       # R&D's width of the top: 300 instead of 449
+        bom = json.load(open(os.path.join(OUT, 'bom_final.json')))
+        bd = json.load(open(os.path.join(OUT, 'breakdown.json')))
+        c = CMP.write(d, bom, os.path.join(OUT, 'MBF_costing.xlsx'), man, breakdown=bd, title='test')
+        top = next(p for p in c['parts'] if p['manual'] == 'panel top')
+        self.assertIn('W', top['differs'])
+        self.assertTrue(c['by_confidence'])
+        self.assertEqual(sum(b['paired'] for b in c['by_confidence'].values()), sum(1 for p in c['parts'] if p['engine'] and p['confidence']))
+        x = openpyxl.load_workbook(os.path.join(d, 'compare.xlsx'))
+        self.assertEqual(x.sheetnames, ['Summary', 'Where it went wrong', 'All lines', 'Only in the engine'])
+        al = x['All lines']
+        r = next(i for i in range(2, al.max_row + 1) if al.cell(i, 1).value == 'panel top')
+        self.assertEqual(al.cell(r, 4).value, 300)
+        self.assertEqual(al.cell(r, 4).fill.fgColor.rgb[-6:], CMP.RED)      # manual W red
+        self.assertEqual(al.cell(r, 10).fill.fgColor.rgb[-6:], CMP.RED)     # engine W red
+        self.assertNotEqual(al.cell(r, 3).fill.fgColor.rgb[-6:], CMP.RED)   # T is the same: not red

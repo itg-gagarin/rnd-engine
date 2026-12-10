@@ -90,3 +90,31 @@ export async function acceptDraft(actor: User, runId: number) {
     return { parts_file_id: pf.id, views_file_id: vf?.id ?? null };
   });
 }
+
+/** Accuracy tracker (owner, 10 Dec 2026), oldest first so the dashboard can draw the trend:
+ *  - runs: every costing that reached the drawing check, with its "vs drawing" score (drawn lines the parts explain and
+ *    parts whose outline is drawn, 0-100)
+ *  - compares: every finished comparison with R&D's manual costing: breakdown = R&D lines the engine found, sizing =
+ *    T, W, L agree, material, part = all five fields agree, all 0-100; price difference in %.
+ *  Nothing is stored for it: it reads the runs' own summaries, so old runs are in it too. */
+export async function accuracy(limit = 300) {
+  const pct = (path: string) => `round(((${path})::float * 100)::numeric, 1)::float`;
+  const runs = (await db().query(
+    `SELECT r.id::int AS run_id, p.id::int AS product_id, p.code, r.created_at, r.use_llm, p.rnd_sizing,
+            (r.summary->'vs_drawing'->>'score')::float AS vs_drawing,
+            (r.summary->'vs_drawing'->>'lines_explained')::float AS lines_explained,
+            (r.summary->'vs_drawing'->>'parts_backed')::float AS parts_backed
+       FROM run r JOIN product p ON p.id = r.product_id
+      WHERE r.kind = 'cost' AND r.deleted_at IS NULL AND p.deleted_at IS NULL AND r.summary->'vs_drawing'->>'score' IS NOT NULL
+      ORDER BY r.id DESC LIMIT $1`, [limit])).rows.reverse();
+  const compares = (await db().query(
+    `SELECT r.id::int AS compare_id, r.source_run_id::int AS run_id, p.id::int AS product_id, p.code, r.created_at,
+            ${pct("r.summary->'score'->>'identified'")} AS breakdown, ${pct("r.summary->'score'->>'size'")} AS sizing,
+            ${pct("r.summary->'score'->>'mat'")} AS material, ${pct("r.summary->'score'->>'part'")} AS part,
+            (r.summary->'totals'->'selling'->>'diff_pct')::float AS price_diff_pct
+       FROM run r JOIN product p ON p.id = r.product_id
+      WHERE r.kind = 'compare' AND r.status = 'done' AND r.deleted_at IS NULL AND p.deleted_at IS NULL
+        AND r.summary->'score'->>'identified' IS NOT NULL
+      ORDER BY r.id DESC LIMIT $1`, [limit])).rows.reverse();
+  return { runs, compares, target: 90 };
+}

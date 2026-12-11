@@ -80,6 +80,19 @@ def walk(ents, M, byh, owned, segs, texts, dims, depth=0, opts=None):
                 pts = [tf(q if not isinstance(q, dict) else (q.get('x', 0), q.get('y', 0)), M) for q in p]
                 for i in range(len(pts) - 1): segs.append((pts[i], pts[i + 1]))
             elif t == 'HATCH':
+                if opts is not None and 'hatch_list' in opts:   # hatches with their block placement applied (11 Dec 2026)
+                    hl = opts['hatch_list']
+                    pts = []
+                    for path in o.get('paths', []) or []:
+                        for sg in path.get('segs', []) or []:
+                            for k in ('first_endpoint', 'second_endpoint', 'center'):
+                                if isinstance(sg.get(k), list) and len(sg[k]) >= 2: pts.append(tf(sg[k][:2], M))
+                        for q in path.get('polyline_paths', []) or []:
+                            pt = q.get('point') if isinstance(q, dict) else q
+                            if isinstance(pt, list) and len(pt) >= 2: pts.append(tf(pt[:2], M))
+                    pts = [q for q in pts if all(isinstance(v, (int, float)) and v == v for v in q)]
+                    if pts:
+                        hl.append(dict(pattern=o.get('name'), box=(min(q[0] for q in pts), min(q[1] for q in pts), max(q[0] for q in pts), max(q[1] for q in pts))))
                 if opts and opts.get('hatch'):
                     for path in o.get('paths', []):
                         pp = [tf(q['point'], M) for q in path.get('polyline_paths', [])]

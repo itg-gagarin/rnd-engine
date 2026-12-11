@@ -3,6 +3,12 @@ from jrender import *
 def clean(s):
     s=re.sub(r'\\[ACcfFHQTWpL][^;\\{}]*;','',s); s=re.sub(r'\\[Pp]',' | ',s); s=re.sub(r'\\S([^;]*)#([^;]*);',r'\1/\2',s)
     return re.sub(r'[{}]','',s).strip()
+def hatches(n):
+    """hatched regions in drawing coordinates, with every block's placement applied: [dict(pattern, box)]"""
+    objs,byh,owned=load(n+'.json')
+    opts={'hatch_list': []}
+    walk(model(objs),I,byh,owned,[],[],[],0,opts)
+    return opts['hatch_list']
 def get(n):
     objs,byh,owned=load(n+'.json')
     segs,texts,dims=[],[],[]

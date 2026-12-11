@@ -114,3 +114,29 @@ class AsDrawnTest(unittest.TestCase):
         from ladder import settings as ST
         self.assertEqual(ST.validate({'llm': {'draft_mode': 'as_drawn'}}), [])
         self.assertTrue(ST.validate({'llm': {'draft_mode': 'r&d'}}))
+
+
+class SectionReadTest(unittest.TestCase):
+    def test_a_hatched_piece_gives_its_cross_section_and_the_length_drawn_at_its_edges_in_the_other_section(self):
+        from ladder import section_read as SR
+        L = [(100.0, 31.5, 576.5), (118.0, 31.5, 576.5), (300.0, 0.0, 712.0)]      # two long edges at the rail's height, another line
+        self.assertEqual(SR._length(L, 100.2, 118.1), 545.0)
+        self.assertIsNone(SR._length(L, 50.0, 60.0))
+        ent = dict(groups=[dict(id='G1', w=712, h=743, lines=900), dict(id='G2', w=457, h=743, lines=800), dict(id='G3', w=712, h=457, lines=50)])
+        fs, ss = SR._section_groups(ent, dict(W=712, D=457, H=737))
+        self.assertEqual((fs['id'], ss['id']), ('G1', 'G2'))
+
+    def test_hatches_inside_blocks_get_the_block_placement(self):
+        import json, os, tempfile, sys
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'dwg'))
+        import jfix, dtxt
+        d = tempfile.mkdtemp(); p = os.path.join(d, 'drawing.json')
+        hatch = {"entity": "HATCH", "type": 78, "handle": [0, 1, 20], "ownerhandle": [0, 1, 10], "name": "ANSI31", "entmode": 0,
+                 "paths": [{"segs": [{"first_endpoint": [0, 0], "second_endpoint": [40, 0]}, {"first_endpoint": [40, 0], "second_endpoint": [40, 18]}]}]}
+        objs = [{"object": "BLOCK_HEADER", "type": 49, "handle": [0, 1, 10], "name": "A$C1"},
+                {"entity": "BLOCK", "type": 4, "handle": [0, 1, 11], "ownerhandle": [0, 1, 10], "base_pt": [0, 0, 0], "entmode": 0}, hatch,
+                {"entity": "INSERT", "type": 7, "handle": [0, 1, 30], "entmode": 2, "block_header": [5, 1, 10], "ins_pt": [1000, 500, 0],
+                 "scale": [1, 1, 1], "rotation": 0}]
+        json.dump({"OBJECTS": objs}, open(p, 'w')); jfix.main(p)
+        h = dtxt.hatches(p[:-5])
+        self.assertEqual([x['box'] for x in h], [(1000, 500, 1040, 518)])

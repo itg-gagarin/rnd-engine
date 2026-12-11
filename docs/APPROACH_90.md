@@ -4,6 +4,14 @@
 the drawing shows; nothing from R&D's conventions. Section 0 is the current plan; sections 1-4 below it are the earlier
 R&D-based exploration, kept for the record.
 
+## 0b. Section-first reading (D-43), measured against the team's check of NS 3 DRAWER
+| | parts with all 3 sizes right | parts with the cross-section right |
+|---|---|---|
+| AI draft, run 19 | 7 / 36 | - |
+| code only, hatched sections (`ladder/section_read.py`) | **11 / 36** | **24 / 36** |
+Code-only corrections of the AI draft (faces onto lines, snapping, dropping parts) did not help. Next: lengths from the
+plan section at each piece's depth; then the AI names the pieces and adds what is never cut (panels seen only in front).
+
 ## 0a. The team's hand check of NS 3 DRAWER (run 19), 11 Dec 2026
 5 of 36 drawn parts fully right (14 %), 54 % of sizes right, 5 parts not on the drawing. Most corrections came from R&D
 logic the drafter was told to apply (rules, stock thickness, habit parts); the rest from joint reading (which piece runs

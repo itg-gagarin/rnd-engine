@@ -4,6 +4,12 @@
 the drawing shows; nothing from R&D's conventions. Section 0 is the current plan; sections 1-4 below it are the earlier
 R&D-based exploration, kept for the record.
 
+## 0a. The team's hand check of NS 3 DRAWER (run 19), 11 Dec 2026
+5 of 36 drawn parts fully right (14 %), 54 % of sizes right, 5 parts not on the drawing. Most corrections came from R&D
+logic the drafter was told to apply (rules, stock thickness, habit parts); the rest from joint reading (which piece runs
+through), solid depths taken from the material list or the wrong view, and piece structure. Change: the AI drafts as
+drawn (`llm.draft_mode` = as_drawn, D-42); R&D logic stays in code. The team's check is the scoring truth for the next run.
+
 ## 0. Against the drawing
 
 Measured automatically on any drawing, no R&D needed, per view the AI used:

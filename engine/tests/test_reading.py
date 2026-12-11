@@ -85,3 +85,32 @@ class SectionAndRegisterTest(unittest.TestCase):
         self.assertEqual(log[0]['shift'], [20.0, 0.0])
         same, log2 = RC.register_views(bom, {'front': out['front']}, drawn, max_shift=40, min_gain=0.05)
         self.assertEqual(log2, [])                                     # a view in place does not move
+
+
+class AsDrawnTest(unittest.TestCase):
+    """Owner, 11 Dec 2026: the AI reads the drawing; R&D's rules are code, afterwards. The team's check of NS 3 DRAWER found
+    most corrections came from R&D rules the drafter applied."""
+    def test_the_as_drawn_instructions_carry_no_rulebook_sizing(self):
+        from ladder import gateway as G
+        d, r = G.load_prompt('drafter_asdrawn'), G.load_prompt('revision_asdrawn')
+        for p in (d, r):
+            self.assertNotIn('COSTING sizes', p['system'])
+            self.assertIn('AS DRAWN', p['system'])
+        self.assertNotIn('nominal board', d['system'])
+        self.assertEqual(d['schema'], G.load_prompt('drafter')['schema'])          # same answer shape: everything after works
+        self.assertNotEqual(d['version'], G.load_prompt('drafter')['version'])     # its own answers in the cache
+
+    def test_the_drawn_thickness_stays_on_the_part_when_costing_needs_a_stock_board(self):
+        import json, os, tempfile
+        from ladder import draft_check as DC
+        pb = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'standards', 'price_books', 'april_2025_bjs.json')
+        self.assertIn(9.0, DC.stocked(pb).get('p', []))
+        b, dc = DC.check(dict(size=dict(W=712, D=457, H=737), carton=dict(L=807, W=552, H=857), parts=[
+            dict(id='P1', name='penebal samp', role='side_frame', T=9.5, W=75, L=528, qty=4, mat='p')]), pb, apply_rules=False)
+        p = b['parts'][0]
+        self.assertEqual((p['T'], p['T_drawn']), (9, 9.5))
+
+    def test_the_draft_mode_setting_takes_only_its_two_values(self):
+        from ladder import settings as ST
+        self.assertEqual(ST.validate({'llm': {'draft_mode': 'as_drawn'}}), [])
+        self.assertTrue(ST.validate({'llm': {'draft_mode': 'r&d'}}))

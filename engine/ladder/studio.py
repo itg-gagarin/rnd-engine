@@ -74,7 +74,7 @@ def breakdown(bom, support_rows, flags, log, checked):
         except Exception as e:                 # one odd part must not lose the whole list (owner, 10 Dec 2026: blank costing page)
             level, reasons, own = ('not checked' if p.get('role') != 'assembly' else None), [f'confidence could not be worked out: {type(e).__name__}: {e}'[:200]], []
         if level: count[level] = count.get(level, 0) + 1
-        parts.append(dict(id=p['id'], asm=p.get('asm'), name=p['name'], role=p['role'], T=p.get('T'), W=p.get('W'), L=p.get('L'), qty=p.get('qty'),
+        parts.append(dict(id=p['id'], asm=p.get('asm'), name=p['name'], role=p['role'], T=p.get('T_drawn', p.get('T')), T_cost=p.get('T'), W=p.get('W'), L=p.get('L'), qty=p.get('qty'),
                           mat=p.get('mat'), visible=p.get('visible'), evidence=p.get('evidence'), drawn=p.get('geo') or [],
                           support=(sup.get(p['id']) or {}).get('best'), confidence=level, reasons=reasons, open=own,
                           dimensioned=(sup.get(p['id']) or {}).get('dimensioned') or {},

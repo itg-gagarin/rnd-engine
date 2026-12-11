@@ -244,7 +244,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         # step 5c (code, D-29): only values the MBF can cost go into it; the rest is asked to R&D
         from . import draft_check as DC
         mark('5c check the draft (code)')
-        bom, dc = DC.check(bom, _std(J.get('price_book')), apply_rules=J.get('rnd_sizing', True) is not False)
+        bom, dc = DC.check(bom, _std(J.get('price_book')), apply_rules=J.get('rnd_sizing', True) is not False and ST.get('llm', 'draft_mode') != 'as_drawn')
         json.dump(dc, open(os.path.join(out, 'draft_check.json'), 'w'), indent=1, default=str)
         json.dump(bom, open(os.path.join(out, 'parts_checked.json'), 'w'), indent=1, default=str)
         S['questions'] = (S.get('questions') or []) + dc['questions']

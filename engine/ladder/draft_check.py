@@ -76,6 +76,7 @@ def check(bom, price_book_path, apply_rules=True):
             if abs(near - t) > 1e-6:
                 if abs(near - t) <= snap:
                     fixed.append(dict(id=p['id'], name=p['name'], field='T', was=p['T'], now=near))
+                    p.setdefault('T_drawn', p['T'])                   # the drawn thickness stays on the part (shown on screen)
                     p['T'] = int(near) if float(near).is_integer() else near
                 else:
                     why.append(f"thickness {t:g} is not a {dict(m='MDF', p='particle board', l='LVL')[code]} thickness the price book stocks ({', '.join(f'{x:g}' for x in st[code])})")

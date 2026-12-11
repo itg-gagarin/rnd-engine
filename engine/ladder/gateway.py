@@ -268,10 +268,11 @@ class Gateway:
             st['tokens'] += sum(int(row.get(k) or 0) for k in ('input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens'))
             st['cost_usd'] = round(st['cost_usd'] + (row.get('cost_usd') or 0), 6)
 
-    def ask(self, task, question, key_inputs, images=(), stage='', simple=False, drawing_content=False):
+    def ask(self, task, question, key_inputs, images=(), stage='', simple=False, drawing_content=False, prompt_name=None):
         """Ask Claude one question. images: [(media_type, bytes)]. drawing_content=True when the question text itself quotes the
-        drawing (notes, labels). Returns an Answer; raises BudgetExceeded at the cap."""
-        prompt = load_prompt(task)
+        drawing (notes, labels). prompt_name: another instruction file for the same task (e.g. drafter_asdrawn): same model and
+        settings, its own version in the cache key. Returns an Answer; raises BudgetExceeded at the cap."""
+        prompt = load_prompt(prompt_name or task)
         model, effort = self._model_effort(simple, task)
         base = dict(stage=stage, task=task, prompt_version=prompt['version'], model=model)
         if (images or drawing_content) and not drawing_allowed((key_inputs or {}).get('dwg') if isinstance(key_inputs, dict) else None):

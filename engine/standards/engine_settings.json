@@ -113,6 +113,8 @@
     "match_min": 0.45
   },
   "llm": {
+    "_draft_mode": "What the AI drafter writes: as_drawn (sizes, pieces and parts exactly as drawn; R&D's rules only in code afterwards) or costing (R&D costing sizes with the rulebook's spares, before 11 Dec 2026).",
+    "draft_mode": "as_drawn",
     "_model": "Claude model used by the reviser (API model string).",
     "model": "claude-opus-5-5",
     "_max_tokens": "Longest answer the reviser may return. Safe range 256 to 32000.",

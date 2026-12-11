@@ -119,6 +119,7 @@ SPEC = {
         'revise_max_items': (30, 1, 200, 'At most this many mismatches (longest first) go into one revision.'),
         'checklist_min_support': (0.6, 0, 1, 'A part the revision adds from the checklist (part types the patterns have) is kept only when drawn lines carry this share of its outline.'),
         'revise_pictures': (4, 0, 12, 'Pictures of the largest mismatches sent with the revision.'),
+        'draft_mode': ('as_drawn', None, None, "What the AI drafter writes: 'as_drawn' (sizes, pieces and parts exactly as drawn; R&D's rules only in code afterwards) or 'costing' (R&D costing sizes with the rulebook's spares, before 11 Dec 2026)."),
         'reviser_on_drafts': (False, None, None, 'Ask the reviser after costing an AI draft (it only suggests; R&D reviews every costing anyway).'),
         'model_reader': ('same', None, None, 'Model for the reader agents: "same" = llm.model, or a model id such as claude-sonnet-5-5.'),
         'model_planner': ('same', None, None, 'Model for the planner agent ("same" = llm.model).'),
@@ -155,6 +156,7 @@ def validate(data):
                 if not isinstance(v, bool): errs.append(f'"{sec}.{k}" must be true or false (got {v!r})')
             elif isinstance(d, str):
                 if not isinstance(v, str) or not v.strip(): errs.append(f'"{sec}.{k}" must be text (got {v!r})')
+                elif (sec, k) == ('llm', 'draft_mode') and v not in ('as_drawn', 'costing'): errs.append('"llm.draft_mode" must be as_drawn or costing')
             elif not isinstance(v, (int, float)) or isinstance(v, bool):
                 errs.append(f'"{sec}.{k}" must be a number (got {v!r})')
             elif (lo is not None and v < lo) or (hi is not None and v > hi):

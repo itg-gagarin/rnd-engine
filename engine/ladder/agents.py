@@ -281,6 +281,11 @@ def role_names(examples):
     return sorted({p['role'] for e in examples for p in e['bom'].get('parts', []) if p.get('role') and p['role'] != 'assembly'} | set(VENEER_RULE))
 
 
+def as_drawn():
+    """llm.draft_mode (owner, 11 Dec 2026): the AI writes the parts exactly as drawn; R&D's rules are code, afterwards"""
+    return ST.get('llm', 'draft_mode') == 'as_drawn'
+
+
 def draft(ent, segs, views, pl, read, examples, gw, dwg_sha, J, inv):
     lines, truncated = view_lines(ent, segs, views)
     must = [f"{n['id']}: {n['text'][:2000]}" for n in (inv or {}).get('must_read') or []]
@@ -293,7 +298,8 @@ def draft(ent, segs, views, pl, read, examples, gw, dwg_sha, J, inv):
          'these for every part it describes, a new role only for a part none of them describes): ' + ', '.join(role_names(examples)) +
          '\n\nDRAWN LINES (product coordinates, mm):\n' + lines +
          '\n\nDraft the full parts breakdown of THIS PRODUCT.')
-    a = gw.ask('drafter', q, key_inputs=dict(dwg=dwg_sha, plan=_sha(pl), patterns=[e['code'] for e in examples]), stage='4 drafter', drawing_content=True)
+    a = gw.ask('drafter', q, key_inputs=dict(dwg=dwg_sha, plan=_sha(pl), patterns=[e['code'] for e in examples]), stage='4 drafter', drawing_content=True,
+               prompt_name='drafter_asdrawn' if as_drawn() else None)
     return a, truncated
 
 
@@ -471,7 +477,8 @@ def revise(bom, geo, ent, segs, views, gw, dwg_sha, rounds, g=None, patterns=())
              '\n\nItems no part explains (' + str(len(g['items'])) + (f', the {len(items)} longest shown' if len(items) < len(g['items']) else '') + '):\n' +
              json.dumps(blocks, separators=(',', ':')))
         try:
-            a = gw.ask('revision', q, key_inputs=dict(dwg=dwg_sha, parts=_sha(bom['parts']), items=sorted(Geometry.key(it) for it in items)),
+            a = gw.ask('revision', q, prompt_name='revision_asdrawn' if as_drawn() else None,
+                       key_inputs=dict(dwg=dwg_sha, parts=_sha(bom['parts']), items=sorted(Geometry.key(it) for it in items)),
                        images=crops, stage=f'5b revise round {rnd + 1}', drawing_content=True)
         except G.BudgetExceeded as e:          # the cap stops the asking, not the costing
             budget_note = str(e); questions += [dict(item=it, question=f'not asked: {e}') for it in items]; break

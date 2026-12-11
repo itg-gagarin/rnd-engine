@@ -569,6 +569,13 @@ const schema = {
       "max": 12,
       "meaning": "Pictures of the largest mismatches sent with the revision."
     },
+    "draft_mode": {
+      "type": "text",
+      "default": "as_drawn",
+      "min": null,
+      "max": null,
+      "meaning": "What the AI drafter writes: 'as_drawn' (sizes, pieces and parts exactly as drawn; R&D's rules only in code afterwards) or 'costing' (R&D costing sizes with the rulebook's spares, before 11 Dec 2026)."
+    },
     "reviser_on_drafts": {
       "type": "boolean",
       "default": false,

@@ -80,7 +80,10 @@ def r1_layout(b, ctx):
 
 def r1_conventions(b, ctx):
     R, L, S = ctx['rules'], lay(b), ctx.get('std') or {}
-    Hc, Win, Din = L['Hc'], L['W_in'], L['D_in']
+    Hc, Win, Din = L.get('Hc'), L.get('W_in'), L.get('D_in')
+    if not all(isinstance(x, (int, float)) for x in (Hc, Win, Din)):     # an AI draft written as drawn may not state them (D-44)
+        return [Finding('A12', 'FLAG', 'Carcass height, inner width or inner depth not known: the one-size rules (N16, N17) were not applied. '
+                        'Ask R&D for these numbers if R&D sizing is wanted.', rule='N16/N17')]
     plus, dplus = R['carcass_plus'], R['depth_members_use_inner_depth_plus']
     out = []
     for p in parts(b):
@@ -108,6 +111,7 @@ def r1_conventions(b, ctx):
 def r1_counterweight(b, ctx):
     R, L = ctx['rules'], lay(b); out = []
     if not R['counterweight_full_back']: return out
+    if not all(isinstance(L.get(k), (int, float)) for k in ('Hc', 'W_in')): return out     # not stated in an as-drawn AI draft (D-44)
     for p in parts(b, 'counterweight_cover'):
         out += setf(p, 'N15', 'counterweight = full back, 2 covers MDF 6', T=R['counterweight_cover_T'], W=L['Hc'] + R['carcass_plus'], L=L['W_in'], qty=R['counterweight_cover_qty'], mat='m')
     for p in parts(b, 'counterweight_frame'):

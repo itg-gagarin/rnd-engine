@@ -1,0 +1,48 @@
+# ONE live run of the crew (D-44) on NS 3 DRAWER, asked by the owner on 11 Dec 2026 ("run it once"). It starts only when
+# this file is pushed to the approach-90 branch; it is not a scheduled or repeatable trial. The drawing is fetched from the
+# platform database by its checksum (never committed); spend is capped at 6 USD. The log prints steps, spend and the
+# breakdown (part names and sizes) to score against the team's hand check.
+name: crew-once
+on:
+  push:
+    branches: [claude/approach-90-1796954173]
+    paths: ['.github/workflows/crew-once.yml']
+permissions:
+  contents: read
+jobs:
+  crew:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: DWG reader (LibreDWG 0.13.3, cached)
+        id: ldwg
+        uses: actions/cache@v4
+        with:
+          path: ~/libredwg
+          key: libredwg-0.13.3-ubuntu-24.04
+      - name: Build LibreDWG (only when not cached)
+        if: steps.ldwg.outputs.cache-hit != 'true'
+        run: |
+          t=$(mktemp -d)
+          git clone -q --depth 1 --branch 0.13.3 https://github.com/LibreDWG/libredwg.git "$t/src"
+          cd "$t/src" && git submodule update --init --depth 1 jsmn && mkdir -p b && cd b
+          cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/libredwg" >/dev/null
+          make -j"$(nproc)" >/dev/null && make install >/dev/null
+      - name: LibreOffice (recalculates the MBF)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-calc >/dev/null
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: engine/requirements.txt
+      - run: pip install -q -r engine/requirements.txt
+      - name: The crew, once, on NS 3 DRAWER
+        working-directory: engine
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DATABASE_URL: ${{ secrets.ENGINE_DATABASE_URL }}
+        run: |
+          export LIBREDWG_HOME="$HOME/libredwg"
+          python tools/crew_once.py --sha 174e58842f866c38615089a397a0d656c65a40282f4540ea2d5a427b5509a083 --out /tmp/crew --budget 6 | tee crew.txt
+          { echo '### Crew, one live run (NS 3 DRAWER)'; echo '```'; grep -v '^PART ' crew.txt | tail -n 40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

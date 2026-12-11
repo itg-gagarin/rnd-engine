@@ -23,11 +23,10 @@ revised confidence rating and repair of damaged DWG reader output.
 - Run 9 (real drawing NI1-06261-2): its result can't be seen from this session (production is not reachable from here). The owner checks it.
 
 ## Next steps (in order)
-0. Real drawings, size and breakdown (D-38 findings): (a) step 1 merges views on NS 3 DRAWER (plan + front; a scaled detail block)
-   and misses NI1 views inside blocks - fix view grouping and open blocks; (b) dimensions now keep their measured points: try
-   snapping drafted part edges to dimension points (code, no AI) - needs the run outputs bom_final.json + views_draft.json of
-   runs 9 and 19 from the owner to test offline before any paid run; (c) skins/panels missing R&D's +10 (14-17 %): apply S01/S06
-   in code for AI drafts; (d) an AW product patterned on BJS products inherits BJS price structure (price, later).
+0. Real drawings (D-39, 9c92f04): reading fixed (views split, dimensions to their view); snapping built, OFF (no gain offline).
+   Biggest lever found offline: R&D sizing ON + the right buyer table (NS 3 DRAWER with the AW Laurel Hills table: sizing
+   45 -> 64 %, in-sample). Ask the owner to rerun NS 3 DRAWER with buyer table collection_AW_LaurelHills.json and R&D
+   sizing on, and NI1 with sizing on (full paid runs now: the reading change invalidates the cached AI answers).
 1. A real costing's MBF had formula errors in its totals; "#VALUE!" stored as the price emptied the dashboard list (fixed in
    b35cda1). Ask the owner to Run again on it: the costing page now names the error cells - find why the MBF breaks there.
 2. Ask for run 9's result and R&D's Excel for it; upload it on Compare: the tracker's first real vs R&D point, and the
@@ -37,6 +36,7 @@ revised confidence rating and repair of damaged DWG reader output.
 5. Ask R&D for holdout drawings: every accuracy number so far is in-sample.
 
 ## Decisions made
+- D-39: reading step fixed; dimension snapping off (no gain); draft_from_file to re-cost a saved draft.
 - D-37: R&D sizing off now costs the drawn box sizes (D-33 only locked the parts file's costing sizes: no effect on AI costings).
 - D-36: confidence rating revised and damaged DWG reader output repaired (docs/DECISIONS.md). D-33 to D-35 earlier today.
 

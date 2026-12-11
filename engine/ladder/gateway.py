@@ -217,6 +217,7 @@ class Gateway:
     client: object = None
     mode: str = 'live'                  # live | collect (pass 1 of a batch run) | off
     tokens: int = 0
+    capped_tokens: int = 0                 # what the token cap counts: every token except cached re-reads (5% of the input price)
     cost: float = 0.0
     pending: dict = field(default_factory=dict)
     _client_err: str = ''
@@ -292,8 +293,8 @@ class Gateway:
         if client is None:
             return Answer('not_sent', note=f'{self._client_err} - the question goes to a person', key=k)
         cap, usd = ST.get('llm', 'max_tokens_per_run'), ST.get('llm', 'budget_usd_per_run')
-        if self.tokens >= cap or (usd and self.cost >= usd):
-            raise BudgetExceeded(f'token budget reached ({self.tokens} of {cap} tokens, {self.cost:.2f} USD) - the remaining questions go to a person')
+        if self.capped_tokens >= cap or (usd and self.cost >= usd):
+            raise BudgetExceeded(f'token budget reached ({self.capped_tokens} of {cap} tokens, {self.cost:.2f} USD) - the remaining questions go to a person')
         p = self.params(prompt, model, effort, question, images)
         if prompt.get('timeout_s') and hasattr(client, 'with_options'):     # long answers (the drafter) get more time
             client = client.with_options(timeout=float(prompt['timeout_s']))
@@ -311,6 +312,111 @@ class Gateway:
             return Answer('error', note=f'{type(e).__name__}: {str(e)[:300]}', key=k)
         return self._finish(k, base, prompt['schema'], msg, int(1000 * (time.time() - t0)), batch=False)
 
+    # ---------------- tool-using agents (D-44, the crew): one conversation, many tool calls, one checked answer
+    def agent(self, task, question, key_inputs, tools, run_tool, finish, stage='', max_turns=20, prompt_name=None, drawing_content=True):
+        """Run one agent that may call tools before it answers (a manual tool loop on the Messages API).
+
+        tools     the tool definitions the agent may call (name, description, input_schema); `finish` is the one that ends the
+                  conversation: its input is the answer, checked against the prompt's schema AND by run_tool(finish, input),
+                  which returns '' when the answer is acceptable or a plain-language list of problems (sent back to the agent,
+                  which must fix them: a size it cannot source is refused here, not later)
+        run_tool  run_tool(name, input) -> text (JSON) for the agent; it runs in this process on the drawing already read,
+                  never on the network or the disk outside the run
+        Every turn is one API call, logged and capped like ask(): the token and USD caps stop a long loop. The whole answer is
+        cached under the question, the tools and key_inputs (the tools are deterministic on the same drawing), so a rerun of
+        the same drawing costs nothing. Batch mode cannot run a loop: in 'collect' mode the agent is reported not sent."""
+        prompt = load_prompt(prompt_name or task)
+        model, effort = self._model_effort(False, task)
+        base = dict(stage=stage, task=task, prompt_version=prompt['version'], model=model)
+        if drawing_content and not drawing_allowed((key_inputs or {}).get('dwg') if isinstance(key_inputs, dict) else None):
+            return Answer('not_sent', note='sending drawing content to Claude is off (setting llm.send_drawing_content): a person reads it')
+        tool_sha = _sha(json.dumps(tools, sort_keys=True))[:16]
+        k = self.key(task, prompt, model, effort, question, dict(key_inputs or {}, tools=tool_sha), ())
+        if ST.get('llm', 'cache_answers'):
+            hit = self.store.get(k)
+            if hit is not None:
+                self._log(**base, status='cached', cache_hit=True)
+                return Answer('cached', hit, key=k)
+        if self.mode != 'live':
+            return Answer('not_sent', note='a tool-using agent needs live calls (not batch or off mode)', key=k)
+        client = self._get_client()
+        if client is None:
+            return Answer('not_sent', note=f'{self._client_err} - the question goes to a person', key=k)
+        p = self.params(prompt, model, effort, question, ())
+        p['output_config'] = {'effort': effort}          # the answer comes through the finish tool, not a JSON response
+        p['tools'] = tools
+        p['cache_control'] = {'type': 'ephemeral'}       # automatic caching: each turn re-reads the conversation from cache
+        if p['max_tokens'] > MAX_TOKENS_NON_STREAMING: p['max_tokens'] = MAX_TOKENS_NON_STREAMING
+        if prompt.get('timeout_s') and hasattr(client, 'with_options'):
+            client = client.with_options(timeout=float(prompt['timeout_s']))
+        messages = p.pop('messages')
+        trace = dict(turns=0, tools={}, refused_answers=0)
+        nudged = 0
+        for turn in range(1, max_turns + 1):
+            cap, usd = ST.get('llm', 'max_tokens_per_run'), ST.get('llm', 'budget_usd_per_run')
+            if self.capped_tokens >= cap or (usd and self.cost >= usd):
+                raise BudgetExceeded(f'token budget reached ({self.capped_tokens} of {cap} tokens, {self.cost:.2f} USD) during {task} - the remaining questions go to a person')
+            t0 = time.time()
+            try:
+                extra = dict(betas=[FALLBACK_BETA], fallbacks='default') if ST.get('llm', 'use_fallbacks') else {}
+                api = client.beta.messages if extra else client.messages
+                msg = api.create(**p, messages=messages, **extra)
+            except Exception as e:           # SDK errors never contain the key
+                self._log(**base, status='error', duration_ms=int(1000 * (time.time() - t0)), note=f'turn {turn}: {type(e).__name__}: {str(e)[:200]}')
+                return Answer('error', note=f'{type(e).__name__}: {str(e)[:300]}', key=k)
+            ms = int(1000 * (time.time() - t0))
+            usage = self._usage(msg); served = getattr(msg, 'model', None) or model
+            cost = cost_usd(served, usage)
+            with self._lock:
+                self.tokens += sum(usage.values()); self.cost += cost or 0
+                self.capped_tokens += sum(usage.values()) - usage['cache_read_tokens']
+            trace['turns'] = turn
+            stop = getattr(msg, 'stop_reason', None)
+            row = dict(base, model=served, batch=False, duration_ms=ms, cost_usd=cost, **usage)
+            if stop == 'refusal':
+                det = getattr(msg, 'stop_details', None)
+                self._log(**row, status='refused', note=str(getattr(det, 'category', '') or ''))
+                return Answer('refused', note=f'Claude declined ({getattr(det, "category", None)}) - the question goes to a person', key=k)
+            if stop == 'max_tokens':
+                self._log(**row, status='invalid', note=f'turn {turn}: cut off at max_tokens')
+                return Answer('invalid', note='the agent\'s turn was cut off (max_tokens)', key=k)
+            content = list(getattr(msg, 'content', []) or [])
+            messages.append({'role': 'assistant', 'content': content})       # the whole turn, thinking blocks included
+            uses = [b for b in content if getattr(b, 'type', '') == 'tool_use']
+            if not uses:
+                self._log(**row, status='turn', note=f'turn {turn}: no tool call')
+                if nudged >= 2: return Answer('invalid', note=f'the agent stopped without calling {finish}', key=k)
+                nudged += 1
+                messages.append({'role': 'user', 'content': f'Give your answer by calling the {finish} tool.'})
+                continue
+            results, done = [], None
+            for b in uses:
+                name, inp = b.name, (b.input if isinstance(b.input, dict) else {})
+                trace['tools'][name] = trace['tools'].get(name, 0) + 1
+                if name == finish:
+                    errs = check_schema(inp, prompt['schema'])
+                    problems = ('the answer does not have the agreed shape: ' + '; '.join(errs[:8])) if errs else run_tool(name, inp)
+                    if problems:
+                        trace['refused_answers'] += 1
+                        results.append({'type': 'tool_result', 'tool_use_id': b.id, 'content': str(problems)[:6000], 'is_error': True})
+                    else:
+                        done = inp
+                        results.append({'type': 'tool_result', 'tool_use_id': b.id, 'content': 'accepted'})
+                    continue
+                try:
+                    out = run_tool(name, inp)
+                    results.append({'type': 'tool_result', 'tool_use_id': b.id, 'content': str(out)[:20000]})
+                except Exception as e:        # a bad tool input is the agent's to fix, never a crash of the run
+                    results.append({'type': 'tool_result', 'tool_use_id': b.id, 'content': f'Error: {type(e).__name__}: {str(e)[:300]}', 'is_error': True})
+            self._log(**row, status='answered' if done is not None else 'turn', note=f"turn {turn}: {', '.join(b.name for b in uses)[:200]}")
+            if done is not None:
+                done = dict(done, _trace=trace)
+                with self._lock:
+                    self.store.put(k, done, dict(base, model=served))
+                return Answer('answered', done, key=k)
+            messages.append({'role': 'user', 'content': results})
+        return Answer('invalid', note=f'no accepted answer after {max_turns} turns ({trace["refused_answers"]} answers refused by the checks)', key=k)
+
     def _usage(self, msg):
         u = getattr(msg, 'usage', None)
         g = lambda n: int(getattr(u, n, 0) or 0)
@@ -323,6 +429,7 @@ class Gateway:
         cost = cost_usd(served, usage, batch=batch)
         with self._lock:
             self.tokens += sum(usage.values()); self.cost += cost or 0
+            self.capped_tokens += sum(usage.values()) - usage['cache_read_tokens']
         row = dict(base, model=served, batch=batch, duration_ms=ms, cost_usd=cost, **usage)
         stop = getattr(msg, 'stop_reason', None)
         if stop == 'refusal':

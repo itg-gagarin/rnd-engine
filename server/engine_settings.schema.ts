@@ -539,7 +539,35 @@ const schema = {
       "default": "revise",
       "min": null,
       "max": null,
-      "meaning": "After the draft: \"revise\" = the owner's flow (D-28): redraw and reconcile, then ONE revision by the drafter over every mismatch; \"resolve\" = one resolver question per mismatch (D-20)."
+      "meaning": "After the draft: \"revise\" = the owner's flow (D-28): redraw and reconcile, then ONE revision by the drafter over every mismatch; \"resolve\" = one resolver question per mismatch (D-20); \"crew\" = the multi-agent crew (D-44): code measures the drawing, a tool-using builder and inspector write and fix the breakdown, every size cites its source."
+    },
+    "crew_turns": {
+      "type": "number",
+      "default": 24,
+      "min": 2,
+      "max": 80,
+      "meaning": "Crew (flow \"crew\"): most turns one agent (builder or inspector) may take; each turn is one AI call that may run several tools."
+    },
+    "crew_inspect_rounds": {
+      "type": "number",
+      "default": 2,
+      "min": 0,
+      "max": 5,
+      "meaning": "Crew: inspector rounds after the builder; a round whose fixes are all undone ends the loop."
+    },
+    "model_builder": {
+      "type": "text",
+      "default": "same",
+      "min": null,
+      "max": null,
+      "meaning": "Model for the crew builder (\"same\" = llm.model)."
+    },
+    "model_inspector": {
+      "type": "text",
+      "default": "same",
+      "min": null,
+      "max": null,
+      "meaning": "Model for the crew inspector (\"same\" = llm.model)."
     },
     "revise_rounds": {
       "type": "number",

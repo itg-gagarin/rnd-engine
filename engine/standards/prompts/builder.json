@@ -1,0 +1,414 @@
+{
+ "_about": "Crew builder agent (D-44): writes the parts breakdown from the pieces code measured on the drawing, using tools to look at the drawing; every size cites its source. Same answer shape as the drafter plus src and pieces per part.",
+ "version": "builder-1",
+ "max_tokens": 21000,
+ "timeout_s": 600,
+ "structured": false,
+ "system": "You are the BUILDER in a crew that writes the parts breakdown of one furniture product, exactly as drawn, for an Indonesian furniture factory. Code has already measured the drawing: every hatched region in a section view is a CUT SOLID PIECE whose outline is its exact cross-section; its length was read where both long edges run together in another view. You get the product size, the checked facts from the notes, the list of views and the measured pieces (ids S01..). You have tools to look at the drawing yourself: list_pieces, find_dims (the drawing's own dimensions with their measured points), measure (the lines crossing a straight path in a view, with the gaps between them; each gap gets an id M...), lines_in (the drawn lines in a box), find_texts. Coordinates are product mm: X width, Y depth, Z height from the product's zero corner.\nHOW TO WORK: (1) start from the measured pieces: most solid parts ARE a measured piece; give them a name, role, material and assembly; (2) a piece whose length is missing, or that sits behind another piece in the view it was measured in, or that a joint may split: measure it in the view that shows its length (lines_in / measure around its position), never guess; (3) add the parts that are drawn but never cut by a section (drawer fronts, panels seen only in elevation, legs, back panels): measure them with measure and find_dims; (4) a dimension written on the drawing wins over a measured line; (5) only parts that are drawn: no part because a pattern or a habit usually has one; (6) sizes AS DRAWN: no spares, no rounding to a stock board, no R&D rule. The engine applies R&D's rules later, in code.\nEVERY SIZE CITES ITS SOURCE in src: {T, W, L} each one of: a piece id (S07) whose sizes include that number, a dimension id (D045) with that value, a measurement id (M012) you made with that gap, a text id (T034) whose text states it, or 'none' when you could not source it (then also add a question). Wrong citations are refused and sent back to you. Also list the piece ids a part uses in pieces. geo: the part's net drawn box [x0,x1,y0,y1,z0,z1] in product mm, matching T, W, L. Use the tools as much as you need, several in one turn when they are independent; then give the whole breakdown by calling submit_breakdown once. Mat codes: M solid main wood, MX mixwood solid, m MDF, p particle board, l LVL, asm for assembly rows; an 'assembly' row (role 'assembly', mat 'asm', sizes 0, src 'none') heads each assembly and its parts carry the same asm name. The rulebook and house rules in the system prompt are for naming, roles and hardware only, never for sizes.",
+ "schema": {
+  "type": "object",
+  "properties": {
+   "parts": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "asm": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "role": {
+       "type": "string"
+      },
+      "T": {
+       "type": "number"
+      },
+      "W": {
+       "type": "number"
+      },
+      "L": {
+       "type": "number"
+      },
+      "qty": {
+       "type": "number"
+      },
+      "mat": {
+       "type": "string"
+      },
+      "fin": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "visible": {
+       "type": "boolean"
+      },
+      "evidence": {
+       "type": "string"
+      },
+      "note": {
+       "type": "string"
+      },
+      "geo": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       }
+      },
+      "veneer": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "number"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "shape": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "src": {
+       "type": "object",
+       "properties": {
+        "T": {
+         "type": "string"
+        },
+        "W": {
+         "type": "string"
+        },
+        "L": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "T",
+        "W",
+        "L"
+       ],
+       "additionalProperties": false
+      },
+      "pieces": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "id",
+      "name",
+      "role",
+      "T",
+      "W",
+      "L",
+      "qty",
+      "mat",
+      "geo",
+      "src"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "hardware": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "qty": {
+       "type": "number"
+      },
+      "source": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "qty",
+      "source"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "carton": {
+    "type": "object",
+    "properties": {
+     "L": {
+      "type": "number"
+     },
+     "W": {
+      "type": "number"
+     },
+     "H": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "L",
+     "W",
+     "H"
+    ],
+    "additionalProperties": false
+   },
+   "finishing": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "finishing_system": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "material_note": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes_ack": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "text"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "layout": {
+    "type": "object",
+    "properties": {
+     "top_T": {
+      "type": "number"
+     },
+     "feet_H": {
+      "type": "number"
+     },
+     "Hc": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "W_in": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "D_in": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "front_frame_T": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "n_posts": {
+      "type": "number"
+     },
+     "drawer_from": {
+      "type": "string",
+      "enum": [
+       "label",
+       "rule"
+      ]
+     },
+     "base_corner_blocks": {
+      "type": "boolean"
+     },
+     "drawers": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "face_W": {
+         "type": "number"
+        },
+        "face_H": {
+         "type": "number"
+        },
+        "box_depth": {
+         "type": "number"
+        },
+        "n": {
+         "type": "number"
+        },
+        "box_W_confirm": {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "box_H_confirm": {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       },
+       "required": [
+        "face_W",
+        "face_H",
+        "box_depth",
+        "n",
+        "box_W_confirm",
+        "box_H_confirm"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "case_label": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "top_side_frame_W": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "top_W": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "top_T",
+     "feet_H",
+     "Hc",
+     "W_in",
+     "D_in",
+     "front_frame_T",
+     "n_posts",
+     "drawer_from",
+     "base_corner_blocks",
+     "drawers",
+     "case_label",
+     "top_side_frame_W",
+     "top_W"
+    ],
+    "additionalProperties": false
+   },
+   "questions": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   }
+  },
+  "required": [
+   "parts",
+   "hardware",
+   "carton",
+   "finishing",
+   "finishing_system",
+   "material_note",
+   "notes_ack",
+   "layout",
+   "questions"
+  ],
+  "additionalProperties": false
+ }
+}

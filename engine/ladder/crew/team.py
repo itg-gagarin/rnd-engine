@@ -1,0 +1,241 @@
+"""The crew (D-44, owner 11 Dec 2026: "a multi agent approach ... the best possible outcome"): who does what in one run.
+
+  code  MEASURER   board.Board: views, cut pieces from the section hatches with their lengths, dimensions, the tools
+  AI    READERS    (unchanged, agents.read_sheets) facts from the notes and the material list, each quoting a drawing text
+  AI    PLANNER    (unchanged, agents.plan) which drawn group is which view, the overall size; code places the views
+  AI    BUILDER    a tool-using agent: names and assembles the measured pieces, measures what code could not, adds what was
+                   never cut; every size cites its source and code refuses a wrong citation (board.audit)
+  code  VERIFIER   redraws the breakdown over the drawing (agents.Geometry) and lists drawn lines no part explains, plus the
+                   sizes with no source and the measured pieces no part uses
+  AI    INSPECTOR  a tool-using agent: takes the verifier's list, looks at the drawing, proposes fixes; code tries each fix on a
+                   copy and KEEPS it only when the verifier's count goes down (at most llm.crew_inspect_rounds rounds)
+  code  COST       unchanged (rules, MBF form) after the crew, in run_product
+
+The agents talk through the board, not to each other: what one writes, the verifier checks, and the next one gets the
+checked result. Nothing an agent says about a size is used unless its source holds."""
+import copy, json, os
+
+from .. import settings as ST
+from .. import agents as AG
+from .. import entities as EN
+from .board import Board
+
+READ_TOOLS = [
+    dict(name='list_views', description='The views of the product (name, the two axes each shows, drawn size, how many lines, dimensions and cut pieces).',
+         input_schema={'type': 'object', 'properties': {}, 'additionalProperties': False}),
+    dict(name='list_pieces', description='The cut solid pieces code measured (id S.., sizes, box in product mm per axis, the view it was cut in, the axis it runs along, whether its length was found). Optional view filter.',
+         input_schema={'type': 'object', 'properties': {'view': {'type': 'string'}}, 'additionalProperties': False}),
+    dict(name='find_dims', description="The drawing's own dimensions (id D.., value, text, position and measured points in product mm). Filter by view, by value (within 0.6 mm), or near a point [across, up] of the view within radius mm.",
+         input_schema={'type': 'object', 'properties': {'view': {'type': 'string'}, 'value': {'type': 'number'}, 'near': {'type': 'array', 'items': {'type': 'number'}}, 'radius': {'type': 'number'}}, 'additionalProperties': False}),
+    dict(name='measure', description="The drawn lines that cross a straight path through a view, and the gaps between them. axis: the axis the path runs along (one of the view's two axes); at: the path's position on the view's other axis (mm); lo/hi: limits along the path. Each gap gets an id M.. you can cite as a size source.",
+         input_schema={'type': 'object', 'properties': {'view': {'type': 'string'}, 'axis': {'type': 'string', 'enum': ['X', 'Y', 'Z']}, 'at': {'type': 'number'}, 'lo': {'type': 'number'}, 'hi': {'type': 'number'}},
+                       'required': ['view', 'axis', 'at'], 'additionalProperties': False}),
+    dict(name='lines_in', description="The drawn lines inside a box of a view: box = [across_min, across_max, up_min, up_max] in product mm. 'H z=572 x=21..589' is a line along the across axis at up = 572.",
+         input_schema={'type': 'object', 'properties': {'view': {'type': 'string'}, 'box': {'type': 'array', 'items': {'type': 'number'}}}, 'required': ['view', 'box'], 'additionalProperties': False}),
+    dict(name='find_texts', description='Texts on the drawing (id T.., text) containing a word, e.g. a part name or a material code.',
+         input_schema={'type': 'object', 'properties': {'contains': {'type': 'string'}}, 'additionalProperties': False}),
+]
+
+
+REFUSE_AT_MOST = 2       # answers refused for wrong sources before the builder's answer is taken with those sizes unsourced
+
+
+def drop_bad_sources(board, parts):
+    """a size whose cited source does not hold becomes unsourced (the verifier lists it, the inspector looks at it)"""
+    for p in parts:
+        if p.get('role') == 'assembly': continue
+        src = dict(p.get('src') or {})
+        for k in ('T', 'W', 'L'):
+            got = board.source_value(src.get(k)) if src.get(k) not in (None, 'none') else None
+            if src.get(k) not in (None, 'none') and (got is None or not any(abs(float(p.get(k) or 0) - g) <= 1.0 for g in got)): src[k] = 'none'
+        p['src'] = src
+    return parts
+
+
+def _finish_tool(name, description, prompt_name):
+    from .. import gateway as G
+    return dict(name=name, description=description, input_schema=G.load_prompt(prompt_name)['schema'])
+
+
+def _sha(x):
+    return AG._sha(x)
+
+
+# ------------------------------------------------------------------ the builder
+def build(board, read, pl, J, inv, examples, gw, dwg_sha):
+    """The builder agent: returns (Answer, accepted breakdown data or None)."""
+    must = [f"{n['id']}: {n['text'][:1500]}" for n in (inv or {}).get('must_read') or []]
+    pieces = [board.piece_row(p) for p in board.pieces]
+    q = (f"THIS PRODUCT: type {pl['product_type']}, buyer {J.get('buyer') or 'unknown'}, size {json.dumps(pl['size'])}\n"
+         'Checked facts (id, kind, statement): ' + json.dumps([{k: f.get(k) for k in ('id', 'kind', 'statement', 'value', 'text_id')} for f in read['facts']]) +
+         '\nNotes to acknowledge:\n' + '\n'.join(must) +
+         '\n\nVIEWS: ' + board.tool_list_views() +
+         f'\n\nMEASURED CUT PIECES ({len(pieces)}): ' + json.dumps(pieces, separators=(',', ':')) +
+         '\n\nNAMING PATTERNS (roles, names and materials the engine uses on other products; never their sizes): ' +
+         json.dumps(sorted({(p.get('role'), p.get('name'), p.get('mat')) for e in examples for p in e['bom'].get('parts', []) if p.get('role') != 'assembly'})[:120]) +
+         '\nROLE NAMES: ' + ', '.join(AG.role_names(examples)) +
+         '\n\nWrite the full parts breakdown of THIS PRODUCT as drawn, then call submit_breakdown.')
+    finish = _finish_tool('submit_breakdown', 'Submit the whole parts breakdown (same shape as the engine\'s parts file, plus src and pieces per part). Wrong size sources are refused and sent back.', 'builder')
+
+    refusals = [0]
+
+    def run_tool(name, inp):
+        if name == 'submit_breakdown':
+            probs = []
+            for p in inp.get('parts', []):
+                if p.get('role') == 'assembly': continue
+                pr, _ = board.audit(p); probs += pr
+            if probs and refusals[0] < REFUSE_AT_MOST:
+                refusals[0] += 1
+                return 'Fix these and submit again:\n' + '\n'.join(probs[:60])
+            return ''          # after that the answer is taken and every size whose source does not hold counts as unsourced
+        return board.run_tool(name, inp)
+
+    a = gw.agent('builder', q, key_inputs=dict(dwg=dwg_sha, plan=_sha(pl), pieces=_sha(pieces), patterns=[e['code'] for e in examples]),
+                 tools=READ_TOOLS + [finish], run_tool=run_tool, finish='submit_breakdown', stage='4 builder (crew)',
+                 max_turns=int(ST.get('llm', 'crew_turns')))
+    return a
+
+
+# ------------------------------------------------------------------ the verifier (code)
+def verify(board, geo, bom):
+    """the issue list the inspector works from, and one number to beat: drawn items unexplained + unsourced sizes + unused pieces"""
+    g = geo.check(bom)
+    parts = [p for p in bom['parts'] if p.get('role') != 'assembly']
+    unsourced, wrong = [], []
+    for p in parts:
+        pr, un = board.audit(p)
+        wrong += pr; unsourced += [f"{p['id']} {p.get('name')} {k}={p.get(k)}" for k in un]
+    unused = board.unused_pieces(parts)
+    n = (g['n'] if not g['stopped'] else 10 ** 6) + len(unsourced) + len(wrong) + len(unused)
+    return dict(n=n, geometry=g, unsourced=unsourced, wrong=wrong, unused=unused)
+
+
+def _issue_text(v, limit=40):
+    rows = [f"unexplained {it['kind']} in {it['view']} at {json.dumps(it['at'])}" for it in v['geometry'].get('items', [])[:limit]]
+    rows += [f'size with no source: {x}' for x in v['unsourced'][:limit]]
+    rows += [f'wrong source: {x}' for x in v['wrong'][:limit]]
+    rows += [f'measured piece no part uses: {sid}' for sid in v['unused'][:limit]]
+    return '\n'.join(rows)
+
+
+# ------------------------------------------------------------------ the inspector
+def inspect(board, geo, bom, v, gw, dwg_sha, rnd):
+    """One inspector round: the agent proposes fixes; code keeps each one only when verify() improves. Returns (bom, log)."""
+    parts_txt = json.dumps([{k: p.get(k) for k in ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'geo', 'src', 'pieces')} for p in bom['parts']], separators=(',', ':'))
+    q = (f'BREAKDOWN (round {rnd}): {parts_txt}\n\nWHAT CODE FOUND WRONG ({v["n"]} items):\n{_issue_text(v)}\n\n'
+         'Look at the drawing, then call submit_fixes with your changes (each is tried and kept only if the check improves).')
+    finish = _finish_tool('submit_fixes', 'Submit the proposed changes (change / add / remove) and questions.', 'inspector')
+
+    def run_tool(name, inp):
+        if name == 'submit_fixes':
+            probs = []
+            for c in inp.get('changes', []):
+                if c['op'] in ('change', 'add') and c.get('part'): probs += board.audit(c['part'])[0]
+                if c['op'] in ('change', 'add') and not c.get('part'): probs.append(f"{c['id']}: {c['op']} needs the part")
+            return ('Fix these and submit again:\n' + '\n'.join(probs[:60])) if probs else ''
+        return board.run_tool(name, inp)
+
+    a = gw.agent('inspector', q, key_inputs=dict(dwg=dwg_sha, parts=_sha(bom['parts']), round=rnd), tools=READ_TOOLS + [finish], run_tool=run_tool,
+                 finish='submit_fixes', stage=f'5 inspector round {rnd} (crew)', max_turns=int(ST.get('llm', 'crew_turns')))
+    log = dict(round=rnd, status=a.status, note=a.note, proposed=0, kept=0, undone=0, questions=[], before=v['n'])
+    if not a.ok: return bom, v, log
+    log['questions'] = a.data.get('questions', [])
+    used = {p['id'] for p in bom['parts']}
+    for c in a.data.get('changes', []):
+        log['proposed'] += 1
+        trial = copy.deepcopy(bom)
+        if c['op'] == 'remove':
+            trial['parts'] = [p for p in trial['parts'] if p['id'] != c['id']]
+        elif c['op'] == 'change':
+            if not any(p['id'] == c['id'] for p in trial['parts']): log['undone'] += 1; continue
+            trial['parts'] = [AG.clean_part(dict(c['part'], id=c['id']), {x['id'] for x in trial['parts'] if x['id'] != c['id']}) if p['id'] == c['id'] else p for p in trial['parts']]
+        else:
+            trial['parts'].append(AG.clean_part(dict(c['part']), set(used)))
+        v2 = verify(board, geo, trial)
+        if v2['n'] < v['n']:
+            bom, v = trial, v2; log['kept'] += 1; used = {p['id'] for p in bom['parts']}
+        else:
+            log['undone'] += 1
+    log['after'] = v['n']
+    return bom, v, log
+
+
+# ------------------------------------------------------------------ the whole crew (steps 1-5 of an AI run)
+def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=None, res=(), cres=(), mark=None):
+    """Same contract as agents.run: dict(bom, views, stages, questions, draft, blocked)."""
+    stages, questions = {}, []
+    mark = mark or (lambda *a, **k: None)
+    mark('1 extract')
+    ent, pngs = EN.write(work, dwg_json, segs, inv)
+    stages['1 extract'] = ent['summary']; mark('1 extract', 'done', **ent['summary'])
+    mark('2 readers (Claude)')
+    rd = AG.read_sheets(ent, pngs, gw, dwg_sha)
+    for i, f in enumerate(rd['facts']): f.setdefault('id', f'F{i + 1}')
+    json.dump(rd, open(os.path.join(out, 'facts.json'), 'w'), indent=1, default=str)
+    stages['2 readers (Claude)'] = dict(status=rd['status'], facts=len(rd['facts']), dropped_unquoted=len(rd['dropped']), sheets=len(pngs))
+    if rd['status'] not in ('answered', 'cached', 'partly answered'):
+        return dict(stages=stages, questions=questions, blocked=f"readers: {'; '.join(rd['notes']) or rd['status']}", draft=None)
+    mark('2 readers (Claude)', 'done', facts=len(rd['facts']))
+    mark('3 planner (Claude)')
+    pl = AG.plan(ent, rd, pngs, gw, dwg_sha)
+    stages['3 planner (Claude)'] = dict(status=pl['status'], size=pl.get('size'))
+    questions += pl.get('questions', [])
+    if not pl.get('ok'):
+        json.dump(pl, open(os.path.join(out, 'plan.json'), 'w'), indent=1, default=str)
+        return dict(stages=stages, questions=questions, draft=None,
+                    blocked='planner: the overall size could not be tied to the drawing - ' + '; '.join(pl.get('unchecked') or [pl.get('note') or pl['status']])[:600])
+    views, vprob = AG.make_views(pl['plan_views'], pl['size'], ent, segs)
+    if views_given: views = views_given
+    pl['views'] = views; pl['view_problems'] = vprob
+    json.dump(pl, open(os.path.join(out, 'plan.json'), 'w'), indent=1, default=str)
+    if not views:
+        return dict(stages=stages, questions=questions + vprob, draft=None, blocked='planner: no usable view of the product')
+    mark('3 planner (Claude)', 'done')
+    mark('3b measure the drawing (code)')
+    board = Board(ent, segs, views, pl['size'], facts=rd['facts'], dwg_base=os.path.join(work, 'drawing'))
+    json.dump(dict(pieces=[board.piece_row(p) for p in board.pieces], dims=len(board.dims)), open(os.path.join(out, 'pieces.json'), 'w'), indent=1, default=str)
+    stages['3b measure the drawing (code)'] = dict(pieces=len(board.pieces), complete=sum(p['complete'] for p in board.pieces), dims=len(board.dims))
+    mark('3b measure the drawing (code)', 'done', pieces=len(board.pieces))
+    blob = ' '.join(t['text'] for t in ent['texts']) + ' ' + os.path.basename(str(J.get('dwg') or '')) + ' ' + str(J.get('name') or '')
+    examples = AG.pick_examples(blob, pl['product_type'], J.get('buyer'), only=J.get('drafter_examples'))
+    mark('4 builder (crew)')
+    a = build(board, rd, pl, J, inv, examples, gw, dwg_sha)
+    trace = (a.data or {}).pop('_trace', None) if a.data else None
+    stages['4 builder (crew)'] = dict(status=a.status, **({'tools': trace['tools'], 'turns': trace['turns'], 'refused_answers': trace['refused_answers']} if trace else {}),
+                                      **({'note': a.note} if a.note else {}))
+    if not a.ok:
+        return dict(stages=stages, questions=questions, draft=None, blocked=f'builder: {a.note or a.status}')
+    drop_bad_sources(board, a.data['parts'])
+    bom = AG.draft_bom(a.data, pl, examples, J, inv)
+    for p, src in zip(bom['parts'], a.data['parts']):           # draft_bom keeps the extra keys; make sure src and pieces survive
+        p.setdefault('src', src.get('src')); p.setdefault('pieces', src.get('pieces', []))
+    bom['source_pass'] = 'Claude crew draft (D-44): a proposal until a person accepts it'
+    questions += a.data['questions']
+    json.dump(bom, open(os.path.join(out, 'parts_draft.json'), 'w'), indent=1, default=str)
+    mark('4 builder (crew)', 'done', parts=len(bom['parts']))
+    if ST.get('register', 'on'):
+        from ..reconcile import register_views
+        views, reg = register_views(bom, views, segs)
+        if reg: stages['4b register views (code)'] = dict(moved=reg)
+    geo = AG.Geometry(views, segs, dwg_json, rules, std, inv, res, cres)
+    mark('5 verify and inspect (crew)')
+    v = verify(board, geo, bom)
+    rounds = []
+    for rnd in range(1, int(ST.get('llm', 'crew_inspect_rounds')) + 1):
+        if v['n'] == 0: break
+        bom, v, lg = inspect(board, geo, bom, v, gw, dwg_sha, rnd)
+        rounds.append(lg); questions += lg['questions']
+        if not lg['kept']: break
+    json.dump(dict(rounds=rounds, left=_issue_text(v, 200).splitlines()), open(os.path.join(out, 'inspector_log.json'), 'w'), indent=1, default=str)
+    json.dump(bom, open(os.path.join(out, 'parts_resolved.json'), 'w'), indent=1, default=str)
+    stages['5 verify and inspect (crew)'] = dict(rounds=len(rounds), kept=sum(r['kept'] for r in rounds), undone=sum(r['undone'] for r in rounds),
+                                                 issues_before=rounds[0]['before'] if rounds else v['n'], issues_after=v['n'],
+                                                 unsourced=len(v['unsourced']), unused_pieces=len(v['unused']))
+    mark('5 verify and inspect (crew)', 'done', kept=stages['5 verify and inspect (crew)']['kept'])
+    log(f"crew: {len(bom['parts'])} parts, {len(board.pieces)} measured pieces; inspector kept {stages['5 verify and inspect (crew)']['kept']}, "
+        f"issues {stages['5 verify and inspect (crew)']['issues_before']} -> {v['n']}")
+    return dict(bom=bom, views=views, stages=stages, questions=questions, blocked=None,
+                draft=dict(by='claude crew', accepted=False, patterns=[e['code'] for e in examples], parts=len(bom['parts']),
+                           unexplained_left=v['geometry']['n'] if not v['geometry']['stopped'] else None, resolve_kept=stages['5 verify and inspect (crew)']['kept'],
+                           resolve_undone=stages['5 verify and inspect (crew)']['undone'], proposals=[]))

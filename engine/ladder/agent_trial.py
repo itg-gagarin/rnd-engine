@@ -57,7 +57,7 @@ class ScriptedClaude:
     def _task(self, kw):
         t = kw['system'][1]['text']
         for name, key in (('reader', 'ONE sheet'), ('planner', 'You plan the costing'), ('drafter', 'You draft the parts'), ('resolver', 'ONE such item'),
-                          ('revision', 'You revise a parts breakdown')):
+                          ('revision', 'You revise a parts breakdown'), ('builder', 'You are the BUILDER'), ('inspector', 'You are the INSPECTOR')):
             if key in t: return name
         return 'other'
 
@@ -122,8 +122,77 @@ class ScriptedClaude:
                         part={k: p.get(k) for k in ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'fin', 'visible', 'evidence', 'note', 'geo', 'veneer', 'shape')})
         return dict(action='not_a_part', reason='detail box', kind='detail', question=None, change=None, part=None)
 
+    # ---------------- the crew (D-44): tool-using agents, scripted turn by turn
+    KEEP = ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'fin', 'visible', 'evidence', 'note', 'geo', 'veneer', 'shape')
+
+    def _crew_part(self, p, pieces):
+        q = dict({k: p.get(k) for k in self.KEEP}, asm=p.get('asm') or '', geo=p.get('geo') or [], evidence=p.get('evidence') or 'G',
+                 note=p.get('note') or '', visible=bool(p.get('visible')), fin=p.get('fin'))
+        if q['geo'] and p.get('role') != 'assembly':      # the crew writes sizes AS DRAWN: the hand file's sizes carry R&D's spares
+            b = q['geo'][0]; ext = sorted(round(abs(b[i + 1] - b[i]), 1) for i in (0, 2, 4))
+            q['T'], q['W'], q['L'] = ext
+        src, used = {}, []
+        for k in ('T', 'W', 'L'):
+            hit = next((pc['id'] for pc in pieces if p.get('role') != 'assembly' and any(abs(float(p.get(k) or 0) - s) <= 1.0 for s in pc['sizes'])), None)
+            src[k] = hit or 'none'
+            if hit and hit not in used: used.append(hit)
+        q['src'], q['pieces'] = src, used
+        return q
+
+    def _crew_turn(self, task, kw):
+        """one turn of a scripted crew agent: (tool calls, None) or (None, finish input)"""
+        msgs = kw['messages']
+        results = [b for m in msgs if m['role'] == 'user' and isinstance(m['content'], list) for b in m['content'] if isinstance(b, dict) and b.get('type') == 'tool_result']
+        pieces = []
+        for r in results:
+            try: pieces = json.loads(r['content']).get('pieces', pieces)
+            except Exception: pass
+        refused = bool(results) and results[-1].get('is_error')
+        if task == 'builder':
+            if not results: return [('list_views', {}), ('list_pieces', {})], None
+            ref = self.ref
+            parts = [self._crew_part(p, pieces) for p in ref['parts'] if p['id'] not in self.missing]
+            if not refused:            # the first answer carries one wrong citation: code must refuse it and send it back
+                first = next(p for p in parts if p['role'] != 'assembly')
+                first['src'] = dict(first['src'], T='D999')
+            ans = dict(parts=parts, hardware=[dict(name=h[0], qty=h[1], source=h[3] or '') for h in ref['hardware']], carton=ref['carton'],
+                       finishing=ref.get('finishing'), finishing_system=ref.get('finishing_system'), material_note=ref.get('material_note'),
+                       notes_ack=[dict(id=k, text=v) for k, v in ref['notes_ack'].items()], questions=['drawer box depth: confirm'],
+                       layout=dict({k: ref['layout'].get(k) for k in ('top_T', 'feet_H', 'Hc', 'W_in', 'D_in', 'front_frame_T', 'case_label', 'top_side_frame_W', 'top_W')},
+                                   n_posts=ref['layout'].get('n_posts', 0), drawer_from=ref['layout'].get('drawer_from', 'rule'),
+                                   base_corner_blocks=bool(ref['layout'].get('base_corner_blocks')),
+                                   drawers=[{k: dr.get(k) for k in ('face_W', 'face_H', 'box_depth', 'n', 'box_W_confirm', 'box_H_confirm')} for dr in ref['layout'].get('drawers', [])]))
+            return None, ans
+        if task == 'inspector':
+            if not results: return [('list_pieces', {})], None
+            changes = [dict(op='add', id=p['id'], part=self._crew_part(p, pieces), why='drawn outline with no part') for p in self.ref['parts'] if p['id'] in self.missing]
+            p1 = next((p for p in self.ref['parts'] if p['id'] == 'P01' and p.get('geo')), None)
+            if p1:                      # one wrong change the verifier must undo: a correct part made 200 longer
+                w = self._crew_part(p1, pieces)
+                g = [list(b) for b in w['geo']]; ax = max(range(3), key=lambda i: g[0][2 * i + 1] - g[0][2 * i]); g[0][2 * ax + 1] += 200
+                ln = max(('T', 'W', 'L'), key=lambda k: float(w[k] or 0))
+                w = dict(w, geo=g, src=dict(w['src'], **{ln: 'none'}), **{ln: w[ln] + 200})
+                changes.append(dict(op='change', id='P01', part=w, why='test: a wrong change'))
+            return None, dict(changes=changes, questions=[])
+        return None, {}
+
     def _create(self, **kw):
         task = self._task(kw)
+        if task in ('builder', 'inspector'):
+            NS = self.NS
+            calls, ans = self._crew_turn(task, kw)
+            n = len(self.requests)
+            blocks = ([NS(type='tool_use', id=f'tu_{n}_{i}', name=nm, input=inp) for i, (nm, inp) in enumerate(calls)] if calls else
+                      [NS(type='tool_use', id=f'tu_{n}_f', name='submit_breakdown' if task == 'builder' else 'submit_fixes', input=ans)])
+            sz = lambda x: int(len(json.dumps(x, default=lambda o: getattr(o, '__dict__', str(o)))) / CHARS_PER_TOKEN)
+            fixed = sz(kw['system']) + sz(kw.get('tools', []))
+            history, last = sz(kw['messages'][:-1]), sz(kw['messages'][-1:])
+            cr = fixed + history if len(kw['messages']) > 1 else 0          # earlier turns are read back from the cache
+            cw = last if len(kw['messages']) > 1 else fixed + last          # the new part is written to it
+            out = sz([b.input for b in blocks]) + 600                       # + the agent's thinking (an estimate)
+            self.requests.append(dict(task=task, input=0, images=0, out=out, cache_write=cw, cache_read=cr, max_tokens=kw['max_tokens']))
+            return NS(content=blocks, stop_reason='tool_use', model=kw['model'], stop_details=None,
+                      usage=NS(input_tokens=0, output_tokens=out, cache_read_input_tokens=cr, cache_creation_input_tokens=cw))
         data = self.answer(task, kw)
         text = json.dumps(data)
         prefix = kw['system'][0]['text']

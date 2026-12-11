@@ -4,6 +4,20 @@
 the drawing shows; nothing from R&D's conventions. Section 0 is the current plan; sections 1-4 below it are the earlier
 R&D-based exploration, kept for the record.
 
+## 0c. The crew (D-44): multi-agent, tool-using - built, not yet tried live
+| Who | Does | Replaces |
+|---|---|---|
+| code: measurer (`crew/board.py`) | every hatched cut in every view = a piece with its exact cross-section; length where both long edges run in another view; dimensions and texts in product mm | the drafter guessing sizes from raw lines |
+| AI: readers, planner | unchanged | - |
+| AI: builder (`builder-1`, tools) | names and assembles the measured pieces, measures what code could not (hidden pieces, split pieces, parts never cut), cites a source for every size | drafter |
+| code: verifier | redraw; unexplained drawn lines + unsourced sizes + unused measured pieces = one count | resolve, revision gate |
+| AI: inspector (`inspector-1`, tools) | proposes fixes for that list; each kept only if the count drops | revision |
+
+Offline on NS 3 DRAWER (views placed as the planner would, no AI): 95 measured pieces; the team's parts with all three sizes among
+them 13 / 36 (section reading alone: 11), cross-section 25 / 36. Generous count: one piece may match several parts (the three
+front rails). What the agents add on top is unmeasured. Next: `agent-trial` workflow with scenario `llm.flow=crew` on the
+synthetic drawing (~$1), then one NS 3 DRAWER run scored with the team's check.
+
 ## 0b. Section-first reading (D-43), measured against the team's check of NS 3 DRAWER
 | | parts with all 3 sizes right | parts with the cross-section right |
 |---|---|---|

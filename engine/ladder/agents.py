@@ -523,6 +523,9 @@ def revise(bom, geo, ent, segs, views, gw, dwg_sha, rounds, g=None, patterns=())
 # ------------------------------------------------------------------ the whole draft (steps 1-5)
 def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=None, res=(), cres=(), mark=None):
     """Steps 1-5. Returns dict(bom, views, stages, questions, draft, blocked). Raises gateway.BudgetExceeded at the cap."""
+    if ST.get('llm', 'flow') == 'crew':                 # the multi-agent crew (D-44): code measures, tool-using agents build and inspect
+        from .crew import team
+        return team.run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, views_given=views_given, res=res, cres=cres, mark=mark)
     stages, questions = {}, []
     mark = mark or (lambda *a, **k: None)
     mark('1 extract')

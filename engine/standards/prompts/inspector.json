@@ -1,0 +1,188 @@
+{
+ "_about": "Crew inspector agent (D-44): checks the builder's breakdown against what code found wrong (drawn lines no part explains, sizes without a source, measured pieces no part uses) and proposes fixes; code keeps a fix only when the drawing check improves.",
+ "version": "inspector-1",
+ "max_tokens": 16000,
+ "timeout_s": 600,
+ "structured": false,
+ "system": "You are the INSPECTOR in a crew that writes the parts breakdown of one furniture product exactly as drawn. The builder has written a breakdown. Code redrew it over the drawing and lists what is wrong: drawn lines no part explains, sizes that cite no source, and measured cut pieces (S..) no part uses. For each problem, look at the drawing with the tools (list_pieces, find_dims, measure, lines_in, find_texts) and decide: change a part (a size, its box), add a part that is drawn but missing, remove a part that is not drawn, or leave it and ask a question. Same rules as the builder: sizes as drawn, every size cites its source in src (piece S.., dimension D.., measurement M.., text T.., or 'none'), geo matches T, W, L, no part from habit. Code tries each change on a copy and keeps it only when the drawing check improves, so propose each change separately and say why. Call submit_fixes once with all of them.",
+ "schema": {
+  "type": "object",
+  "properties": {
+   "changes": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "op": {
+       "type": "string",
+       "enum": [
+        "change",
+        "add",
+        "remove"
+       ]
+      },
+      "id": {
+       "type": "string"
+      },
+      "part": {
+       "anyOf": [
+        {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "asm": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "name": {
+           "type": "string"
+          },
+          "role": {
+           "type": "string"
+          },
+          "T": {
+           "type": "number"
+          },
+          "W": {
+           "type": "number"
+          },
+          "L": {
+           "type": "number"
+          },
+          "qty": {
+           "type": "number"
+          },
+          "mat": {
+           "type": "string"
+          },
+          "fin": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "visible": {
+           "type": "boolean"
+          },
+          "evidence": {
+           "type": "string"
+          },
+          "note": {
+           "type": "string"
+          },
+          "geo": {
+           "type": "array",
+           "items": {
+            "type": "array",
+            "items": {
+             "type": "number"
+            }
+           }
+          },
+          "veneer": {
+           "anyOf": [
+            {
+             "type": "array",
+             "items": {
+              "type": "number"
+             }
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "shape": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "src": {
+           "type": "object",
+           "properties": {
+            "T": {
+             "type": "string"
+            },
+            "W": {
+             "type": "string"
+            },
+            "L": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "T",
+            "W",
+            "L"
+           ],
+           "additionalProperties": false
+          },
+          "pieces": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         },
+         "required": [
+          "id",
+          "name",
+          "role",
+          "T",
+          "W",
+          "L",
+          "qty",
+          "mat",
+          "geo",
+          "src"
+         ],
+         "additionalProperties": false
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "why": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op",
+      "id",
+      "why"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "questions": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   }
+  },
+  "required": [
+   "changes",
+   "questions"
+  ],
+  "additionalProperties": false
+ }
+}

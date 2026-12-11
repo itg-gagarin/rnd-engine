@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.16 (branch only, not live), 11 Dec 2026: the crew - AI agents that measure before they write
+- A new way to draft a breakdown, switched on with the setting llm.flow = "crew" (branch claude/approach-90 only): the engine first measures every cut piece on the drawing's sections; a **builder** agent names and assembles those pieces and measures anything else it needs on the drawing itself; an **inspector** agent looks at what the drawing check finds wrong and proposes fixes, kept only when the check improves.
+- Every size in a crew breakdown says where it came from (a measured piece, a dimension, a measurement, a text); a size the AI could not source is shown as unsourced instead of guessed.
+- Costs more per run than today's flow (estimate $1.6-2.8 vs $1.21 for NS 3 DRAWER); its accuracy is not measured yet: run the AI trial with scenario llm.flow=crew.
+
 ## 1.15, 11 Dec 2026: better reading of real drawings
 - Views joined by a center line or by a sheet border are now read as separate views, and each dimension belongs to the view it is drawn at (a sheet border no longer takes them). Check it with Drawing as read on any costing.
 - Snapping parts to the drawing's dimensions is available as a setting (Engine settings, snap), off: on two real drawings it did not improve sizes.

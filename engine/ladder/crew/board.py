@@ -1,0 +1,237 @@
+"""The crew's drawing board (D-44): what code measures on the drawing, and the tools the AI agents use to look at it.
+
+Everything here is CODE. The agents never get raw geometry to guess from: they get measured pieces with their source, and
+tools to ask the drawing a precise question (which lines cross here, which dimension is near there). Every size an agent
+writes must cite where it came from (a measured piece, a dimension, a measurement it asked for, or a text), and audit()
+checks that the cited source really says that number.
+
+Coordinates are PRODUCT coordinates in mm (X across the width, Y the depth, Z the height, from the product's zero corner),
+through each view's origin, axes and sign (agents.make_views). A view shows two axes: "across" (u) and "up" (w).
+
+  pieces      every hatched region inside a view is a CUT SOLID: its outline is the piece's exact cross-section on the
+              view's two axes. Its length along the third axis is read in a view that shows that axis: the two long edges of
+              the piece are lines at the piece's cross-section edges there, and the length is where both edges run together.
+  dims        the drawing's own dimensions, per view, with their measured points in product coordinates
+  measure     the lines that cross a straight path through a view, and the gaps between them (each gap gets an id M..)
+"""
+import json, os, sys
+
+AXES = ('X', 'Y', 'Z')
+EDGE_TOL = 1.0         # mm: a line is at a piece's edge when it is this close
+END_TOL = 3.0          # mm: two edge lines run together when their ends agree this well
+SAME_PIECE = 2.0       # mm: two cut pieces with boxes this close are the same piece seen in two sections
+
+
+def _r(x):
+    return round(float(x), 1)
+
+
+class Board:
+    def __init__(self, ent, segs, views, size, hatch_list=(), facts=(), dwg_base=None):
+        self.ent, self.segs, self.views, self.size = ent, segs, dict(views), dict(size or {})
+        self.groups = {g['id']: g for g in ent['groups']}
+        self.facts = list(facts)
+        if not hatch_list and dwg_base:
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'tools', 'dwg'))
+            from dtxt import hatches
+            try: hatch_list = hatches(dwg_base)
+            except Exception: hatch_list = []          # a drawing the hatch reader cannot walk: no cut pieces, tools still work
+        self.hatches = list(hatch_list)
+        self.lines = {vn: self._view_lines(v) for vn, v in self.views.items()}
+        self.dims = self._dims()
+        self.texts = {t['id']: t for t in ent.get('texts', [])}
+        self.measures = {}
+        self.pieces = self._pieces()
+
+    # ------------------------------------------------------------------ coordinates
+    def to_view(self, vn, px, py):
+        v = self.views[vn]; (ox, oy), (sa, sc) = v['origin'], v['sign']
+        return sa * (px - ox), sc * (py - oy)
+
+    def _view_lines(self, v):
+        g = self.groups.get(v['group'])
+        H, V = [], []
+        if not g: return dict(H=H, V=V)
+        (ox, oy), (sa, sc) = v['origin'], v['sign']
+        for i in g['seg_idx']:
+            p, q = self.segs[i]
+            u0, u1 = sa * (p[0] - ox), sa * (q[0] - ox); w0, w1 = sc * (p[1] - oy), sc * (q[1] - oy)
+            if abs(w0 - w1) < 0.3 and abs(u0 - u1) >= 1: H.append((round((w0 + w1) / 2, 2), min(u0, u1), max(u0, u1)))
+            elif abs(u0 - u1) < 0.3 and abs(w0 - w1) >= 1: V.append((round((u0 + u1) / 2, 2), min(w0, w1), max(w0, w1)))
+        return dict(H=H, V=V)
+
+    # ------------------------------------------------------------------ measured pieces (code perception)
+    def _edge_span(self, vn, along, edge_axis, e0, e1):
+        """In view vn: the longest run along `along` drawn at BOTH e0 and e1 on `edge_axis` -> (start, end) or None."""
+        a, c = self.views[vn]['axes']
+        if along == a and edge_axis == c: L = self.lines[vn]['H']       # lines along u, at constant w
+        elif along == c and edge_axis == a: L = self.lines[vn]['V']     # lines along w, at constant u
+        else: return None
+        A = [(s, e) for k, s, e in L if abs(k - e0) <= EDGE_TOL]
+        B = [(s, e) for k, s, e in L if abs(k - e1) <= EDGE_TOL]
+        best = None
+        for s, e in A:
+            for s2, e2 in B:
+                if abs(s - s2) <= END_TOL and abs(e - e2) <= END_TOL:
+                    lo, hi = max(s, s2), min(e, e2)
+                    if hi - lo > 1 and (best is None or hi - lo > best[1] - best[0]): best = (lo, hi)
+        return best
+
+    def _pieces(self):
+        out = []
+        for vn, v in self.views.items():
+            g = self.groups.get(v['group'])
+            if not g: continue
+            x0, y0, x1, y1 = g['box']
+            a, c = v['axes']
+            along = next(ax for ax in AXES if ax not in (a, c))
+            for h in self.hatches:
+                hb = h['box']
+                if not (x0 - 2 <= hb[0] and hb[2] <= x1 + 2 and y0 - 2 <= hb[1] and hb[3] <= y1 + 2): continue
+                u0, w0 = self.to_view(vn, hb[0], hb[1]); u1, w1 = self.to_view(vn, hb[2], hb[3])
+                box = {a: sorted((_r(u0), _r(u1))), c: sorted((_r(w0), _r(w1)))}
+                if min(box[a][1] - box[a][0], box[c][1] - box[c][0]) < 0.5: continue
+                span, seen_in = None, None
+                for on, ov in self.views.items():        # the length: a view that shows `along` and one of the cut axes
+                    if on == vn or along not in ov['axes']: continue
+                    edge = next((ax for ax in (a, c) if ax in ov['axes']), None)
+                    if not edge: continue
+                    s = self._edge_span(on, along, edge, box[edge][0], box[edge][1])
+                    if s and (span is None or s[1] - s[0] > span[1] - span[0]): span, seen_in = s, on
+                if span: box[along] = [_r(span[0]), _r(span[1])]
+                out.append(dict(view=vn, cut=[a, c], along=along, box=box, length_from=seen_in, pattern=h.get('pattern')))
+        merged = []                                       # one piece cut in two sections is one piece
+        for p in out:
+            twin = next((m for m in merged if len(m['box']) == 3 == len(p['box']) and
+                         all(abs(m['box'][k][i] - p['box'][k][i]) <= SAME_PIECE for k in AXES for i in (0, 1))), None)
+            if twin: twin['also_in'] = sorted(set(twin.get('also_in', [])) | {p['view']}); continue
+            merged.append(p)
+        for i, p in enumerate(merged):
+            p['id'] = f'S{i + 1:02d}'
+            p['sizes'] = sorted(_r(p['box'][k][1] - p['box'][k][0]) for k in p['box'])
+            p['complete'] = len(p['box']) == 3
+        return merged
+
+    # ------------------------------------------------------------------ dimensions
+    def _dims(self):
+        out = {}
+        by_id = {d['id']: d for d in self.ent.get('dims', [])}
+        for vn, v in self.views.items():
+            g = self.groups.get(v['group'])
+            if not g: continue
+            for did in g.get('dims', []):
+                d = by_id.get(did)
+                if not d: continue
+                row = dict(id=did, view=vn, value=d['value'], text=d.get('text'), at=[_r(x) for x in self.to_view(vn, *d['at'])])
+                if d.get('span'):
+                    p, q = d['span']; u0, w0 = self.to_view(vn, *p); u1, w1 = self.to_view(vn, *q)
+                    a, c = v['axes']
+                    row['between'] = {a: sorted((_r(u0), _r(u1))), c: sorted((_r(w0), _r(w1)))}
+                out[did] = row
+        return out
+
+    # ------------------------------------------------------------------ tools (what the agents may call)
+    def tool_list_views(self, _=None):
+        rows = []
+        for vn, v in self.views.items():
+            g = self.groups.get(v['group'], {})
+            rows.append(dict(view=vn, across=v['axes'][0], up=v['axes'][1], group=v['group'], drawn_size=[g.get('w'), g.get('h')],
+                             lines=len(self.lines[vn]['H']) + len(self.lines[vn]['V']), dims=sum(1 for d in self.dims.values() if d['view'] == vn),
+                             cut_pieces=sum(1 for p in self.pieces if p['view'] == vn or vn in p.get('also_in', [])),
+                             **({'height_band': v['zrange']} if v.get('zrange') else {})))
+        return json.dumps(dict(product_size=self.size, views=rows))
+
+    def piece_row(self, p):
+        return dict(id=p['id'], sizes=p['sizes'], box=p['box'], cut_in=[p['view']] + p.get('also_in', []), runs_along=p['along'],
+                    length_from=p['length_from'], complete=p['complete'], hatch=p.get('pattern'))
+
+    def tool_list_pieces(self, inp=None):
+        vn = (inp or {}).get('view')
+        rows = [self.piece_row(p) for p in self.pieces if not vn or p['view'] == vn or vn in p.get('also_in', [])]
+        return json.dumps(dict(pieces=rows, note='box: product mm per axis; a piece without a length on its runs_along axis was cut but its length was not found: measure it'))
+
+    def tool_find_dims(self, inp):
+        vn, near, r, val = inp.get('view'), inp.get('near'), float(inp.get('radius') or 80), inp.get('value')
+        rows = []
+        for d in self.dims.values():
+            if vn and d['view'] != vn: continue
+            if val is not None and abs(d['value'] - float(val)) > 0.6: continue
+            if near and (abs(d['at'][0] - near[0]) > r or abs(d['at'][1] - near[1]) > r): continue
+            rows.append(d)
+        return json.dumps(dict(dims=rows[:80], more=max(0, len(rows) - 80)))
+
+    def tool_measure(self, inp):
+        """lines crossing a straight path in a view: along `axis`, at coordinate `at` on the view's other axis, from lo to hi"""
+        vn, axis, at = inp['view'], inp['axis'], float(inp['at'])
+        v = self.views[vn]; a, c = v['axes']
+        if axis not in (a, c): raise ValueError(f'view {vn} shows {a} and {c}, not {axis}')
+        L = self.lines[vn]['V'] if axis == a else self.lines[vn]['H']          # lines crossing a path along u are vertical
+        lo, hi = float(inp.get('lo', -1e9)), float(inp.get('hi', 1e9))
+        pos = sorted({round(k, 1) for k, s, e in L if s - 0.5 <= at <= e + 0.5 and lo <= k <= hi})
+        clean = []
+        for x in pos:
+            if not clean or x - clean[-1] > 0.3: clean.append(x)
+        gaps = []
+        for p, q in zip(clean, clean[1:]):
+            mid = f'M{len(self.measures) + 1:03d}'
+            self.measures[mid] = dict(id=mid, view=vn, axis=axis, at=at, start=p, end=q, size=_r(q - p))
+            gaps.append(self.measures[mid])
+        return json.dumps(dict(view=vn, axis=axis, at=at, crossing_lines=clean[:80], gaps=gaps[:79]))
+
+    def tool_lines_in(self, inp):
+        vn, b = inp['view'], inp['box']
+        v = self.views[vn]; a, c = v['axes']
+        u0, u1, w0, w1 = b
+        rows = [f'H {c.lower()}={k:g} {a.lower()}={s:.1f}..{e:.1f}' for k, s, e in self.lines[vn]['H'] if w0 <= k <= w1 and e >= u0 and s <= u1]
+        rows += [f'V {a.lower()}={k:g} {c.lower()}={s:.1f}..{e:.1f}' for k, s, e in self.lines[vn]['V'] if u0 <= k <= u1 and e >= w0 and s <= w1]
+        return json.dumps(dict(view=vn, lines=sorted(set(rows))[:150], more=max(0, len(set(rows)) - 150)))
+
+    def tool_find_texts(self, inp):
+        q = str(inp.get('contains') or '').upper()
+        rows = [dict(id=t['id'], text=t['text'][:300]) for t in self.texts.values() if not q or q in str(t['text']).upper()]
+        return json.dumps(dict(texts=rows[:60], more=max(0, len(rows) - 60)))
+
+    TOOLS = ('list_views', 'list_pieces', 'find_dims', 'measure', 'lines_in', 'find_texts')
+
+    def run_tool(self, name, inp):
+        if name not in self.TOOLS: raise ValueError(f'no tool {name}')
+        return getattr(self, f'tool_{name}')(inp or {})
+
+    # ------------------------------------------------------------------ the source check (every size must say where it came from)
+    def source_value(self, ref):
+        """the number(s) a cited source states, or None when the source does not exist"""
+        ref = str(ref or '').strip()
+        if ref.startswith('S') and ref in {p['id'] for p in self.pieces}: return next(p['sizes'] for p in self.pieces if p['id'] == ref)
+        if ref in self.dims: return [self.dims[ref]['value']]
+        if ref in self.measures: return [self.measures[ref]['size']]
+        if ref in self.texts:
+            import re
+            return [float(x) for x in re.findall(r'\d+(?:[.,]\d+)?', str(self.texts[ref]['text']).replace(',', '.'))]
+        for f in self.facts:
+            if f.get('id') == ref and isinstance(f.get('value'), (int, float)): return [float(f['value'])]
+        return None
+
+    def audit(self, part):
+        """problems with one part's sources: [] when every size it cites is backed; unsourced sizes are listed separately"""
+        problems, unsourced = [], []
+        src = part.get('src') or {}
+        for k in ('T', 'W', 'L'):
+            ref = src.get(k)
+            val = part.get(k)
+            if not ref or str(ref).lower() in ('none', '-', ''):
+                unsourced.append(k); continue
+            got = self.source_value(ref)
+            if got is None: problems.append(f"{part.get('id')} {k}: source {ref} does not exist"); continue
+            if not any(abs(float(val) - g) <= 1.0 for g in got):
+                problems.append(f"{part.get('id')} {k}={val}: source {ref} says {got[:6]}, not {val}")
+        for b in (part.get('geo') or [])[:1]:
+            if len(b) == 6:
+                ext = sorted(abs(b[i + 1] - b[i]) for i in (0, 2, 4))
+                want = sorted(float(part.get(k) or 0) for k in ('T', 'W', 'L'))
+                if any(abs(x - y) > 1.5 for x, y in zip(ext, want)):
+                    problems.append(f"{part.get('id')}: its first geo box measures {[_r(x) for x in ext]} but T, W, L say {want}")
+        return problems, unsourced
+
+    def unused_pieces(self, parts):
+        used = {s for p in parts for s in (p.get('pieces') or [])} | {str(v) for p in parts for v in (p.get('src') or {}).values()}
+        return [p['id'] for p in self.pieces if p['id'] not in used]

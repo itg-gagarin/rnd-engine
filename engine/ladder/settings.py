@@ -114,7 +114,11 @@ SPEC = {
         'cache_answers': (True, None, None, 'true = an answer is reused when the same question is asked about the same files and versions (no second call).'),
         'use_fallbacks': (True, None, None, 'true = if Claude declines a request, the API retries it on another model (server-side fallback).'),
         'agents': (True, None, None, 'true = a run with a DWG but no parts file asks the agents (readers, planner, drafter, resolver; D-20) to draft the breakdown. Needs send_drawing_content.'),
-        'flow': ('revise', None, None, 'After the draft: "revise" = the owner\'s flow (D-28): redraw and reconcile, then ONE revision by the drafter over every mismatch; "resolve" = one resolver question per mismatch (D-20).'),
+        'flow': ('revise', None, None, 'After the draft: "revise" = the owner\'s flow (D-28): redraw and reconcile, then ONE revision by the drafter over every mismatch; "resolve" = one resolver question per mismatch (D-20); "crew" = the multi-agent crew (D-44): code measures the drawing, a tool-using builder and inspector write and fix the breakdown, every size cites its source.'),
+        'crew_turns': (24, 2, 80, 'Crew (flow "crew"): most turns one agent (builder or inspector) may take; each turn is one AI call that may run several tools.'),
+        'crew_inspect_rounds': (2, 0, 5, 'Crew: inspector rounds after the builder; a round whose fixes are all undone ends the loop.'),
+        'model_builder': ('same', None, None, 'Model for the crew builder ("same" = llm.model).'),
+        'model_inspector': ('same', None, None, 'Model for the crew inspector ("same" = llm.model).'),
         'revise_rounds': (1, 0, 3, 'Revision passes after the draft (each one AI call; a change is kept only when the drawing check improves).'),
         'revise_max_items': (30, 1, 200, 'At most this many mismatches (longest first) go into one revision.'),
         'checklist_min_support': (0.6, 0, 1, 'A part the revision adds from the checklist (part types the patterns have) is kept only when drawn lines carry this share of its outline.'),
@@ -157,6 +161,7 @@ def validate(data):
             elif isinstance(d, str):
                 if not isinstance(v, str) or not v.strip(): errs.append(f'"{sec}.{k}" must be text (got {v!r})')
                 elif (sec, k) == ('llm', 'draft_mode') and v not in ('as_drawn', 'costing'): errs.append('"llm.draft_mode" must be as_drawn or costing')
+                elif (sec, k) == ('llm', 'flow') and v not in ('revise', 'resolve', 'crew'): errs.append('"llm.flow" must be revise, resolve or crew')
             elif not isinstance(v, (int, float)) or isinstance(v, bool):
                 errs.append(f'"{sec}.{k}" must be a number (got {v!r})')
             elif (lo is not None and v < lo) or (hi is not None and v > hi):

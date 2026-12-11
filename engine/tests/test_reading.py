@@ -64,3 +64,24 @@ class SnapTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SectionAndRegisterTest(unittest.TestCase):
+    def test_a_plan_section_shows_the_parts_below_the_cut_not_those_above(self):
+        from ladder.redraw import in_view
+        v = dict(zrange=[380, 570])
+        self.assertTrue(in_view([0, 10, 0, 10, 400, 500], v))         # cut
+        self.assertTrue(in_view([0, 10, 0, 10, 150, 190], v))         # below the cut: seen from above
+        self.assertFalse(in_view([0, 10, 0, 10, 600, 610], v))        # above the cut: removed by the section
+
+    def test_a_view_placed_off_is_moved_onto_the_drawn_lines(self):
+        from ladder import reconcile as RC
+        bom = dict(size=dict(W=400, D=300, H=200), parts=[dict(id='P1', name='side', role='side', qty=1, T=18, W=300, L=200, geo=[[0, 18, 0, 300, 0, 200]]),
+                                                          dict(id='P2', name='top', role='top', qty=1, T=18, W=300, L=400, geo=[[0, 400, 0, 300, 182, 200]])])
+        drawn = [((0, 0), (18, 0)), ((18, 0), (18, 200)), ((0, 0), (0, 200)), ((0, 200), (400, 200)), ((0, 182), (400, 182)), ((400, 182), (400, 200))]
+        v = dict(axes=['X', 'Z'], origin=[-20, 0], sign=[1, 1], box=[-50, -50, 450, 250])           # placed 20 mm off
+        out, log = RC.register_views(bom, {'front': v}, drawn, max_shift=40, min_gain=0.05)
+        self.assertEqual(out['front']['origin'], [0.0, 0.0])
+        self.assertEqual(log[0]['shift'], [20.0, 0.0])
+        same, log2 = RC.register_views(bom, {'front': out['front']}, drawn, max_shift=40, min_gain=0.05)
+        self.assertEqual(log2, [])                                     # a view in place does not move

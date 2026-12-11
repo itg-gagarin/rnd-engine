@@ -149,6 +149,31 @@ def run(bom, views, segs, tol=None, cell=None, dims=None):
     return dict(parts=rows, unexplained=unexplained, views=view_stats)
 
 
+def register_views(bom, views, segs, max_shift=None, min_gain=None):
+    """Shift each view so the drafted parts' edges fall on the drawn lines (11 Dec 2026: on real drawings the planner
+    placed some views 24-32 mm off, so correct parts looked wrong and the revision was told to fix them). A view moves
+    only when a shift of at most max_shift mm explains at least min_gain more of its lines. Returns (views, log)."""
+    import copy
+    max_shift = ST.get('register', 'max_shift_mm', max_shift); min_gain = ST.get('register', 'min_gain', min_gain)
+    out, log = {}, []
+    for vn, v in views.items():
+        base = run(bom, {vn: v}, segs)['views'][vn].get('explained') or 0
+        best = (base, 0.0, 0.0)
+        for step, rng, around in ((4, max_shift, (0.0, 0.0)), (1, 4, None)):
+            cx, cy = around or best[1:]
+            for dx in np.arange(-rng, rng + 0.01, step):
+                for dy in np.arange(-rng, rng + 0.01, step):
+                    w = copy.deepcopy(v); w['origin'] = [v['origin'][0] + cx + dx, v['origin'][1] + cy + dy]
+                    e = run(bom, {vn: w}, segs)['views'][vn].get('explained') or 0
+                    if e > best[0] + 1e-9: best = (e, cx + dx, cy + dy)
+        if best[0] - base >= min_gain and (best[1] or best[2]):
+            w = copy.deepcopy(v); w['origin'] = [round(v['origin'][0] + best[1], 1), round(v['origin'][1] + best[2], 1)]; out[vn] = w
+            log.append(dict(view=vn, shift=[round(best[1], 1), round(best[2], 1)], explained=[round(base, 3), round(best[0], 3)]))
+        else:
+            out[vn] = v
+    return out, log
+
+
 def labelled(bom, pairs):
     """pairs: {'489 drawer box': ('papan muka - blk laci', 'L'), ...} -> drawn label vs the part's net (redrawn) size and its costing size.
     field: 'T' / 'W' / 'L' = smallest / middle / largest dimension."""

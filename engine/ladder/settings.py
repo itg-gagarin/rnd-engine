@@ -46,6 +46,11 @@ SPEC = {
         'dim_match_tol_mm': (0.6, 0, 5, "A written dimension matches a part's drawn length or width within this."),
         'dim_match_min_mm': (50, 0, 2000, 'Only drawn lengths and widths of at least this are matched to written dimensions (short ones match too many parts).'),
     },
+    'register': {
+        'on': (True, None, None, 'After the AI draft, shift a view the planner placed a little off so the drafted parts fall on its drawn lines.'),
+        'max_shift_mm': (40.0, 0, 200, 'A view moves at most this far.'),
+        'min_gain': (0.05, 0, 1, 'A view moves only when the shift explains at least this much more of its lines (0.05 = 5 points).'),
+    },
     'snap': {
         'on': (False, None, None, 'Snap an AI draft\'s part edges to the drawing\'s dimensions (measured on two real drawings, 11 Dec 2026: no gain, so off).'),
         'tol_mm': (5.0, 0.5, 20, 'Both edges of a part must be within this of both ends of the same dimension.'),

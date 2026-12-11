@@ -1,4 +1,38 @@
-# Toward 90 % breakdown and sizing against R&D (branch `claude/approach-90-…`, 11 Dec 2026)
+# Toward 90 % - against the drawing (owner, 11 Dec 2026)
+
+**Target changed (owner): accuracy against the drawing itself, not against R&D's costing.** The right parts at the sizes
+the drawing shows; nothing from R&D's conventions. Section 0 is the current plan; sections 1-4 below it are the earlier
+R&D-based exploration, kept for the record.
+
+## 0. Against the drawing
+
+Measured automatically on any drawing, no R&D needed, per view the AI used:
+* **lines explained**: drawn lines (of at least 15 mm) that a part edge explains - nothing drawn is missing
+* **parts on drawn lines**: parts whose outline lies on drawn lines - nothing invented
+* **dimensions edge to edge**: drawing dimensions whose two ends sit on one part's edges - sizes as dimensioned
+
+| | lines explained | parts on lines | dims edge to edge |
+|---|---|---|---|
+| NI1 AI draft (run 9), as costed | 59 % | 100 % | 48 % |
+| NI1, with the two code fixes below | **82 %** (front 85, side 73, plans 86 / 70) | 94 % | 44 % |
+| NS 3 DRAWER AI draft (run 19) | 39 % | 78 % | 32 % |
+| NS 3 DRAWER, with the fixes | 47 % | 78 % | 32 % |
+| synthetic hand file (truth) | 100 % | 100 % | - |
+
+Code fixes on this branch (no AI, no cost):
+1. **Section plans** (`redraw.in_view`): a plan with a height band is a horizontal section - it shows the cut parts
+   AND everything seen below. Drawing only the cut band made correct parts look missing (NI1 plans 58 -> 86 %,
+   42 -> 70 %) and sent the AI's revision step wrong mismatches to "fix".
+2. **View registration** (`reconcile.register_views`, settings `register.*`): the planner placed two of seven views
+   24-32 mm off (NI1 side, NS 3 DRAWER front). After the draft, a view moves (at most 40 mm) when that explains at
+   least 5 points more of its lines; before the revision step, so its mismatch list is right.
+3. (Earlier today, D-39) views joined by center lines or borders are split; NS 3 DRAWER's run 19 was drafted before
+   that, from a front view mixed with the plan's lines - only a new AI run shows that gain.
+
+What is left on NI1 (18 % of long lines) are edges no drafted part explains: missed parts or edges. That is the AI
+revision step's job, which now gets a correct list. Next: one real AI run per drawing with all fixes, measured with the
+three numbers above; then, if long lines stay unexplained, a code step that proposes the missing rectangles (closed boxes
+of drawn lines no part covers, with their depth from the other views) for the revision to accept or reject.
 
 Owner's request: reach about 90 % on breakdown and sizing against R&D, even if the flow must be restructured.
 Everything below was measured offline (no AI calls) on the two real drawings with R&D's real costing:

@@ -566,6 +566,10 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
         json.dump(bom, open(os.path.join(out, 'parts_measured.json'), 'w'), indent=1, default=str)
         stages['4b measure (code)'] = dict(parts_moved=mrep['parts_moved'], faces_moved=mrep['faces_moved'], unsupported=len(mrep['unsupported']))
         mark('4b measure (code)', 'done', parts_moved=mrep['parts_moved'])
+    if ST.get('register', 'on'):                         # views the planner placed a little off: fit them to the draft (code)
+        from .reconcile import register_views
+        views, reg = register_views(bom, views, segs)
+        if reg: stages['4b register views (code)'] = dict(moved=reg)
     geo = Geometry(views, segs, dwg_json, rules, std, inv, res, cres)
     if ST.get('llm', 'flow') == 'revise':
         # the owner's flow (10 Dec 2026, D-28): redraw the draft and reconcile drawing with drawing (code), then ONE revision by the drafter

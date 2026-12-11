@@ -50,6 +50,14 @@
     "_crop_half_size_mm": "Half the width of each cluster picture. Safe range 10 to 500.",
     "crop_half_size_mm": 70
   },
+  "register": {
+    "_on": "After the AI draft, shift a view the planner placed a little off so the drafted parts fall on its drawn lines.",
+    "on": true,
+    "_max_shift_mm": "A view moves at most this far. Safe range 0 to 200.",
+    "max_shift_mm": 40.0,
+    "_min_gain": "A view moves only when the shift explains at least this much more of its lines (0.05 = 5 points). Safe range 0 to 1.",
+    "min_gain": 0.05
+  },
   "snap": {
     "_on": "Snap an AI draft's part edges to the drawing's dimensions (measured on two real drawings, 11 Dec 2026: no gain, so off).",
     "on": false,

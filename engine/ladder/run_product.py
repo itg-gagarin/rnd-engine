@@ -221,6 +221,9 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     # draft treatment (drawn items left unexplained are flags, not a stop), as when the agents drafted it in the same run
     if bom is not None and J.get('draft_from_file') and bom.get('drafted_from'):
         S['draft'] = dict(by='file', patterns=(bom['drafted_from'] or {}).get('patterns') or [], parts=len(bom['parts']))
+        if views and segs and ST.get('register', 'on'):
+            views, reg = RC.register_views(bom, views, segs)
+            if reg: done('4b register views (code)', moved=reg)
     # ---------------- multi-agent run (D-20): a DWG alone -> readers, planner, drafter, resolve loop; the result is a draft
     if bom is None and gw is not None and inv and dwg_json and agents_on:
         from . import agents as AG

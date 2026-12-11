@@ -160,6 +160,29 @@ const schema = {
       "meaning": "Only drawn lengths and widths of at least this are matched to written dimensions (short ones match too many parts)."
     }
   },
+  "register": {
+    "on": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "After the AI draft, shift a view the planner placed a little off so the drafted parts fall on its drawn lines."
+    },
+    "max_shift_mm": {
+      "type": "number",
+      "default": 40.0,
+      "min": 0,
+      "max": 200,
+      "meaning": "A view moves at most this far."
+    },
+    "min_gain": {
+      "type": "number",
+      "default": 0.05,
+      "min": 0,
+      "max": 1,
+      "meaning": "A view moves only when the shift explains at least this much more of its lines (0.05 = 5 points)."
+    }
+  },
   "snap": {
     "on": {
       "type": "boolean",

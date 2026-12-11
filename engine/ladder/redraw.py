@@ -29,9 +29,11 @@ def project(b, v):
 
 
 def in_view(b, v):
+    """A plan view with zrange is a horizontal section: it shows the parts cut at that height AND everything seen below
+    the cut (11 Dec 2026: drawing only the cut band left most of a real plan "unexplained" - NI1 58 % -> 86 %)."""
     zr = v.get('zrange')
     if not zr: return True
-    return b[5] > zr[0] + 0.1 and b[4] < zr[1] - 0.1
+    return b[4] < zr[1] - 0.1
 
 
 def rects(bom, v):

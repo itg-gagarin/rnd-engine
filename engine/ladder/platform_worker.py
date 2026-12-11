@@ -26,7 +26,7 @@ CONTENT_TYPES = {'.xlsx': 'application/vnd.openxmlformats-officedocument.spreads
 KEEP_OUTPUTS = {'MBF_costing.xlsx', 'redraw.dxf', 'redraw.dwg', 'redraw.json', 'redraw_vs_dwg.png', 'breakdown.json', 'costing.json',
                 'bom_final.json', 'stage4_clusters.png', 'hatch_sections.png', 'notes_facts.json', 'exception_proposals.json',
                 'llm_proposals.json', 'parts_resolved.json', 'views_draft.json', 'facts.json', 'plan.json', 'resolve_log.json',
-                'score.json', 'compare.json', 'compare.xlsx', 'drawing_read.xlsx', 'drawing_read.png', 'key_numbers_suggestion.json', 'generated_parts.json', 'notes_to_read.md', 'ladder_report.xlsx'}
+                'score.json', 'compare.json', 'compare.xlsx', 'rnd_example.json', 'drawing_read.xlsx', 'drawing_read.png', 'key_numbers_suggestion.json', 'generated_parts.json', 'notes_to_read.md', 'ladder_report.xlsx'}
 INPUT_NAMES = {'parts': 'parts.json', 'views': 'views.json', 'resolutions': 'resolutions.json', 'conv_resolutions': 'conv_resolutions.json',
                'key_numbers': 'key_numbers.json'}
 
@@ -205,6 +205,13 @@ def execute_compare(conn, run, folder):
     for n, data in (('engine.xlsx', xl), ('manual.xlsx', manual)):
         with open(os.path.join(folder, n), 'wb') as f: f.write(data)
     bd = source_output(conn, src, 'breakdown.json')            # the costing's confidence per part, to check it against R&D
+    try:                                                         # R&D example for the analog library (branch approach-90)
+        from . import analog as AN
+        b = json.loads(bom); cd, by = conn.execute('SELECT code, buyer FROM product WHERE id = %s', (run['product_id'],)).fetchone()
+        ex = AN.example(cd, by or b.get('buyer'), (b.get('layout') or {}).get('type') or 'nightstand', b, os.path.join(folder, 'manual.xlsx'), sheet)
+        json.dump(ex, open(os.path.join(out, 'rnd_example.json'), 'w'), indent=1, default=str)
+    except Exception as e:
+        print(f'rnd_example not written: {type(e).__name__}: {e}'[:200])
     code = conn.execute('SELECT code FROM product WHERE id = %s', (run['product_id'],)).fetchone()[0]
     c = CMP.write(out, json.loads(bom), os.path.join(folder, 'engine.xlsx'), os.path.join(folder, 'manual.xlsx'), sheet,
                   breakdown=json.loads(bd) if bd else None, title=f'{code}: costing run {src} vs {name}')

@@ -24,8 +24,9 @@ revised confidence rating and repair of damaged DWG reader output.
 
 ## Next steps (in order)
 - Branch claude/approach-90-1796954173: the CREW (D-44, llm.flow = "crew"): code measures cut pieces, tool-using builder +
-  inspector agents, every size sourced. Built and tested offline only (engine tests 126 OK). First live step: agent-trial with
-  scenario "llm.flow=crew" (~$1, synthetic), then NS 3 DRAWER scored with the team's check (docs/APPROACH_90.md 0c).
+  inspector agents, every size sourced. ONE live run on NS 3 DRAWER ($2.78): 14/36 parts fully right (old flow 7/36), sizes
+  65 % (60 %), 11 extra parts (6). Inspector added extras, fixed nothing; MBF step failed (91 formula errors). See
+  docs/APPROACH_90.md 0c. No further live run without the owner's yes.
 - Same branch (D-40, docs/APPROACH_90.md): R&D example library + analog costing, experimental.
   Needs 3-5 more R&D costings (Excel) + DWGs per buyer for the same-buyer leave-one-out (free, no AI).
 0. Real drawings (D-39, 9c92f04): reading fixed (views split, dimensions to their view); snapping built, OFF (no gain offline).

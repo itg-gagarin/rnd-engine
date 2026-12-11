@@ -18,6 +18,21 @@ them 13 / 36 (section reading alone: 11), cross-section 25 / 36. Generous count:
 front rails). What the agents add on top is unmeasured. Next: `agent-trial` workflow with scenario `llm.flow=crew` on the
 synthetic drawing (~$1), then one NS 3 DRAWER run scored with the team's check.
 
+**One live run, 11 Dec 2026 (GitHub Actions run 48757005864, owner's request), scored against the team's hand check**
+(same one-to-one pairing, names + sizes, for both rows):
+
+| | parts with all 3 sizes right | sizes right | parts not on the drawing | AI spend | time |
+|---|---|---|---|---|---|
+| old flow, run 19 | 7 / 36 (19 %) | 60 % | 6 | ~$1.2 | ~7 min |
+| crew, after the builder | 14 / 36 (39 %) | 65 % | 9 | | |
+| crew, after the inspector | 14 / 36 (39 %) | 65 % | 11 | $2.78 | ~8 min |
+
+The builder used its tools (10 turns: 10 measurements, 6 line look-ups, 5 dimension searches); 121 of 156 sizes cite a
+measured piece, 9 a dimension, 5 a measurement, 29 none. The inspector lowered the code's issue count (107 -> 98) by adding
+parts, which made 2 more extra parts and no part more correct: the verifier's count rewards explaining lines, not being
+right. Still wrong: lengths of rails behind others (back frame 654 read as 528 / 545), the counterweight assembly, the
+pallet, the corner klos. The MBF step failed on this run (91 formula errors, no totals): to fix before any production use.
+
 ## 0b. Section-first reading (D-43), measured against the team's check of NS 3 DRAWER
 | | parts with all 3 sizes right | parts with the cross-section right |
 |---|---|---|

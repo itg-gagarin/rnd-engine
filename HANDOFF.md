@@ -23,6 +23,8 @@ revised confidence rating and repair of damaged DWG reader output.
 - Run 9 (real drawing NI1-06261-2): its result can't be seen from this session (production is not reachable from here). The owner checks it.
 
 ## Next steps (in order)
+- Branch claude/approach-90-1796954173 (D-40, docs/APPROACH_90.md): R&D example library + analog costing, experimental.
+  Needs 3-5 more R&D costings (Excel) + DWGs per buyer for the same-buyer leave-one-out (free, no AI).
 0. Real drawings (D-39, 9c92f04): reading fixed (views split, dimensions to their view); snapping built, OFF (no gain offline).
    Biggest lever found offline: R&D sizing ON + the right buyer table (NS 3 DRAWER with the AW Laurel Hills table: sizing
    45 -> 64 %, in-sample). Ask the owner to rerun NS 3 DRAWER with buyer table collection_AW_LaurelHills.json and R&D

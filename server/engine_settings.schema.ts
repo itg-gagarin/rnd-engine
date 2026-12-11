@@ -160,6 +160,29 @@ const schema = {
       "meaning": "Only drawn lengths and widths of at least this are matched to written dimensions (short ones match too many parts)."
     }
   },
+  "snap": {
+    "on": {
+      "type": "boolean",
+      "default": false,
+      "min": null,
+      "max": null,
+      "meaning": "Snap an AI draft's part edges to the drawing's dimensions (measured on two real drawings, 11 Dec 2026: no gain, so off)."
+    },
+    "tol_mm": {
+      "type": "number",
+      "default": 5.0,
+      "min": 0.5,
+      "max": 20,
+      "meaning": "Both edges of a part must be within this of both ends of the same dimension."
+    },
+    "beside_mm": {
+      "type": "number",
+      "default": 20.0,
+      "min": 0,
+      "max": 200,
+      "meaning": "The dimension's measured points must be this close to the part across the view."
+    }
+  },
   "hardware": {
     "slanted_max_mm": {
       "type": "number",

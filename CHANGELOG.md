@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.15, 11 Dec 2026: better reading of real drawings
+- Views joined by a center line or by a sheet border are now read as separate views, and each dimension belongs to the view it is drawn at (a sheet border no longer takes them). Check it with Drawing as read on any costing.
+- Snapping parts to the drawing's dimensions is available as a setting (Engine settings, snap), off: on two real drawings it did not improve sizes.
+- Note: a drawing costed before this change is read differently now, so its next AI costing is a full run, not reused answers.
+
 ## 1.14, 10 Dec 2026: see what the engine read, fairer comparisons, Excel everywhere
 - **Drawing as read (.xlsx) and Views as read (.png)** on every costing: each group of lines the engine took as a view, every dimension (value, view, the two points it measures between), every text and note. Use it to see whether a wrong size comes from reading the drawing or from drafting.
 - **Comparisons pair parts better**: R&D's short names (tgh, samp, blk, bwh) and the engine's longer names now pair, so fewer parts show as missing when they are there.

@@ -46,6 +46,11 @@ SPEC = {
         'dim_match_tol_mm': (0.6, 0, 5, "A written dimension matches a part's drawn length or width within this."),
         'dim_match_min_mm': (50, 0, 2000, 'Only drawn lengths and widths of at least this are matched to written dimensions (short ones match too many parts).'),
     },
+    'snap': {
+        'on': (False, None, None, 'Snap an AI draft\'s part edges to the drawing\'s dimensions (measured on two real drawings, 11 Dec 2026: no gain, so off).'),
+        'tol_mm': (5.0, 0.5, 20, 'Both edges of a part must be within this of both ends of the same dimension.'),
+        'beside_mm': (20.0, 0, 200, 'The dimension\'s measured points must be this close to the part across the view.'),
+    },
     'hardware': {
         'slanted_max_mm': (14.0, 1, 100, 'Short slanted lines up to this length are read as thread marks.'),
         'cluster_eps_mm': (5.0, 0.5, 50, 'Thread marks closer than this belong to one fastener.'),

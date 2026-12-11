@@ -1,0 +1,66 @@
+"""Reading real drawings (owner, 11 Dec 2026): views joined by a center line or a border are split; a sheet border owns
+no dimension; an AI draft can be snapped to the drawing's dimensions (off by default: no gain on two real drawings)."""
+import copy, unittest
+
+from ladder import entities as E, dim_snap as DS
+
+
+def view(x0, y0, w=100, h=100, n=40):
+    """a box with n inside lines (a view with enough lines to count)"""
+    s = [((x0, y0), (x0 + w, y0)), ((x0 + w, y0), (x0 + w, y0 + h)), ((x0 + w, y0 + h), (x0, y0 + h)), ((x0, y0 + h), (x0, y0))]
+    s += [((x0 + 5, y0 + 2 + k * (h - 4) / n), (x0 + w - 5, y0 + 2 + k * (h - 4) / n)) for k in range(n)]
+    return s
+
+
+class SplitTest(unittest.TestCase):
+    def test_two_views_joined_by_a_center_line_are_split(self):
+        segs = view(0, 0) + view(0, 300) + [((50, -20), (50, 420))]          # a center line through both views
+        g = E.groups_of(segs, cell=4)
+        self.assertEqual(len(g), 1)
+        s = E.split_merged(segs, g, cell=4)
+        views = [x for x in s if not x.get('split_from')]
+        self.assertEqual(sorted(round(x['box'][1]) for x in views), [0, 300])
+        self.assertEqual(sum(1 for x in s if x.get('split_from')), 1)
+
+    def test_a_single_view_is_never_cut_along_its_own_outline(self):
+        segs = view(0, 0, 600, 400)
+        g = E.groups_of(segs, cell=4)
+        self.assertEqual(E.split_merged(segs, g, cell=4), g)
+
+
+class OwnerTest(unittest.TestCase):
+    def test_a_border_owns_nothing_and_a_view_with_a_knob_is_not_a_border(self):
+        G = lambda i, b, lines: dict(id=i, box=b, w=b[2] - b[0], h=b[3] - b[1], lines=lines)
+        groups = [G('border', [0, 0, 1000, 1000], 4), G('front', [100, 100, 400, 400], 900), G('knob', [200, 200, 220, 220], 20),
+                  G('centre line', [500, 0, 500.1, 1000], 1)]
+        groups[3]['kind'] = 'long lines'
+        own = E.owners_of(groups)
+        self.assertEqual(own.border, {'border'})
+        self.assertEqual(own((250, 420))['id'], 'front')                     # a dimension just above the front view
+        self.assertEqual(own((210, 210))['id'], 'knob')                      # the smallest group around the point
+        o = own((500, 500))                                                   # on the centre line: never its owner
+        self.assertTrue(o is None or o['id'] != 'centre line')
+
+
+class SnapTest(unittest.TestCase):
+    V = {'front': dict(axes=['X', 'Z'], origin=[0, 0], sign=[1, 1], box=[-60, -60, 700, 700])}
+    TOP = dict(id='P01', name='panel top', role='top_skin', T=6, W=442, L=606, qty=1, mat='m', geo=[[7, 603, 0, 432, 603, 610]])
+
+    def dims(self, y=612, v=610.0, x0=0, x1=610):
+        return [dict(id='D1', value=v, span=[[x0, y], [x1, y]], at=[305, 650])]
+
+    def test_edges_close_to_a_dimension_drawn_at_the_part_snap_and_the_size_moves_with_them(self):
+        b, log = DS.snap(dict(parts=[copy.deepcopy(self.TOP)]), self.V, self.dims(), tol=8, beside=20)
+        p = b['parts'][0]
+        self.assertEqual(p['geo'][0][:2], [0, 610])
+        self.assertEqual((p['L'], p['W'], p['T']), (620.0, 442, 6))        # 606 + 14: the drafter's spare is kept
+
+    def test_far_away_scaled_or_thickness_dimensions_are_not_used(self):
+        for d in (self.dims(y=100), self.dims(v=305.0), [dict(id='D2', value=10.0, span=[[300, 600], [300, 610]], at=[0, 0])]):
+            b, log = DS.snap(dict(parts=[copy.deepcopy(self.TOP)]), self.V, d, tol=8, beside=20)
+            self.assertEqual(b['parts'][0]['L'], 606)
+            self.assertEqual(b['parts'][0]['T'], 6)
+
+
+if __name__ == '__main__':
+    unittest.main()

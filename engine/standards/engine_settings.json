@@ -50,6 +50,14 @@
     "_crop_half_size_mm": "Half the width of each cluster picture. Safe range 10 to 500.",
     "crop_half_size_mm": 70
   },
+  "snap": {
+    "_on": "Snap an AI draft's part edges to the drawing's dimensions (measured on two real drawings, 11 Dec 2026: no gain, so off).",
+    "on": false,
+    "_tol_mm": "Both edges of a part must be within this of both ends of the same dimension. Safe range 0.5 to 20.",
+    "tol_mm": 5.0,
+    "_beside_mm": "The dimension's measured points must be this close to the part across the view. Safe range 0 to 200.",
+    "beside_mm": 20.0
+  },
   "hardware": {
     "_slanted_max_mm": "Short slanted lines up to this length are read as thread marks. Safe range 1 to 100.",
     "slanted_max_mm": 14.0,

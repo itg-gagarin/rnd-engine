@@ -217,6 +217,10 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                             ' - add them to standards/templates (pull request + holdout gate), or upload a parts file')
             return finish()
         bom = g['bom']
+    # a saved AI draft costed again without the agents (product.json "draft_from_file": true, 11 Dec 2026): it keeps the
+    # draft treatment (drawn items left unexplained are flags, not a stop), as when the agents drafted it in the same run
+    if bom is not None and J.get('draft_from_file') and bom.get('drafted_from'):
+        S['draft'] = dict(by='file', patterns=(bom['drafted_from'] or {}).get('patterns') or [], parts=len(bom['parts']))
     # ---------------- multi-agent run (D-20): a DWG alone -> readers, planner, drafter, resolve loop; the result is a draft
     if bom is None and gw is not None and inv and dwg_json and agents_on:
         from . import agents as AG
@@ -241,6 +245,10 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         json.dump(dc, open(os.path.join(out, 'draft_check.json'), 'w'), indent=1, default=str)
         json.dump(bom, open(os.path.join(out, 'parts_checked.json'), 'w'), indent=1, default=str)
         S['questions'] = (S.get('questions') or []) + dc['questions']
+        if ST.get('snap', 'on') and views and dwg_json:     # snap the draft's edges to the drawing's dimensions (off by default)
+            from . import dim_snap as DS, entities as EN
+            bom, snap_log = DS.snap(bom, views, EN.build(dwg_json, segs)['dims'])
+            S['snap'] = dict(edges=sum(1 for x in snap_log if 'axis' in x), sizes=[x for x in snap_log if 'field' in x][:40])
         done('5c check the draft (code)', fixed=len(dc['fixed']), not_costed=len(dc['not_costed']))
         json.dump(dict(views=views), open(os.path.join(out, 'views_draft.json'), 'w'), indent=1)
     if bom is None and not J.get('key_numbers') and gw is not None and ST.get('llm', 'agents') and not drawing_allowed(dwg_sha):

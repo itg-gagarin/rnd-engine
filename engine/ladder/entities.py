@@ -8,6 +8,12 @@ From the DWG's LibreDWG JSON (already converted by run_product.convert) build on
   sheets  frames that hold groups (id S1...); a drawing without frames is one sheet
 Groups are found by drawing every line onto a coarse grid and joining touching cells, so two views that do not touch
 are two groups. Dimension entities are not lines here, so a group's box is the drawn outline, not the dimension lines.
+Real drawings (owner, 10 Dec 2026): a center line running through two views, or a sheet border the views touch, joins
+them into one group. split_merged sets aside the lines that span almost the whole group; when what is left falls apart
+into at least two real views (30+ lines each) and the biggest is clearly smaller than the group, the group is split and
+the long lines become a group of their own. A normal view is never cut along its own outline (its outline lines are
+not much longer than the rest of the view). Each dimension and text belongs to the smallest group around it, so a
+sheet border no longer takes the dimensions of the views inside it.
 
 Each sheet is also drawn as a PNG with the group ids written on it, so the reader and planner agents can name them."""
 import json, math, os
@@ -57,12 +63,72 @@ def groups_of(segs, cell=None):
     return out
 
 
+SPLIT_LONG = 0.9        # a line at least this share of the group's size may be a center line or a border
+SPLIT_MIN_LINES = 30    # a piece needs this many lines to count as a view
+SPLIT_MAX_PIECE = 0.75  # ... and the biggest piece must be at most this share of the group's size
+
+
+def _box(segs, idx):
+    pts = [p for i in idx for p in segs[i]]
+    return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
+
+
+def split_merged(segs, groups, cell=None):
+    """Split groups that are several views joined by a center line or a border (see the module notes)."""
+    c = cell or _cell_size(segs)[0]
+    out = []
+    for g in groups:
+        b = g['box']; size = max(b[2] - b[0], b[3] - b[1])
+        ln = lambda i: math.hypot(segs[i][1][0] - segs[i][0][0], segs[i][1][1] - segs[i][0][1])
+        long_ = [i for i in g['seg_idx'] if ln(i) >= SPLIT_LONG * size]
+        rest = [i for i in g['seg_idx'] if ln(i) < SPLIT_LONG * size]
+        if not long_ or len(rest) < 2 * SPLIT_MIN_LINES:
+            out.append(g); continue
+        sub = groups_of([segs[i] for i in rest], cell=c)
+        pieces = [dict(seg_idx=[rest[j] for j in s['seg_idx']]) for s in sub]
+        for q in pieces: q['box'] = _box(segs, q['seg_idx'])
+        views = [q for q in pieces if len(q['seg_idx']) >= SPLIT_MIN_LINES]
+        biggest = max((max(q['box'][2] - q['box'][0], q['box'][3] - q['box'][1]) for q in views), default=size)
+        if len(views) < 2 or biggest > SPLIT_MAX_PIECE * size:
+            out.append(g); continue
+        out += pieces + [dict(seg_idx=sorted(long_), box=_box(segs, long_), split_from=True)]
+    out.sort(key=lambda g: (-g['box'][3], g['box'][0]))
+    return out
+
+
 def _inside(p, box, pad=0):
     return box[0] - pad <= p[0] <= box[2] + pad and box[1] - pad <= p[1] <= box[3] + pad
 
 
 def _contains(outer, inner):
     return outer[0] <= inner[0] and outer[1] <= inner[1] and outer[2] >= inner[2] and outer[3] >= inner[3] and outer != inner
+
+
+def owners_of(groups):
+    """owner(point) -> the group a dimension or text at that point belongs to: the smallest group whose box (padded by
+    15 % of its size: dimensions sit outside the outline) holds it, else the nearest view within half its size. Lines
+    set aside by split_merged (a center line, a border), sheet borders and slivers own nothing."""
+    def is_border(g):
+        """a sheet border: it encloses other groups that hold more lines than it draws itself (a view with a knob drawn
+        inside it is not a border)"""
+        inner = sum(o['lines'] for o in groups if _contains(g['box'], o['box']))
+        return inner > 0 and g['lines'] < 400 and inner > g['lines']
+    border = {g['id'] for g in groups if is_border(g)}
+    owners = [g for g in groups if not g.get('kind') and g['id'] not in border and min(g['w'], g['h']) > 0.02 * max(g['w'], g['h'], 1)]
+
+    def dist(p, b):
+        return math.hypot(max(b[0] - p[0], 0, p[0] - b[2]), max(b[1] - p[1], 0, p[1] - b[3]))
+
+    def owner(at):
+        best = None
+        for g in owners:
+            if _inside(at, g['box'], 0.15 * max(g['w'], g['h'])) and (best is None or g['w'] * g['h'] < best['w'] * best['h']): best = g
+        if best: return best
+        near = [(dist(at, g['box']), g) for g in owners if g['lines'] >= SPLIT_MIN_LINES]
+        near = [x for x in near if x[0] <= 0.5 * max(x[1]['w'], x[1]['h'])]
+        return min(near, key=lambda x: x[0])[1] if near else None
+    owner.border = border
+    return owner
 
 
 def build(dwg_json, segs, inv=None):
@@ -85,16 +151,21 @@ def build(dwg_json, segs, inv=None):
         span = dd[3] if len(dd) > 3 else None             # the two measured points, when the drawing has them
         if span: d['span'] = [[round(span[0][0], 1), round(span[0][1], 1)], [round(span[1][0], 1), round(span[1][1], 1)]]
         dims.append(d)
-    raw = groups_of(segs)
+    raw = split_merged(segs, groups_of(segs))
     groups = []
     for k, g in enumerate(raw):
         b = g['box']; w, h = b[2] - b[0], b[3] - b[1]
-        pad = 0.15 * max(w, h)
         groups.append(dict(id=f'G{k + 1}', box=[round(v, 1) for v in b], w=round(w, 1), h=round(h, 1), lines=len(g['seg_idx']),
-                           texts=[t['id'] for t in texts if t.get('at') and _inside(t['at'], b, pad)][:40],
-                           dims=[d['id'] for d in dims if _inside(d['at'], b, pad)][:80], seg_idx=g['seg_idx']))
+                           texts=[], dims=[], seg_idx=g['seg_idx'], **({'kind': 'long lines'} if g.get('split_from') else {})))
+    owner = owners_of(groups)
+    for t in texts:
+        o = t.get('at') and owner(t['at'])
+        if o and len(o['texts']) < 40: o['texts'].append(t['id'])
+    for d in dims:
+        o = owner(d['at'])
+        if o and len(o['dims']) < 80: o['dims'].append(d['id'])
     # frames: a group that encloses other groups and is mostly empty inside (a border) holds a sheet
-    frames = [g for g in groups if sum(_contains(g['box'], o['box']) for o in groups) >= 1 and g['lines'] < 400]
+    frames = [g for g in groups if g['id'] in owner.border]
     sheets = []
     for f in sorted(frames, key=lambda g: (g['w'] * g['h'])):
         inner = [o['id'] for o in groups if _contains(f['box'], o['box']) and not any(s for s in sheets if o['id'] in s['groups'])]

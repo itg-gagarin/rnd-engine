@@ -501,10 +501,10 @@ const schema = {
     },
     "budget_usd_per_run": {
       "type": "number",
-      "default": 0,
+      "default": 2.4,
       "min": 0,
       "max": 100,
-      "meaning": "Cost cap per run in USD; 0 = not set (owner to decide). Above it the run is blocked."
+      "meaning": "Cost cap per run in USD (owner, 15 Dec 2026: under 3 USD a run); 0 = no cap. No AI call starts above it."
     },
     "send_drawing_content": {
       "type": "boolean",
@@ -536,14 +536,14 @@ const schema = {
     },
     "flow": {
       "type": "text",
-      "default": "revise",
+      "default": "crew",
       "min": null,
       "max": null,
       "meaning": "After the draft: \"revise\" = the owner's flow (D-28): redraw and reconcile, then ONE revision by the drafter over every mismatch; \"resolve\" = one resolver question per mismatch (D-20); \"crew\" = the multi-agent crew (D-44): code measures the drawing, a tool-using builder and inspector write and fix the breakdown, every size cites its source."
     },
     "crew_turns": {
       "type": "number",
-      "default": 24,
+      "default": 12,
       "min": 2,
       "max": 80,
       "meaning": "Crew (flow \"crew\"): most turns one agent (builder or inspector) may take; each turn is one AI call that may run several tools."

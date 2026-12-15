@@ -49,6 +49,16 @@ piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
   same cross-section (1 mm in total) takes the piece's length and box; a length citing a written dimension is kept. Replayed on
   run 27's answer: 6 lengths changed, 148 / 183 (81 %), 89 % of sizes (partly by construction: same reading as the reference).
 
+### Run 28 and making the snap safe (15 Dec 2026)
+- Run 28 (run 27 again, all AI answers cached, 0.00 USD): the snap fixed the side rails only. Cause: on the planner's views one
+  plan section sits ~2 mm off in depth, and code read the counterweight rails 612 there (692 on aligned views). A first replay on
+  aligned views had overstated the gain, and a check against the final order showed a wrong snap (the cover 692 -> 612).
+- Fixes: the snap now runs after the views are fitted to the draft, on a reading of the final views, and only to a length that a
+  dimension measures exactly at that piece; a view whose group is exactly the product's size is still fine-tuned by up to 3 mm.
+  A "written length wins" rule in the reading was tried and dropped (on NS 3 DRAWER it took the openings' dimensions: 473, 392).
+- Simulated on the platform's order: run 27's answer 76 % -> 83 % of DR1's wood pieces (86 -> 89 % of sizes), run 23's 70 -> 77 %;
+  NS 3 DRAWER's code reading 14 / 36 (was 13), live crew vs its drawing 83 % / 93 % (unchanged); NI1 unchanged.
+
 ### NI1-06261-2 offline check (15 Dec 2026, no AI calls)
 - NI1 (W 610 x D 457 x H 610, one sheet: front section, side section, two plans) found a new reading problem: one hatch can fill
   several solids (the top skin, core and mitred corners read as one 35 x 568 block). Hatches are now split into their boundary

@@ -18,6 +18,8 @@ import json, os, sys
 
 AXES = ('X', 'Y', 'Z')
 EDGE_TOL = 1.0         # mm: a line is at a piece's edge when it is this close
+DIM_NEAR = 10.0        # mm: a dimension's measured points within this of a piece's edges are at that piece
+DIM_END_TOL = 1.5      # mm: a dimension measures a span when its two points are this close to the span's ends
 END_TOL = 3.0          # mm: two edge lines run together when their ends agree this well
 SAME_PIECE = 2.0       # mm: two cut pieces with boxes this close are the same piece seen in two sections
 
@@ -25,6 +27,8 @@ SAME_PIECE = 2.0       # mm: two cut pieces with boxes this close are the same p
 MIN_REG_LINE = 5.0     # mm: lines shorter than this do not vote when views are lined up
 REG_TOL = 0.4          # mm: a line matches a line of the other view this close
 REG_MAX = 80           # mm: the largest shift a view may get when lined up (a pallet or a label in the group: up to ~70)
+ANCHOR_SHIFT = 3.0     # mm: a view whose group is the product's size is still fine-tuned this far (DR1: a plan section 2 mm off
+                       # in depth read the counterweight rails 612 instead of the drawn 692, 15 Dec 2026)
 ANCHOR_TOL = 3.0       # mm: a view whose group is the product's size within this is placed right (an anchor)
 REG_GAIN = 1.25        # a view moves only when the shift matches this many times more line length than no shift
 MITRE_TOL = 2.0        # mm: a mitred end is short by the member's width, within this
@@ -150,8 +154,9 @@ class Board:
         for vn in order:
             v = self.views[vn]
             for k, axis in enumerate(v['axes']):
-                if fits(vn, k): continue                       # an anchor on this axis: never moved
+                anchored = fits(vn, k)                         # an anchor on this axis: only fine-tuned, within ANCHOR_SHIFT mm
                 refs = [r for r in self.views if r != vn and axis in self.views[r]['axes'] and fits(r, self.views[r]['axes'].index(axis))]
+                if anchored: refs = [r for r in refs if len(self._positions(r, axis)) > len(self._positions(vn, axis))]
                 if not refs: continue
                 ref = max(refs, key=lambda r: len(self._positions(r, axis)))
                 R = sorted(p for p, _ in self._positions(ref, axis)); P = self._positions(vn, axis)
@@ -165,7 +170,8 @@ class Board:
                         if i < len(R) and R[i] <= p + sh + REG_TOL: t += min(ln, 200)
                     return t
                 base = score(0.0)
-                best = max((score(x / 2), x / 2) for x in range(-2 * REG_MAX, 2 * REG_MAX + 1))
+                reach = ANCHOR_SHIFT if anchored else REG_MAX
+                best = max((score(x / 2), x / 2) for x in range(-int(2 * reach), int(2 * reach) + 1))
                 if best[1] and best[0] > base * REG_GAIN + 1:
                     sg = v['sign'][k]
                     v['origin'] = list(v['origin']); v['origin'][k] = round(v['origin'][k] - best[1] * sg, 2)
@@ -174,7 +180,7 @@ class Board:
         return moved
 
     # ------------------------------------------------------------------ measured pieces (code perception)
-    def _edge_span(self, vn, along, edge_axis, e0, e1):
+    def _edge_span(self, vn, along, edge_axis, e0, e1, tol=EDGE_TOL):
         """In view vn: where a piece whose two long edges lie at e0 and e1 (on `edge_axis`) runs along `along`
         -> (start, end, joints) or None. First rule: one drawn line at each edge, both starting and ending together (a
         piece's outline). Fallback, for edges CAD broke into several touching pieces: the joined edges, bounded by the
@@ -185,8 +191,8 @@ class Board:
         else: return None
         best = None
         L = self.lines[vn][key]
-        A = [(s, e) for k, s, e in L if abs(k - e0) <= EDGE_TOL]
-        B = [(s, e) for k, s, e in L if abs(k - e1) <= EDGE_TOL]
+        A = [(s, e) for k, s, e in L if abs(k - e0) <= tol]
+        B = [(s, e) for k, s, e in L if abs(k - e1) <= tol]
         for s, e in A:
             for s2, e2 in B:
                 if abs(s - s2) <= END_TOL and abs(e - e2) <= END_TOL:
@@ -201,8 +207,8 @@ class Board:
         if best: return best
         if not USE_CAPS: return None
         M = self.mlines[vn][key]
-        A = [(s, e) for k, s, e in M if abs(k - e0) <= EDGE_TOL]
-        B = [(s, e) for k, s, e in M if abs(k - e1) <= EDGE_TOL]
+        A = [(s, e) for k, s, e in M if abs(k - e0) <= tol]
+        B = [(s, e) for k, s, e in M if abs(k - e1) <= tol]
         lo_b, hi_b = min(e0, e1), max(e0, e1)
         caps = sorted({round(k, 1) for k, s, e in self.mlines[vn][cross] if s <= lo_b + EDGE_TOL and e >= hi_b - EDGE_TOL})
         for s, e in A:
@@ -242,14 +248,17 @@ class Board:
                     if s and s[0] <= box[wide][0] + 1 and s[1] >= box[wide][1] - 1 and (s[1] - s[0]) <= (1 + MAX_GROW) * (box[wide][1] - box[wide][0]):
                         box[wide] = [_r(s[0]), _r(s[1])]
                 span, seen_in, own = None, None, False
+                cands = []
                 for on, ov in self.views.items():                                                     # (3)
                     if on == vn or along not in ov['axes']: continue
                     edge = next((ax for ax in (thin, wide) if ax in ov['axes']), None)
                     if not edge: continue
                     s = self._edge_span(on, along, edge, box[edge][0], box[edge][1])
                     if not s or s[1] - s[0] < MIN_LENGTH: continue           # a 4 mm "length" is another piece's edge, not this one's
-                    better = (edge == thin and not own) or ((edge == thin) == own and (span is None or s[1] - s[0] > span[1] - span[0]))
-                    if better: span, seen_in, own = s, on, edge == thin
+                    cands.append((s, on, edge == thin))
+                for s, on, is_own in cands:                                  # the piece's own faces first, then the longest
+                    key = (is_own, s[1] - s[0])
+                    if span is None or key > best_key: span, seen_in, own, best_key = s, on, is_own, key
                 if span: box[along] = [_r(span[0]), _r(span[1])]
                 out.append(dict(view=vn, cut=[a, c], along=along, box=box, length_from=seen_in, pattern=h.get('pattern'), shaped=bool(h.get('shaped')),
                                 **({'joints': [_r(x) for x in span[2]]} if span and span[2] else {})))
@@ -271,6 +280,22 @@ class Board:
         return merged
 
     # ------------------------------------------------------------------ dimensions
+    def dim_measures(self, axis, lo, hi, tol=DIM_END_TOL, view=None, near=None):
+        """is there a dimension that measures exactly this span (its two points at lo and hi on this axis)? With view and
+        near=(edge_axis, e0, e1): only a dimension in that view whose measured points lie at the piece (within DIM_NEAR mm of its
+        edges), not one of a neighbouring part that spans the same width (NS 3 DRAWER: the dust panel's 652 at the base rail)"""
+        for d in self.dims.values():
+            if view and d['view'] != view: continue
+            bt = d.get('between') or {}
+            b = bt.get(axis)
+            if not (b and abs(b[0] - lo) <= tol and abs(b[1] - hi) <= tol and abs(d['value'] - (hi - lo)) <= tol): continue
+            if near:
+                ea, e0, e1 = near
+                q = bt.get(ea)
+                if not q or q[0] < min(e0, e1) - DIM_NEAR or q[1] > max(e0, e1) + DIM_NEAR: continue
+            return True
+        return False
+
     def _dims(self):
         out = {}
         by_id = {d['id']: d for d in self.ent.get('dims', [])}

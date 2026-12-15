@@ -62,7 +62,9 @@ def snap_to_pieces(board, parts):
     A part whose box overlaps a measured piece (all three sizes read) with the same cross-section takes that piece's length and box.
     A length that cites a written dimension stays (a dimension wins over a measured line). Returns the list of changes."""
     done = []
-    full = [pc for pc in board.pieces if pc['complete']]
+    # only to a measured length a dimension on the drawing measures exactly (its two points at the piece's ends): a length read
+    # through another view moves with that view's placement (DR1: 612 or 692 depending on 2 mm), and a wrong snap is worse than none
+    full = [pc for pc in board.pieces if pc['complete'] and board.dim_measures(pc['along'], *pc['box'][pc['along']])]
     for p in parts:
         if p.get('role') == 'assembly' or not p.get('geo'): continue
         g = p['geo'][0]
@@ -242,14 +244,10 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
     if not a.ok:
         return dict(stages=stages, questions=questions, draft=None, blocked=f'builder: {a.note or a.status}')
     drop_bad_sources(board, a.data['parts'])
-    snapped = snap_to_pieces(board, a.data['parts'])
-    if snapped: stages_note = dict(snapped_to_pieces=len(snapped), examples=[f"{x['name']}: {x['was']} -> {x['now']}" for x in snapped[:6]])
-    else: stages_note = {}
     bom = AG.draft_bom(a.data, pl, examples, J, inv)
     for p, src in zip(bom['parts'], a.data['parts']):           # draft_bom keeps the extra keys; make sure src and pieces survive
         p.setdefault('src', src.get('src')); p.setdefault('pieces', src.get('pieces', []))
     bom['source_pass'] = 'Claude crew draft (D-44): a proposal until a person accepts it'
-    if stages_note: stages['4 builder (crew)'].update(stages_note)
     questions += a.data['questions']
     json.dump(bom, open(os.path.join(out, 'parts_draft.json'), 'w'), indent=1, default=str)
     mark('4 builder (crew)', 'done', parts=len(bom['parts']))
@@ -257,6 +255,12 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
         from ..reconcile import register_views
         views, reg = register_views(bom, views, segs)
         if reg: stages['4b register views (code)'] = dict(moved=reg)
+    # the snap reads the drawing on the views as finally placed: on DR1 the planner's plan section sat 16 mm off in depth and its
+    # counterweight rails read 612 there, 692 once the views were fitted to the draft (15 Dec 2026)
+    final = Board(ent, segs, views, pl['size'], facts=rd['facts'], hatch_list=board.hatches) if (ST.get('register', 'on') and reg) else board
+    snapped = snap_to_pieces(final, bom['parts'])
+    if snapped:
+        stages['4 builder (crew)'].update(snapped_to_pieces=len(snapped), examples=[f"{x['name']}: {x['was']} -> {x['now']}" for x in snapped[:8]])
     geo = AG.Geometry(views, segs, dwg_json, rules, std, inv, res, cres)
     mark('5 verify and inspect (crew)')
     v = verify(board, geo, bom)

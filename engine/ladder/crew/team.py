@@ -89,6 +89,37 @@ def snap_to_pieces(board, parts):
     return done
 
 
+def fill_instances(board, parts, size):
+    """A part with qty n needs n boxes, one per piece, or the redraw shows one drawer of seven and "vs drawing" counts the rest as
+    unexplained (DR1 run 29, 15 Dec 2026: the builder gave one box per row). Missing boxes come from measured pieces with the same
+    sizes that no other part's box covers (the drawing's own copies: left / right rails, every drawer's sides); then, when the
+    product is symmetric about its width, from the mirror image of a box already placed. Returns how many boxes were added."""
+    W = float((size or {}).get('W') or 0)
+    taken = [g for p in parts for g in (p.get('geo') or [])]
+
+    def overlaps(a, b):
+        return all(min(a[2 * i + 1], b[2 * i + 1]) - max(a[2 * i], b[2 * i]) > 1 for i in range(3))
+    added = 0
+    for p in parts:
+        if p.get('role') == 'assembly' or not p.get('geo'): continue
+        try: n, sizes = int(round(float(p.get('qty') or 1))), sorted(float(p[k]) for k in ('T', 'W', 'L'))
+        except (TypeError, ValueError, KeyError): continue
+        geo = [list(g) for g in p['geo'] if len(g) == 6]
+        for pc in board.pieces:
+            if len(geo) >= n: break
+            if not pc['complete'] or any(abs(a - b) > 1.0 for a, b in zip(sizes, pc['sizes'])): continue
+            b = pc['box']; g = [b['X'][0], b['X'][1], b['Y'][0], b['Y'][1], b['Z'][0], b['Z'][1]]
+            if any(overlaps(g, t) for t in taken): continue
+            geo.append(g); taken.append(g); added += 1
+        for g in list(geo):
+            if len(geo) >= n or not W: break
+            m = [W - g[1], W - g[0], g[2], g[3], g[4], g[5]]
+            if any(overlaps(m, t) for t in taken): continue
+            geo.append(m); taken.append(m); added += 1
+        p['geo'] = geo
+    return added
+
+
 def _finish_tool(name, description, prompt_name):
     from .. import gateway as G
     return dict(name=name, description=description, input_schema=G.load_prompt(prompt_name)['schema'])
@@ -257,6 +288,8 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
     questions += a.data['questions']
     json.dump(bom, open(os.path.join(out, 'parts_draft.json'), 'w'), indent=1, default=str)
     mark('4 builder (crew)', 'done', parts=len(bom['parts']))
+    placed = fill_instances(board, bom['parts'], pl['size'])          # one box per piece, so the redraw shows every drawer
+    if placed: stages['4 builder (crew)']['copies_placed'] = placed
     if ST.get('register', 'on'):
         from ..reconcile import register_views
         views, reg = register_views(bom, views, segs)
@@ -265,7 +298,11 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
     # counterweight rails read 612 there, 692 once the views were fitted to the draft (15 Dec 2026)
     final = Board(ent, segs, views, pl['size'], facts=rd['facts'], hatch_list=board.hatches) if (ST.get('register', 'on') and reg) else board
     snapped = snap_to_pieces(final, bom['parts'])
-    if snapped:
+    if snapped:                                                       # a corrected part's copies are placed again at its new length
+        ids = {x['id'] for x in snapped}
+        for p in bom['parts']:
+            if p.get('id') in ids: p['geo'] = p['geo'][:1]
+        fill_instances(final, bom['parts'], pl['size'])
         stages['4 builder (crew)'].update(snapped_to_pieces=len(snapped), examples=[f"{x['name']}: {x['was']} -> {x['now']}" for x in snapped[:8]])
     geo = AG.Geometry(views, segs, dwg_json, rules, std, inv, res, cres)
     mark('5 verify and inspect (crew)')

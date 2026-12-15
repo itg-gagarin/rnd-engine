@@ -66,6 +66,13 @@ piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
   disagreed, the draft fitting then moved a plan section 18 mm, and that view explained 22 %. From now on the board's views are
   the run's views: on run 29's breakdown the plan sections explain 50 % / 46 % (were 29 % / 22 %), all views 42 % (was 35 %).
 
+### The redraw showed one copy of each part (15 Dec 2026, owner: "looks so much worse than its real DWG")
+- The builder writes one box per part row: run 29 had 53 boxes for 206 pieces, so the redraw showed one drawer of seven, one side
+  rail, one runner, and "lines explained" counted everything else as unexplained.
+- Code now places every copy: missing boxes come from measured pieces with the same sizes that no other part covers (the drawing's
+  own copies), then from the mirror across the width. Run 29's breakdown: 53 -> 122 boxes; lines explained (weighted) 42 % -> 66 %
+  (front 69 %, side 67 %, plan sections 76 % / 80 %); platform score would be about 83 % (was 68 %).
+
 ### NI1-06261-2 offline check (15 Dec 2026, no AI calls)
 - NI1 (W 610 x D 457 x H 610, one sheet: front section, side section, two plans) found a new reading problem: one hatch can fill
   several solids (the top skin, core and mitred corners read as one 35 x 568 block). Hatches are now split into their boundary

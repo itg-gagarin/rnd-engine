@@ -171,6 +171,20 @@ class SnapToMeasuredPieces(unittest.TestCase):
         self.assertEqual([snap_to_pieces(b, x) for x in (dim, other, away)], [[], [], []])
 
 
+class EveryCopyIsPlaced(unittest.TestCase):
+    # live DR1 run 29 (15 Dec 2026): one box per part row, 53 boxes for 206 pieces - the redraw showed one drawer of seven
+    def test_copies_come_from_the_drawings_own_pieces_then_from_the_mirror(self):
+        from ladder.crew.team import fill_instances
+        b = small_board()
+        b.pieces.append(dict(id='S02', sizes=[18.0, 40.0, 560.0], complete=True, box={'X': [20.0, 580.0], 'Y': [400.0, 440.0], 'Z': [500.0, 518.0]}))
+        parts = [dict(id='P1', role='rail', T=18, W=40, L=560, qty=2, geo=[[20, 580, 0, 40, 500, 518]]),
+                 dict(id='P2', role='klos', T=20, W=20, L=40, qty=2, geo=[[10, 30, 100, 120, 0, 40]])]
+        self.assertEqual(fill_instances(b, parts, dict(W=600, D=457, H=600)), 2)
+        self.assertEqual(parts[0]['geo'][1], [20.0, 580.0, 400.0, 440.0, 500.0, 518.0])     # the measured copy at the back
+        self.assertEqual(parts[1]['geo'][1], [570, 590, 100, 120, 0, 40])                     # the mirror across the width
+        self.assertEqual(fill_instances(b, parts, dict(W=600)), 0)                             # nothing more to place
+
+
 class CostingAnAsDrawnBreakdown(unittest.TestCase):
     def test_an_assembly_heading_without_a_size_is_written_blank_not_zero(self):
         # live DR1 run 23 (15 Dec 2026): headings with sizes 0 were priced by the form: 40 #N/A cells

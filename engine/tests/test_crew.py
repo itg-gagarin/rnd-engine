@@ -269,6 +269,15 @@ class TheToolLoop(unittest.TestCase):
         finally:
             os.remove(p)
 
+    def test_with_a_usd_cap_the_token_count_does_not_stop_an_agent(self):
+        # live 15 Dec 2026: DR1 stopped at 205k tokens with 1.53 of 2.40 USD spent
+        ST.S['llm'].update(max_tokens_per_run=1000, budget_usd_per_run=5)
+        c = Client(turn(use('list_views', {}, 'a')), turn(use('submit_fixes', FIX, 'b')))
+        _, a = self.ask(c, lambda n, i: '' if n == 'submit_fixes' else '{}')
+        self.assertTrue(a.ok)
+        ST.S['llm'].update(budget_usd_per_run=0)                 # no USD cap: the token cap still applies
+        with self.assertRaises(G.BudgetExceeded): self.ask(Client(turn(use('list_views', {}, 'a')), turn(use('list_views', {}, 'b'))), lambda n, i: '{}')
+
     def test_batch_mode_does_not_run_an_agent(self):
         gw = G.Gateway(client=Client(), mode='collect')
         a = gw.agent('inspector', 'q', dict(dwg='x'), self.tools, lambda n, i: '', 'submit_fixes')

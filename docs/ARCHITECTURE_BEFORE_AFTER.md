@@ -46,10 +46,10 @@ AFTER   DWG -> read -> extract -> [AI readers] -> [AI planner] -> line views up 
 | Setting | Before | After |
 |---|---|---|
 | `llm.flow` | `revise` | `crew` (`revise` still works) |
-| `llm.budget_usd_per_run` | 0 (no cap) | 2.4: no AI call starts above 2.40 USD |
+| `llm.budget_usd_per_run` | 0 (no cap) | 10: no AI call starts above 10 USD (owner, 15 Dec 2026; first set to 2.4) |
 | `llm.crew_turns` | - | 12 builder turns at most |
 | `llm.crew_inspect_rounds` | - | 0 (inspector off) |
-| token cap (`llm.max_tokens_per_run`) | counted every token | counts every token except cached re-reads (5 % of the input price); the USD cap still counts all |
+| token cap (`llm.max_tokens_per_run`) | counted every token | applies only when no USD cap is set (DR1, 15 Dec: a 200k-token cap stopped the builder at 1.53 USD); 5,000,000 |
 
 Prompt files added: `standards/prompts/builder.json` (builder-2), `standards/prompts/inspector.json` (inspector-1).
 
@@ -57,7 +57,7 @@ Prompt files added: `standards/prompts/builder.json` (builder-2), `standards/pro
 
 | | Before | After |
 |---|---|---|
-| AI spend per costing | about 1.2 USD (NS 3 DRAWER, run 19) | 2.78 USD on NS 3 DRAWER (11 Dec, inspector on, no cap); now capped at 2.40 USD, estimate about 2 USD for DR1 |
+| AI spend per costing | about 1.2 USD (NS 3 DRAWER, run 19) | 2.78 USD on NS 3 DRAWER (11 Dec, inspector on, no cap); now capped at 10 USD per costing, estimate about 2-3 USD for DR1 |
 | AI calls | about 6 | readers + planner + up to 12 builder turns |
 | vs the drawing itself, NS 3 DRAWER (cut pieces with all three sizes within 1 mm) | 2 / 77 (3 %), 47 % of sizes | 64 / 77 (83 %), 93 % of sizes (one live run) |
 | vs the drawing itself, NI1 | 2 / 78 (3 %), 45 % of sizes (run 9) | not run yet |

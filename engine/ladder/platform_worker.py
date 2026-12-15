@@ -350,11 +350,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--run-id', type=int); ap.add_argument('--poll', action='store_true'); ap.add_argument('--once', action='store_true')
     ap.add_argument('--interval', type=int, default=10, help='seconds between looks for queued runs (with --poll)')
-    ap.add_argument('--requeue', type=int, help='queue a costing again with the same files (Run again, from GitHub Actions)')
+    ap.add_argument('--requeue', help='queue a costing again with the same files (Run again, from GitHub Actions)')
     ap.add_argument('--stop-file', help='with --poll: stop between runs once this file exists (new engine code: the next job takes over)')
     a = ap.parse_args(argv)
     if a.requeue:
-        conn = connect(); print(f'run {a.requeue} queued again as run {requeue(conn, a.requeue)}', flush=True); return 0
+        conn = connect()
+        rid = a.requeue
+        if rid == 'last-token-stop':          # the latest costing stopped by the token cap (its number is on the costing page)
+            r = conn.execute("SELECT id FROM run WHERE status = 'blocked' AND blocked_reason LIKE %s AND deleted_at IS NULL ORDER BY id DESC LIMIT 1",
+                             ('%token budget reached%',)).fetchone()
+            if not r: raise SystemExit('no costing stopped by the token cap')
+            rid = r[0]
+        print(f'run {rid} queued again as run {requeue(conn, int(rid))}', flush=True); return 0
     if not a.run_id and not a.poll: ap.error('give --run-id N or --poll')
     conn = connect()
     if a.poll:

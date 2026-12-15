@@ -294,8 +294,9 @@ class Gateway:
         if client is None:
             return Answer('not_sent', note=f'{self._client_err} - the question goes to a person', key=k)
         cap, usd = ST.get('llm', 'max_tokens_per_run'), ST.get('llm', 'budget_usd_per_run')
-        if self.capped_tokens >= cap or (usd and self.cost >= usd):
-            raise BudgetExceeded(f'token budget reached ({self.capped_tokens} of {cap} tokens, {self.cost:.2f} USD) - the remaining questions go to a person')
+        if (usd and self.cost >= usd) or (not usd and self.capped_tokens >= cap):     # with a USD cap, the USD cap alone (15 Dec 2026)
+            raise BudgetExceeded(f'spend cap reached ({self.cost:.2f} of {usd} USD) - the remaining questions go to a person' if usd
+                                 else f'token budget reached ({self.capped_tokens} of {cap} tokens) - the remaining questions go to a person')
         p = self.params(prompt, model, effort, question, images)
         if prompt.get('timeout_s') and hasattr(client, 'with_options'):     # long answers (the drafter) get more time
             client = client.with_options(timeout=float(prompt['timeout_s']))
@@ -355,8 +356,11 @@ class Gateway:
         nudged = 0
         for turn in range(1, max_turns + 1):
             cap, usd = ST.get('llm', 'max_tokens_per_run'), ST.get('llm', 'budget_usd_per_run')
-            if self.capped_tokens >= cap or (usd and self.cost >= usd):
-                raise BudgetExceeded(f'token budget reached ({self.capped_tokens} of {cap} tokens, {self.cost:.2f} USD) during {task} - the remaining questions go to a person')
+            # with a USD cap, the USD cap alone limits an agent (owner, 15 Dec 2026: DR1 stopped at 205k tokens with 1.53 of 2.40 USD
+            # spent - a token count says nothing about the bill once most tokens are cached re-reads)
+            if (usd and self.cost >= usd) or (not usd and self.capped_tokens >= cap):
+                raise BudgetExceeded(f'spend cap reached ({self.cost:.2f} of {usd} USD, {self.capped_tokens} tokens) during {task} - the remaining questions go to a person'
+                                     if usd else f'token budget reached ({self.capped_tokens} of {cap} tokens) during {task} - the remaining questions go to a person')
             t0 = time.time()
             try:
                 extra = dict(betas=[FALLBACK_BETA], fallbacks='default') if ST.get('llm', 'use_fallbacks') else {}

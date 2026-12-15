@@ -5,7 +5,7 @@ Each entry says what users will notice.
 - **The AI now drafts with the crew** (Engine settings, llm.flow = "crew", the default; "revise" brings back the earlier flow): the engine first measures every cut piece on the drawing's sections; a **builder** agent names and assembles those pieces and measures anything else it needs on the drawing itself; an **inspector** agent looks at what the drawing check finds wrong and proposes fixes, kept only when the check improves.
 - Every size in a crew breakdown says where it came from (a measured piece, a dimension, a measurement, a text); a size the AI could not source is shown as unsourced instead of guessed.
 - 15 Dec: the crew's costing no longer fails when a drawn board is not a stocked thickness (it is costed at the nearest stocked board, the drawn thickness kept); views placed a little off are lined up before measuring; the inspector is off by default.
-- Every AI costing now stops spending at 2.40 USD (Engine settings, llm.budget_usd_per_run); the crew is asked for its answer before that, so a costing stays under 3 USD.
+- Every AI costing stops spending at 10 USD (Engine settings, llm.budget_usd_per_run); the crew is asked for its answer before that. The token cap no longer stops a costing while a USD cap is set (the first DR1 costing stopped at 200,000 tokens with 1.53 USD spent).
 - Against the drawing itself (NS 3 DRAWER, one live run, 11 Dec): 83 % of the drawn pieces fully right, 93 % of sizes (the earlier flow: 3 % and 47 %). Not yet measured on another drawing.
 
 ## 1.15, 11 Dec 2026: better reading of real drawings

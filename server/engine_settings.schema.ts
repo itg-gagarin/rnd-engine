@@ -501,10 +501,10 @@ const schema = {
     },
     "budget_usd_per_run": {
       "type": "number",
-      "default": 2.4,
+      "default": 10,
       "min": 0,
       "max": 100,
-      "meaning": "Cost cap per run in USD (owner, 15 Dec 2026: under 3 USD a run); 0 = no cap. No AI call starts above it."
+      "meaning": "Cost cap per run in USD (owner, 15 Dec 2026: 10 USD per run); 0 = no cap, then max_tokens_per_run limits the run. No AI call starts above it."
     },
     "send_drawing_content": {
       "type": "boolean",

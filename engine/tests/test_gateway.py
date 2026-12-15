@@ -98,7 +98,7 @@ class GatewayTest(unittest.TestCase):
 
     def test_token_cap_blocks_the_run(self):
         fake = FakeClaude(message(REVISER_OK, usage=(3000, 500, 0, 0)), message(REVISER_OK))
-        with setting(max_tokens_per_run=1000):
+        with setting(max_tokens_per_run=1000, budget_usd_per_run=0):     # the token cap applies when no USD cap is set (15 Dec 2026)
             gw = G.Gateway(client=fake)
             self.ask(gw, q='a')
             with self.assertRaises(G.BudgetExceeded):

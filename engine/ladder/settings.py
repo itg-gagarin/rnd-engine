@@ -109,7 +109,7 @@ SPEC = {
         'simple_model': ('same', None, None, 'Model for simple flags; "same" = llm.model. Change only after a holdout run shows no drop (slice E6).'),
         'simple_effort': ('low', None, None, 'Effort for simple flags: low, medium, high, xhigh or max.'),
         'max_tokens_per_run': (200000, 1000, 5000000, 'Token cap per run (input + output). Above it the run is blocked and the questions go to a person.'),
-        'budget_usd_per_run': (2.4, 0, 100, 'Cost cap per run in USD (owner, 15 Dec 2026: under 3 USD a run); 0 = no cap. No AI call starts above it.'),
+        'budget_usd_per_run': (10, 0, 100, 'Cost cap per run in USD (owner, 15 Dec 2026: 10 USD per run); 0 = no cap, then max_tokens_per_run limits the run. No AI call starts above it.'),
         'send_drawing_content': (False, None, None, 'true = notes, embedded pictures and crops of the drawing may be sent to Claude (D-02 amendment; needs the DX lead).'),
         'cache_answers': (True, None, None, 'true = an answer is reused when the same question is asked about the same files and versions (no second call).'),
         'use_fallbacks': (True, None, None, 'true = if Claude declines a request, the API retries it on another model (server-side fallback).'),

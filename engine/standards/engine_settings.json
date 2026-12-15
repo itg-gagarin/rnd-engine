@@ -127,9 +127,11 @@
     "send_drawing_content": true,
     "_flow": "After the drawing is read: \"crew\" = the multi-agent crew (D-44, live 15 Dec 2026): code measures the cut pieces, a tool-using builder writes the breakdown with a source for every size; \"revise\" = the earlier one-call drafter + one revision.",
     "flow": "crew",
-    "_budget_usd_per_run": "AI spend cap per costing in USD (owner, 15 Dec 2026: under 3 USD a run). No call starts above it; the crew builder is asked for its answer while 0.60 USD is left.",
-    "budget_usd_per_run": 2.4,
+    "_budget_usd_per_run": "AI spend cap per costing in USD (owner, 15 Dec 2026: 10 USD per run). No call starts above it; the crew builder is asked for its answer while 0.60 USD is left. With this cap set, the token cap does not apply.",
+    "budget_usd_per_run": 10,
     "_crew_turns": "Most turns the crew builder may take (each turn is one AI call that may use several tools).",
-    "crew_turns": 12
+    "crew_turns": 12,
+    "_max_tokens_per_run": "Token cap per run (input + output + cache writes). Applies only when no USD cap is set; with budget_usd_per_run the USD cap alone limits the AI (owner, 15 Dec 2026).",
+    "max_tokens_per_run": 5000000
   }
 }

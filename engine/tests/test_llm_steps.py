@@ -81,7 +81,7 @@ class LlmStepsTest(unittest.TestCase):
 
     def test_token_cap_blocks_the_run_for_a_person(self):
         fake = FakeClaude(message(NOTES, usage=(5000, 500, 0, 0)), message(EXC))
-        S = self.run_engine(G.Gateway(client=fake), send_drawing_content=True, max_tokens_per_run=1000)
+        S = self.run_engine(G.Gateway(client=fake), send_drawing_content=True, max_tokens_per_run=1000, budget_usd_per_run=0)   # no USD cap: tokens count
         self.assertIn('token budget reached', S['blocked'])
         self.assertEqual(len(fake.requests), 1)
 

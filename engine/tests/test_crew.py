@@ -139,6 +139,12 @@ class HatchLoops(unittest.TestCase):
         self.assertEqual([bool(x.get('shaped')) for x in r], [False, False, True])
         self.assertEqual(regions([dict(pattern='ANSI31', box=(0, 0, 5, 5))])[0]['box'], (0, 0, 5, 5))     # no loops: the box
 
+    def test_a_piece_thinner_than_3_mm_is_marked_as_metal(self):
+        from ladder.crew import board as BD
+        p = dict(id='S01', sizes=[2.5, 20.0, 347.0], box={}, view='v', along='Y', length_from='w', complete=True, pattern='ANSI31')
+        self.assertIn('metal', small_board().piece_row(p)['likely'])
+        self.assertNotIn('likely', small_board().piece_row(dict(p, sizes=[4.0, 317.0, 431.0])))
+
     def test_a_solid_fill_is_a_symbol_not_a_piece(self):
         b = skin_board()
         b2 = Board(b.ent, b.segs, {k: dict(v) for k, v in skin_board().views.items()}, b.size,

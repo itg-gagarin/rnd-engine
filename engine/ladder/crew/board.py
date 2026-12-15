@@ -32,6 +32,7 @@ USE_CAPS = False       # the closing-line fallback for broken edges: OFF, on NS 
 MIN_PIECE = 2.0        # mm: a hatch thinner than this is a symbol (a washer, a mark), not a piece
 SYMBOL_FILLS = {'SOLID'}                 # a solid fill marks a symbol (screw head, label), never a wood piece (NI1, 15 Dec 2026)
 HATCH_MEANS = {'AR-CONC': 'concrete or stone fill (not wood)', 'ANSI32': 'a different material from the ANSI31 pieces (on NS 3 DRAWER: the top core timber)'}
+THIN_METAL = 3.0       # mm: a cut piece thinner than this is metal (drawer slides on NI1 and DR1: 2.5 x 20 x 347), not wood
 PAGE_ROWS = 80          # pieces per list_pieces answer
 MIN_LENGTH = 10.0      # mm: a length found shorter than this is not the piece's (left open for the builder)
 THIN_RATIO = 4.0       # a hatch this many times longer than thick is a board whose hatch may stop short of its outline
@@ -303,6 +304,7 @@ class Board:
                     length_from=p['length_from'], complete=p['complete'], hatch=p.get('pattern'),
                     **({'hatch_means': HATCH_MEANS[str(p.get('pattern')).upper()]} if str(p.get('pattern')).upper() in HATCH_MEANS else {}),
                     **({'joint_lines_at': p['joints']} if p.get('joints') else {}),
+                    **({'likely': 'metal: thinner than 3 mm (a drawer slide or a fitting), hardware, not a wood part'} if p['sizes'] and p['sizes'][0] < THIN_METAL else {}),
                     **({'shaped': 'not a plain rectangle (mitre, chamfer or profile): the box is its outer size'} if p.get('shaped') else {}))
 
     def tool_list_pieces(self, inp=None):

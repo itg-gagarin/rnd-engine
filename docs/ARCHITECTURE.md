@@ -189,3 +189,9 @@ Input: the buyer DWG only (plus the files in `engine/standards/`). Six steps in 
 - Steps 2-5 send drawing content; until the DX lead approves the D-02 amendment, `llm.send_drawing_content` stays false on the platform and a DWG-only run stops with that reason.
 - The geometry gate checks that lines are explained, not that sizes match R&D: a kept change can still be wrong. Results stay "unvalidated" until the holdout gate (D-06) is passed.
 - Header values a drawing does not show (packing set, price factors, veneer codes) come from the pattern product of the same buyer.
+
+## 11. The crew (D-44, live 15 Dec 2026)
+Sections 9 and 10 above stay as written (the gateway and the first multi-agent run). Since 15 Dec 2026 an AI costing runs the
+crew: code measures the drawing's cut pieces, a tool-using builder agent writes the breakdown with a source for every size,
+code checks the sources and the spend (2.40 USD cap). Step-by-step before / after, settings, cost and measured accuracy:
+`docs/ARCHITECTURE_BEFORE_AFTER.md`. Measurements: `docs/APPROACH_90.md` sections 0c and 0d. Code: `engine/ladder/crew/`.

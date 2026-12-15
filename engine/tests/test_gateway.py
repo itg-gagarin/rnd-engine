@@ -86,7 +86,8 @@ class GatewayTest(unittest.TestCase):
     def test_drawing_content_only_when_switched_on(self):
         img = [('image/png', b'\x89PNG fake')]
         fake = FakeClaude(message(REVISER_OK))
-        a = self.ask(G.Gateway(client=fake), images=img)
+        with setting(send_drawing_content=False):          # switched off here: the default is on since D-34 (this test relied on test order)
+            a = self.ask(G.Gateway(client=fake), images=img)
         self.assertEqual(a.status, 'not_sent')
         self.assertIn('llm.send_drawing_content', a.note)
         self.assertEqual(fake.requests, [])

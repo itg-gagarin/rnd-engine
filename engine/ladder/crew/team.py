@@ -23,8 +23,8 @@ from .board import Board
 READ_TOOLS = [
     dict(name='list_views', description='The views of the product (name, the two axes each shows, drawn size, how many lines, dimensions and cut pieces).',
          input_schema={'type': 'object', 'properties': {}, 'additionalProperties': False}),
-    dict(name='list_pieces', description='The cut solid pieces code measured (id S.., sizes, box in product mm per axis, the view it was cut in, the axis it runs along, whether its length was found). Optional view filter.',
-         input_schema={'type': 'object', 'properties': {'view': {'type': 'string'}}, 'additionalProperties': False}),
+    dict(name='list_pieces', description='The cut solid pieces code measured (id S.., sizes, box in product mm per axis, the view it was cut in, the axis it runs along, whether its length was found), 80 at a time: when the answer says "more", call again with that offset. Optional view filter.',
+         input_schema={'type': 'object', 'properties': {'view': {'type': 'string'}, 'offset': {'type': 'integer'}}, 'additionalProperties': False}),
     dict(name='find_dims', description="The drawing's own dimensions (id D.., value, text, position and measured points in product mm). Filter by view, by value (within 0.6 mm), or near a point [across, up] of the view within radius mm.",
          input_schema={'type': 'object', 'properties': {'view': {'type': 'string'}, 'value': {'type': 'number'}, 'near': {'type': 'array', 'items': {'type': 'number'}}, 'radius': {'type': 'number'}}, 'additionalProperties': False}),
     dict(name='measure', description="The drawn lines that cross a straight path through a view, and the gaps between them. axis: the axis the path runs along (one of the view's two axes); at: the path's position on the view's other axis (mm); lo/hi: limits along the path. Each gap gets an id M.. you can cite as a size source.",

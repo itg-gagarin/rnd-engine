@@ -27,6 +27,7 @@ FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 MAX_TOKENS_PER_CALL_FLOOR = 1024
 MAX_TOKENS_NON_STREAMING = 21000   # above this the SDK asks for streaming: a prompt file asking for more is streamed
 MAX_TOKENS_STREAMING = 64000
+AGENT_RESERVE_USD = 0.6     # a tool-using agent is asked for its answer while this much of the run's USD cap is left (D-44)
 
 
 class BudgetExceeded(Exception):
@@ -384,7 +385,7 @@ class Gateway:
             messages.append({'role': 'assistant', 'content': content})       # the whole turn, thinking blocks included
             uses = [b for b in content if getattr(b, 'type', '') == 'tool_use']
             if not uses:
-                self._log(**row, status='turn', note=f'turn {turn}: no tool call')
+                self._log(**row, status='answered', note=f'turn {turn}: no tool call')
                 if nudged >= 2: return Answer('invalid', note=f'the agent stopped without calling {finish}', key=k)
                 nudged += 1
                 messages.append({'role': 'user', 'content': f'Give your answer by calling the {finish} tool.'})
@@ -408,12 +409,17 @@ class Gateway:
                     results.append({'type': 'tool_result', 'tool_use_id': b.id, 'content': str(out)[:20000]})
                 except Exception as e:        # a bad tool input is the agent's to fix, never a crash of the run
                     results.append({'type': 'tool_result', 'tool_use_id': b.id, 'content': f'Error: {type(e).__name__}: {str(e)[:300]}', 'is_error': True})
-            self._log(**row, status='answered' if done is not None else 'turn', note=f"turn {turn}: {', '.join(b.name for b in uses)[:200]}")
+            self._log(**row, status='answered', note=f"turn {turn}: {', '.join(b.name for b in uses)[:200]}")   # each turn is one answered API call (the platform log accepts only its own status words)
             if done is not None:
                 done = dict(done, _trace=trace)
                 with self._lock:
                     self.store.put(k, done, dict(base, model=served))
                 return Answer('answered', done, key=k)
+            usd = ST.get('llm', 'budget_usd_per_run')
+            if not trace.get('wrap_up') and (turn >= max_turns - 1 or (usd and self.cost + AGENT_RESERVE_USD >= usd)):
+                trace['wrap_up'] = turn                  # the last call must still fit: ask for the answer now, not one more look
+                results.append({'type': 'text', 'text': f'The turn or spend allowance is nearly used: call {finish} NOW with your best complete answer '
+                                                        f'(sizes you could not source: "none" and a question). No more looking.'})
             messages.append({'role': 'user', 'content': results})
         return Answer('invalid', note=f'no accepted answer after {max_turns} turns ({trace["refused_answers"]} answers refused by the checks)', key=k)
 

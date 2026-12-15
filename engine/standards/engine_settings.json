@@ -124,6 +124,12 @@
     "_auto_apply": "false = Claude's answers are saved as proposals for a person to accept. true = applied (still logged).",
     "auto_apply": false,
     "_send_drawing_content": "true = the drawing's notes, pictures and crops may go to the AI (D-02 amendment, approved by the owner as DX lead on 10 Dec 2026, D-34).",
-    "send_drawing_content": true
+    "send_drawing_content": true,
+    "_flow": "After the drawing is read: \"crew\" = the multi-agent crew (D-44, live 15 Dec 2026): code measures the cut pieces, a tool-using builder writes the breakdown with a source for every size; \"revise\" = the earlier one-call drafter + one revision.",
+    "flow": "crew",
+    "_budget_usd_per_run": "AI spend cap per costing in USD (owner, 15 Dec 2026: under 3 USD a run). No call starts above it; the crew builder is asked for its answer while 0.60 USD is left.",
+    "budget_usd_per_run": 2.4,
+    "_crew_turns": "Most turns the crew builder may take (each turn is one AI call that may use several tools).",
+    "crew_turns": 12
   }
 }

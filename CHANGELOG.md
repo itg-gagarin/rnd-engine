@@ -1,11 +1,12 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
-## 1.16 (branch only, not live), 11 Dec 2026: the crew - AI agents that measure before they write
-- A new way to draft a breakdown, switched on with the setting llm.flow = "crew" (branch claude/approach-90 only): the engine first measures every cut piece on the drawing's sections; a **builder** agent names and assembles those pieces and measures anything else it needs on the drawing itself; an **inspector** agent looks at what the drawing check finds wrong and proposes fixes, kept only when the check improves.
+## 1.16, live 15 Dec 2026: the crew - AI agents that measure before they write
+- **The AI now drafts with the crew** (Engine settings, llm.flow = "crew", the default; "revise" brings back the earlier flow): the engine first measures every cut piece on the drawing's sections; a **builder** agent names and assembles those pieces and measures anything else it needs on the drawing itself; an **inspector** agent looks at what the drawing check finds wrong and proposes fixes, kept only when the check improves.
 - Every size in a crew breakdown says where it came from (a measured piece, a dimension, a measurement, a text); a size the AI could not source is shown as unsourced instead of guessed.
 - 15 Dec: the crew's costing no longer fails when a drawn board is not a stocked thickness (it is costed at the nearest stocked board, the drawn thickness kept); views placed a little off are lined up before measuring; the inspector is off by default.
-- Costs more per run than today's flow (estimate $1.6-2.8 vs $1.21 for NS 3 DRAWER); its accuracy is not measured yet: run the AI trial with scenario llm.flow=crew.
+- Every AI costing now stops spending at 2.40 USD (Engine settings, llm.budget_usd_per_run); the crew is asked for its answer before that, so a costing stays under 3 USD.
+- Against the drawing itself (NS 3 DRAWER, one live run, 11 Dec): 83 % of the drawn pieces fully right, 93 % of sizes (the earlier flow: 3 % and 47 %). Not yet measured on another drawing.
 
 ## 1.15, 11 Dec 2026: better reading of real drawings
 - Views joined by a center line or by a sheet border are now read as separate views, and each dimension belongs to the view it is drawn at (a sheet border no longer takes them). Check it with Drawing as read on any costing.

@@ -217,6 +217,15 @@ class TheToolLoop(unittest.TestCase):
         self.assertEqual(gw.by_stage['5 inspector']['calls'], 3)
         self.assertEqual(gw.capped_tokens, 3 * (500 + 100 + 300))      # cached re-reads are not counted by the token cap
 
+    def test_near_the_last_turn_the_agent_is_asked_for_its_answer(self):
+        c = Client(turn(use('list_views', {}, 'a')), turn(use('list_views', {}, 'b')), turn(use('submit_fixes', FIX, 'c')))
+        _, a = self.ask(c, lambda n, i: '' if n == 'submit_fixes' else '{}', max_turns=3)
+        self.assertTrue(a.ok)
+        last = c.requests[2]['messages'][-1]['content']
+        self.assertEqual(last[-1]['type'], 'text'); self.assertIn('submit_fixes NOW', last[-1]['text'])
+        self.assertEqual(a.data['_trace']['wrap_up'], 2)
+        self.assertNotIn('text', [b.get('type') for b in c.requests[1]['messages'][-1]['content']])     # not earlier
+
     def test_a_bad_shape_is_refused_without_running_the_check(self):
         ran = []
         c = Client(turn(use('submit_fixes', dict(changes='all'), 'a')), turn(use('submit_fixes', FIX, 'b')))

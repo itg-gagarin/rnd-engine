@@ -145,7 +145,7 @@ class OnTheSyntheticDrawing(unittest.TestCase):
             self.assertLessEqual(abs(got - want), 1)
 
     def test_a_whole_draft_with_a_scripted_claude(self):
-        r = AT.run_variant('same-buyer', live=False)
+        r = AT.run_variant('same-buyer', live=False, overrides={'llm.flow': 'revise'})   # the earlier flow (the crew is the default since D-44)
         self.assertIsNone(r['blocked'])
         d = r['draft']
         self.assertEqual(d['by'], 'claude'); self.assertFalse(d['accepted'])

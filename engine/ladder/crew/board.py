@@ -32,6 +32,7 @@ USE_CAPS = False       # the closing-line fallback for broken edges: OFF, on NS 
 MIN_PIECE = 2.0        # mm: a hatch thinner than this is a symbol (a washer, a mark), not a piece
 SYMBOL_FILLS = {'SOLID'}                 # a solid fill marks a symbol (screw head, label), never a wood piece (NI1, 15 Dec 2026)
 HATCH_MEANS = {'AR-CONC': 'concrete or stone fill (not wood)', 'ANSI32': 'a different material from the ANSI31 pieces (on NS 3 DRAWER: the top core timber)'}
+PAGE_ROWS = 80          # pieces per list_pieces answer
 MIN_LENGTH = 10.0      # mm: a length found shorter than this is not the piece's (left open for the builder)
 THIN_RATIO = 4.0       # a hatch this many times longer than thick is a board whose hatch may stop short of its outline
 MAX_GROW = 0.25        # a short hatch is extended to its face lines by at most this share
@@ -305,9 +306,14 @@ class Board:
                     **({'shaped': 'not a plain rectangle (mitre, chamfer or profile): the box is its outer size'} if p.get('shaped') else {}))
 
     def tool_list_pieces(self, inp=None):
-        vn = (inp or {}).get('view')
+        """measured pieces, PAGE_ROWS at a time (a whole answer always fits a tool result; DR1 has 220 pieces)"""
+        vn = (inp or {}).get('view'); off = int((inp or {}).get('offset') or 0)
         rows = [self.piece_row(p) for p in self.pieces if not vn or p['view'] == vn or vn in p.get('also_in', [])]
-        return json.dumps(dict(pieces=rows, note='box: product mm per axis; a piece without a length on its runs_along axis was cut but its length was not found: measure it'))
+        page = rows[off:off + PAGE_ROWS]
+        return json.dumps(dict(pieces=page, total=len(rows), offset=off,
+                               **({'more': f'{len(rows) - off - len(page)} more: call list_pieces with offset {off + len(page)}'} if off + len(page) < len(rows) else {}),
+                               note='box: product mm per axis; a piece without a length on its runs_along axis was cut but its length was not found: measure it'),
+                          separators=(',', ':'))
 
     def tool_find_dims(self, inp):
         vn, near, r, val = inp.get('view'), inp.get('near'), float(inp.get('radius') or 80), inp.get('value')

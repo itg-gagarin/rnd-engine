@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 
 interface Supplier { code: string | null; name: string }
 interface Preview { name: string; buyer: string | null; buyer_table: string | null; price_book: string | null; buyer_tables: string[]; price_books: string[]; suppliers: Supplier[] }
-interface Recent { product_id: number; code: string; run_id: number | null; status: string | null; blocked_reason: string | null; created_at: string | null; selling: number | null; product_created: string; vs_drawing: number | null; rnd_sizing: boolean }
+interface Recent { product_id: number; code: string; run_id: number | null; status: string | null; blocked_reason: string | null; created_at: string | null; selling: number | null; ai_usd: number | null; product_created: string; vs_drawing: number | null; rnd_sizing: boolean }
 interface Spend { cost_usd: number; tokens: number; calls: number; all_time: { cost_usd: number; tokens: number } }
 
 export const STATUS_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'secondary'> = { done: 'success', blocked: 'warning', failed: 'danger', queued: 'info', running: 'info', paused: 'secondary' };
@@ -259,7 +259,7 @@ export function StudioHome({ me }: { me: Me }) {
                   cell: (r) => (r.status ? <Badge variant={STATUS_BADGE[r.status] || 'secondary'}>{STATUS_TEXT[r.status] || r.status}</Badge> : <span className="text-muted-foreground">no run yet</span>) },
                 { key: 'vsd', header: 'vs drawing', align: 'right', sort: (r) => r.vs_drawing, text: () => '',
                   cell: (r) => <span className="font-mono">{r.vs_drawing != null ? `${Math.round(r.vs_drawing)} %` : ''}{r.rnd_sizing === false ? <span className="ml-1 whitespace-nowrap text-[10px] text-muted-foreground" title="R&amp;D sizing rules off">drawn</span> : null}</span> },
-                { key: 'selling', header: 'Selling price', align: 'right', sort: (r) => r.selling, text: () => '', cell: (r) => <span className="font-mono">{r.selling != null ? `$${r.selling.toFixed(2)}` : ''}</span> },
+                { key: 'ai_usd', header: 'AI spent', align: 'right', sort: (r) => r.ai_usd, text: () => '', cell: (r) => <span className="font-mono">{r.ai_usd != null ? `$${r.ai_usd.toFixed(2)}` : ''}</span> },
                 { key: 'when', header: 'When', sort: (r) => r.created_at || r.product_created, text: () => '', cell: (r) => <span className="whitespace-nowrap text-muted-foreground">{new Date(r.created_at || r.product_created).toLocaleString()}</span> },
               ]} />
           </CardContent>

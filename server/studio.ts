@@ -43,7 +43,8 @@ export async function recent(limit = 40) {
             r.id::int AS run_id, r.status, r.blocked_reason, r.created_at, r.finished_at,
             ${jnum("r.summary->'stages'->'5 cost'->'totals'->'selling'")} AS selling,
             ${jnum("r.summary->'vs_drawing'->'score'")} AS vs_drawing, p.rnd_sizing, p.supplier,
-            ${jnum("r.summary->'stages'->'5 cost'->'totals'->'dm'")} AS dm
+            ${jnum("r.summary->'stages'->'5 cost'->'totals'->'dm'")} AS dm,
+            (SELECT round(sum(c.cost_usd)::numeric, 2)::float FROM llm_call c WHERE c.run_id = r.id) AS ai_usd
        FROM product p
        LEFT JOIN LATERAL (SELECT * FROM run WHERE product_id = p.id AND deleted_at IS NULL AND kind = 'cost' ORDER BY id DESC LIMIT 1) r ON true
       WHERE p.deleted_at IS NULL

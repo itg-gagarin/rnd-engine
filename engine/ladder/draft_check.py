@@ -16,6 +16,7 @@ A part that fails is kept in the breakdown with qty 0 (so it is not costed) and 
 import json, os, re
 from . import settings as ST
 
+TEMPLATE_BOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'standards', 'price_books', 'april_2025.json')
 ALIAS = {'mdf': 'm', 'pb': 'p', 'particle': 'p', 'particleboard': 'p', 'lvl': 'l', 'm': 'm', 'p': 'p', 'l': 'l', 'M': 'M', 'MX': 'MX',
          'solid': 'M', 'mahogany': 'M', 'mixwood': 'MX'}
 FAMILY = {'MDF': 'm', 'PB': 'p', 'LVL': 'l'}
@@ -48,7 +49,7 @@ def check(bom, price_book_path, apply_rules=True):
     import copy
     b = copy.deepcopy(bom)
     snap, margin, max_qty = ST.get('draft_check', 'board_snap_mm'), ST.get('draft_check', 'size_margin_mm'), int(ST.get('draft_check', 'max_qty'))
-    st = stocked(price_book_path)
+    st = stocked(price_book_path or TEMPLATE_BOOK)     # no price book on the product: the form prices from its template month
     size = b.get('size') or {}
     carton = b.get('carton') or {}                  # packing parts (pallet skids) run under the carton, which is larger than the product
     biggest = max([_num(size.get(k)) or 0 for k in ('W', 'D', 'H')] + [_num(carton.get(k)) or 0 for k in ('L', 'W', 'H')] + [0])

@@ -550,10 +550,10 @@ const schema = {
     },
     "crew_inspect_rounds": {
       "type": "number",
-      "default": 2,
+      "default": 0,
       "min": 0,
       "max": 5,
-      "meaning": "Crew: inspector rounds after the builder; a round whose fixes are all undone ends the loop."
+      "meaning": "Crew: inspector rounds after the builder (0 = off: on NS 3 DRAWER it added 2 parts the team does not count and fixed none, 11 Dec 2026); a round whose fixes are all undone ends the loop."
     },
     "model_builder": {
       "type": "text",

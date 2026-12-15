@@ -27,6 +27,8 @@ revised confidence rating and repair of damaged DWG reader output.
   inspector agents, every size sourced. ONE live run on NS 3 DRAWER ($2.78): 14/36 parts fully right (old flow 7/36), sizes
   65 % (60 %), 11 extra parts (6). Inspector added extras, fixed nothing; MBF step failed (91 formula errors). See
   docs/APPROACH_90.md 0c. No further live run without the owner's yes.
+  15 Dec (offline, no AI): views lined up before measuring, mitres read, inspector off, MBF failure fixed. Replay 73 % of
+  sizes on the 31 drawn parts (target 80 %). Waiting on the team: pallet / counterweight / 5 size disagreements (APPROACH_90 0c).
 - Same branch (D-40, docs/APPROACH_90.md): R&D example library + analog costing, experimental.
   Needs 3-5 more R&D costings (Excel) + DWGs per buyer for the same-buyer leave-one-out (free, no AI).
 0. Real drawings (D-39, 9c92f04): reading fixed (views split, dimensions to their view); snapping built, OFF (no gain offline).

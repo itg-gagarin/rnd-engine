@@ -33,6 +33,22 @@ parts, which made 2 more extra parts and no part more correct: the verifier's co
 right. Still wrong: lengths of rails behind others (back frame 654 read as 528 / 545), the counterweight assembly, the
 pallet, the corner klos. The MBF step failed on this run (91 formula errors, no totals): to fix before any production use.
 
+**Offline tuning, 15 Dec 2026 (no AI calls, real DWG only; scored on NS 3 DRAWER = in-sample):**
+- Reading: views are lined up with each other before measuring (only views whose group is larger than the product move, e.g. the
+  front elevation by -65 mm = the pallet drawn under it); mitred frame members take their outer edge; 81 / 81 cut pieces now have
+  all three sizes (was 76 / 95, duplicates merged). A "closing lines" fallback for broken edges was tried and left OFF (it gave
+  686 for a 473 rail).
+- Replay of the live builder answer on the improved measurements (same parts, only piece-copied sizes re-read): 15 / 36 parts,
+  sizes 67 % (live 14 / 36, 65 %); on the 31 parts the DWG draws: 15 / 31, sizes 73 % (live 72 %, old flow 60 %).
+- Not drawn in the DWG as the team counts them: the pallet (807 appears nowhere in the file), the counterweight (sections draw it
+  471 x 305 with 21 x 50 rails; the team has 654 x 574 and 624 / 305). The 5 PDF underlays are leftovers from another project.
+- Where the DWG geometry and the team's numbers differ (to agree with the team before tuning further): back panel 471 x 652 x 4
+  drawn vs 477 x 654 x 3; drawer face 147.5 (the raised panel) vs 203.5 (the whole face); drawer box 184.1 / 185.8 vs 186 / 184;
+  post 46 x 89 drawn vs 52 x 102 (team merged post + stile); base front drawn as 4 hatched pieces vs one 57 x 71.5.
+- Inspector OFF by default (added 2 drawn pieces the team does not count, fixed none). MBF failure fixed: with no price book
+  the draft check now uses the template month's stocked thicknesses (7 -> 6 MDF, 9.5 -> 9 PB, drawn value kept); the crew's
+  breakdown now costs with 0 formula errors.
+
 ## 0b. Section-first reading (D-43), measured against the team's check of NS 3 DRAWER
 | | parts with all 3 sizes right | parts with the cross-section right |
 |---|---|---|

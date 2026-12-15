@@ -4,6 +4,7 @@ Each entry says what users will notice.
 ## 1.16 (branch only, not live), 11 Dec 2026: the crew - AI agents that measure before they write
 - A new way to draft a breakdown, switched on with the setting llm.flow = "crew" (branch claude/approach-90 only): the engine first measures every cut piece on the drawing's sections; a **builder** agent names and assembles those pieces and measures anything else it needs on the drawing itself; an **inspector** agent looks at what the drawing check finds wrong and proposes fixes, kept only when the check improves.
 - Every size in a crew breakdown says where it came from (a measured piece, a dimension, a measurement, a text); a size the AI could not source is shown as unsourced instead of guessed.
+- 15 Dec: the crew's costing no longer fails when a drawn board is not a stocked thickness (it is costed at the nearest stocked board, the drawn thickness kept); views placed a little off are lined up before measuring; the inspector is off by default.
 - Costs more per run than today's flow (estimate $1.6-2.8 vs $1.21 for NS 3 DRAWER); its accuracy is not measured yet: run the AI trial with scenario llm.flow=crew.
 
 ## 1.15, 11 Dec 2026: better reading of real drawings

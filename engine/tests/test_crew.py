@@ -75,6 +75,52 @@ class TheBoard(unittest.TestCase):
         self.assertEqual(parts[0]['src'], dict(T='S01', W='S01', L='none'))
 
 
+def mitre_board(front_offset=0.0, register=True):
+    """A drawer face frame rail 29 deep x 38 high, cut in a side section; in the front view it is mitred: its outer edge runs
+    100..568, its inner edge 138..530 (38 shorter at each end). The front view's group may be placed `front_offset` too low."""
+    off = front_offset
+    segs = [((100, 401 + off), (568, 401 + off)), ((138, 363 + off), (530, 363 + off)),            # front: outer and inner edge
+            ((100, 401 + off), (138, 363 + off)), ((568, 401 + off), (530, 363 + off))]             # the two mitre cuts
+    segs += [((0, y + off), (700, y + off)) for y in (0, 100, 200, 300, 500, 600, 700)]          # other front lines (to line up)
+    segs += [((x, 0 + off), (x, 700 + off)) for x in (0, 700)]
+    if off: segs += [((0, 0), (700, 0)), ((350, 0), (350, off))]       # a pallet drawn under the product makes the group taller
+    side = [((1000, 363), (1029, 363)), ((1000, 401), (1029, 401))]
+    side += [((1000, y), (1457, y)) for y in (0, 100, 200, 300, 500, 600, 700)]
+    side += [((1000, 0), (1000, 700))]
+    n = len(segs); segs += side
+    ent = dict(texts=[], dims=[], groups=[dict(id='G1', box=[0, 0, 700, 700 + off], w=700, h=700 + off, seg_idx=list(range(n)), dims=[], texts=[]),
+                                          dict(id='G2', box=[1000, 0, 1457, 700], w=457, h=700, seg_idx=list(range(n, len(segs))), dims=[], texts=[])])
+    views = {'front': dict(axes=['X', 'Z'], origin=[0, 0], sign=[1, 1], box=[0, 0, 700, 700], group='G1'),
+             'side section': dict(axes=['Y', 'Z'], origin=[1000, 0], sign=[1, 1], box=[1000, 0, 1457, 700], group='G2')}
+    return Board(ent, segs, views, dict(W=700, D=457, H=700), hatch_list=[dict(pattern='ANSI31', box=[1000, 363, 1029, 401])], register=register)
+
+
+class TheBoardOnRealDrawingProblems(unittest.TestCase):
+    def test_a_mitred_frame_member_takes_its_outer_edge(self):
+        p = mitre_board().pieces[0]
+        self.assertEqual(p['sizes'], [29.0, 38.0, 468.0]); self.assertEqual(p['box']['X'], [100.0, 568.0])
+
+    def test_a_view_placed_off_is_lined_up_with_the_others_before_measuring(self):
+        b = mitre_board(front_offset=26.0)                      # its group's bottom (a pallet) was taken as the product's zero
+        self.assertEqual(b.registered, {'front': {'Z': -26.0}})    # its lines sit 26 too high: moved down
+        self.assertEqual(b.pieces[0]['sizes'], [29.0, 38.0, 468.0])
+        self.assertFalse(mitre_board(front_offset=26.0, register=False).pieces[0]['complete'])      # without it: no length
+
+
+class CostingAnAsDrawnBreakdown(unittest.TestCase):
+    def test_drawn_boards_are_costed_at_a_stocked_thickness_even_without_a_price_book(self):
+        from ladder import draft_check as DC
+        bom = dict(size=dict(W=712, D=457, H=743), carton={}, parts=[
+            dict(id='P1', name='panel samp', role='side_skin', T=7, W=398.5, L=528, qty=2, mat='m'),
+            dict(id='P2', name='penebal', role='side_frame_v', T=9.5, W=75, L=528, qty=4, mat='p'),
+            dict(id='P3', name='isi counter weight', role='fill', T=18, W=200, L=200, qty=2, mat='tekel')])
+        b, rep = DC.check(bom, None, apply_rules=False)       # live 11 Dec 2026: no price book, 91 formula errors in the MBF
+        p = {x['id']: x for x in b['parts']}
+        self.assertEqual((p['P1']['T'], p['P1']['T_drawn']), (6, 7))
+        self.assertEqual((p['P2']['T'], p['P2']['T_drawn']), (9, 9.5))
+        self.assertEqual(p['P3']['qty'], 0); self.assertEqual(rep['not_costed'][0]['id'], 'P3')
+
+
 # ------------------------------------------------------------------ the gateway's tool loop
 def turn(*blocks, stop='tool_use', usage=(500, 100, 2000, 300)):
     i, o, cr, cw = usage
@@ -188,7 +234,7 @@ class AWholeCrewRun(unittest.TestCase):
         ST.S.clear(); ST.S.update(self.saved)
 
     def test_builder_and_inspector_with_a_scripted_claude(self):
-        r = AT.run_variant('same-buyer', live=False, overrides={'llm.flow': 'crew'})
+        r = AT.run_variant('same-buyer', live=False, overrides={'llm.flow': 'crew', 'llm.crew_inspect_rounds': 2})   # inspector off by default; tested on
         self.assertIsNone(r['blocked'])
         st = r['stages']
         b = st['4 builder (crew)']

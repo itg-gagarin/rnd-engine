@@ -22,12 +22,36 @@ END_TOL = 3.0          # mm: two edge lines run together when their ends agree t
 SAME_PIECE = 2.0       # mm: two cut pieces with boxes this close are the same piece seen in two sections
 
 
+MIN_REG_LINE = 5.0     # mm: lines shorter than this do not vote when views are lined up
+REG_TOL = 0.4          # mm: a line matches a line of the other view this close
+REG_MAX = 80           # mm: the largest shift a view may get when lined up (a pallet or a label in the group: up to ~70)
+ANCHOR_TOL = 3.0       # mm: a view whose group is the product's size within this is placed right (an anchor)
+REG_GAIN = 1.25        # a view moves only when the shift matches this many times more line length than no shift
+MITRE_TOL = 2.0        # mm: a mitred end is short by the member's width, within this
+USE_CAPS = False       # the closing-line fallback for broken edges: OFF, on NS 3 DRAWER it gave wrong lengths (686 for 473)
+JOIN_GAP = 0.6         # mm: two pieces of one straight line this close are one line
+
+
 def _r(x):
     return round(float(x), 1)
 
 
+def _merge(L):
+    """collinear segments (same constant coordinate within 0.3 mm) that touch or overlap become one line"""
+    by = {}
+    for k, s, e in L: by.setdefault(round(k * 2) / 2, []).append((s, e, k))
+    out = []
+    for key, iv in by.items():
+        iv.sort(); cs, ce, ck = iv[0]
+        for s, e, k in iv[1:]:
+            if s <= ce + JOIN_GAP: ce = max(ce, e)
+            else: out.append((ck, cs, ce)); cs, ce, ck = s, e, k
+        out.append((ck, cs, ce))
+    return out
+
+
 class Board:
-    def __init__(self, ent, segs, views, size, hatch_list=(), facts=(), dwg_base=None):
+    def __init__(self, ent, segs, views, size, hatch_list=(), facts=(), dwg_base=None, register=True):
         self.ent, self.segs, self.views, self.size = ent, segs, dict(views), dict(size or {})
         self.groups = {g['id']: g for g in ent['groups']}
         self.facts = list(facts)
@@ -37,7 +61,12 @@ class Board:
             try: hatch_list = hatches(dwg_base)
             except Exception: hatch_list = []          # a drawing the hatch reader cannot walk: no cut pieces, tools still work
         self.hatches = list(hatch_list)
+        self.views = {vn: dict(v) for vn, v in self.views.items()}
         self.lines = {vn: self._view_lines(v) for vn, v in self.views.items()}
+        self.registered = self._register() if register else {}
+        if self.registered:
+            self.lines = {vn: self._view_lines(v) for vn, v in self.views.items()}
+        self.mlines = {vn: dict(H=_merge(L['H']), V=_merge(L['V'])) for vn, L in self.lines.items()}
         self.dims = self._dims()
         self.texts = {t['id']: t for t in ent.get('texts', [])}
         self.measures = {}
@@ -60,21 +89,94 @@ class Board:
             elif abs(u0 - u1) < 0.3 and abs(w0 - w1) >= 1: V.append((round((u0 + u1) / 2, 2), min(w0, w1), max(w0, w1)))
         return dict(H=H, V=V)
 
+    # ------------------------------------------------------------------ views lined up with each other (code)
+    def _positions(self, vn, axis):
+        """where view vn draws lines ACROSS `axis` (their position on that axis) -> [(position, drawn length)]"""
+        a, c = self.views[vn]['axes']
+        if axis == a: return [(k, e - s) for k, s, e in self.lines[vn]['V'] if e - s >= MIN_REG_LINE]
+        if axis == c: return [(k, e - s) for k, s, e in self.lines[vn]['H'] if e - s >= MIN_REG_LINE]
+        return []
+
+    def _register(self):
+        """The planner places a view by its group's box; a dimension, a label or a protruding detail inside the group puts the
+        product's zero corner off by 10-30 mm (seen on NS 3 DRAWER and NI1). Two views that show the same axis draw the same
+        pieces at the same positions along it, so each view is shifted, axis by axis, to where its lines best match the view
+        with the most lines on that axis. Returns {view: {axis: shift mm}} for the views moved."""
+        moved = {}
+        size = {'X': self.size.get('W'), 'Y': self.size.get('D'), 'Z': self.size.get('H')}
+
+        def fits(vn, k):           # the view's drawn group is exactly the product along this axis: its zero is right
+            g = self.groups.get(self.views[vn]['group']) or {}
+            ext = g.get('w') if k == 0 else g.get('h')
+            want = size.get(self.views[vn]['axes'][k])
+            return bool(ext and want and abs(ext - want) <= ANCHOR_TOL)
+        order = sorted(self.views, key=lambda vn: len(self.lines[vn]['H']) + len(self.lines[vn]['V']))
+        for vn in order:
+            v = self.views[vn]
+            for k, axis in enumerate(v['axes']):
+                if fits(vn, k): continue                       # an anchor on this axis: never moved
+                refs = [r for r in self.views if r != vn and axis in self.views[r]['axes'] and fits(r, self.views[r]['axes'].index(axis))]
+                if not refs: continue
+                ref = max(refs, key=lambda r: len(self._positions(r, axis)))
+                R = sorted(p for p, _ in self._positions(ref, axis)); P = self._positions(vn, axis)
+                if len(R) < 8 or len(P) < 8: continue
+                import bisect
+
+                def score(sh):
+                    t = 0.0
+                    for p, ln in P:
+                        i = bisect.bisect_left(R, p + sh - REG_TOL)
+                        if i < len(R) and R[i] <= p + sh + REG_TOL: t += min(ln, 200)
+                    return t
+                base = score(0.0)
+                best = max((score(x / 2), x / 2) for x in range(-2 * REG_MAX, 2 * REG_MAX + 1))
+                if best[1] and best[0] > base * REG_GAIN + 1:
+                    sg = v['sign'][k]
+                    v['origin'] = list(v['origin']); v['origin'][k] = round(v['origin'][k] - best[1] * sg, 2)
+                    moved.setdefault(vn, {})[axis] = best[1]
+                    self.lines[vn] = self._view_lines(v)
+        return moved
+
     # ------------------------------------------------------------------ measured pieces (code perception)
     def _edge_span(self, vn, along, edge_axis, e0, e1):
-        """In view vn: the longest run along `along` drawn at BOTH e0 and e1 on `edge_axis` -> (start, end) or None."""
+        """In view vn: where a piece whose two long edges lie at e0 and e1 (on `edge_axis`) runs along `along`
+        -> (start, end, joints) or None. First rule: one drawn line at each edge, both starting and ending together (a
+        piece's outline). Fallback, for edges CAD broke into several touching pieces: the joined edges, bounded by the
+        short closing lines drawn across the band e0..e1; closing lines inside the run are joints (the piece may be split)."""
         a, c = self.views[vn]['axes']
-        if along == a and edge_axis == c: L = self.lines[vn]['H']       # lines along u, at constant w
-        elif along == c and edge_axis == a: L = self.lines[vn]['V']     # lines along w, at constant u
+        if along == a and edge_axis == c: key, cross = 'H', 'V'       # lines along u at constant w; closing lines are vertical
+        elif along == c and edge_axis == a: key, cross = 'V', 'H'
         else: return None
+        best = None
+        L = self.lines[vn][key]
         A = [(s, e) for k, s, e in L if abs(k - e0) <= EDGE_TOL]
         B = [(s, e) for k, s, e in L if abs(k - e1) <= EDGE_TOL]
-        best = None
         for s, e in A:
             for s2, e2 in B:
                 if abs(s - s2) <= END_TOL and abs(e - e2) <= END_TOL:
                     lo, hi = max(s, s2), min(e, e2)
-                    if hi - lo > 1 and (best is None or hi - lo > best[1] - best[0]): best = (lo, hi)
+                    if hi - lo > 1 and (best is None or hi - lo > best[1] - best[0]): best = (lo, hi, [])
+        if best: return best
+        band = abs(e1 - e0)
+        for s, e in A + B:                                  # a mitred frame member: one edge runs the full length, the other
+            for s2, e2 in (B if (s, e) in A else A):        # stops short by the member's width at each end (a 45 degree cut)
+                if s < s2 and e > e2 and abs((s2 - s) - band) <= MITRE_TOL and abs((e - e2) - band) <= MITRE_TOL:
+                    if best is None or e - s > best[1] - best[0]: best = (s, e, [])
+        if best: return best
+        if not USE_CAPS: return None
+        M = self.mlines[vn][key]
+        A = [(s, e) for k, s, e in M if abs(k - e0) <= EDGE_TOL]
+        B = [(s, e) for k, s, e in M if abs(k - e1) <= EDGE_TOL]
+        lo_b, hi_b = min(e0, e1), max(e0, e1)
+        caps = sorted({round(k, 1) for k, s, e in self.mlines[vn][cross] if s <= lo_b + EDGE_TOL and e >= hi_b - EDGE_TOL})
+        for s, e in A:
+            for s2, e2 in B:
+                lo, hi = max(s, s2), min(e, e2)
+                if hi - lo <= 1: continue
+                cs = [x for x in caps if lo - EDGE_TOL <= x <= hi + EDGE_TOL]
+                if len(cs) < 2: continue
+                run = (cs[0], cs[-1], cs[1:-1])
+                if run[1] - run[0] > 1 and (best is None or run[1] - run[0] > best[1] - best[0]): best = run
         return best
 
     def _pieces(self):
@@ -99,7 +201,8 @@ class Board:
                     s = self._edge_span(on, along, edge, box[edge][0], box[edge][1])
                     if s and (span is None or s[1] - s[0] > span[1] - span[0]): span, seen_in = s, on
                 if span: box[along] = [_r(span[0]), _r(span[1])]
-                out.append(dict(view=vn, cut=[a, c], along=along, box=box, length_from=seen_in, pattern=h.get('pattern')))
+                out.append(dict(view=vn, cut=[a, c], along=along, box=box, length_from=seen_in, pattern=h.get('pattern'),
+                                **({'joints': [_r(x) for x in span[2]]} if span and span[2] else {})))
         merged = []                                       # one piece cut in two sections is one piece
         for p in out:
             twin = next((m for m in merged if len(m['box']) == 3 == len(p['box']) and
@@ -143,7 +246,8 @@ class Board:
 
     def piece_row(self, p):
         return dict(id=p['id'], sizes=p['sizes'], box=p['box'], cut_in=[p['view']] + p.get('also_in', []), runs_along=p['along'],
-                    length_from=p['length_from'], complete=p['complete'], hatch=p.get('pattern'))
+                    length_from=p['length_from'], complete=p['complete'], hatch=p.get('pattern'),
+                    **({'joint_lines_at': p['joints']} if p.get('joints') else {}))
 
     def tool_list_pieces(self, inp=None):
         vn = (inp or {}).get('view')

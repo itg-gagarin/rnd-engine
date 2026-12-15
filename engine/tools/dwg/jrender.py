@@ -91,8 +91,20 @@ def walk(ents, M, byh, owned, segs, texts, dims, depth=0, opts=None):
                             pt = q.get('point') if isinstance(q, dict) else q
                             if isinstance(pt, list) and len(pt) >= 2: pts.append(tf(pt[:2], M))
                     pts = [q for q in pts if all(isinstance(v, (int, float)) and v == v for v in q)]
+                    loops = []                                   # each boundary loop on its own (15 Dec 2026): one hatch can fill
+                    for path in o.get('paths', []) or []:        # several separate solids, or a solid with a hole
+                        lp = []
+                        for sg in path.get('segs', []) or []:
+                            for k in ('first_endpoint', 'second_endpoint'):
+                                if isinstance(sg.get(k), list) and len(sg[k]) >= 2: lp.append(tf(sg[k][:2], M))
+                        for q in path.get('polyline_paths', []) or []:
+                            pt = q.get('point') if isinstance(q, dict) else q
+                            if isinstance(pt, list) and len(pt) >= 2: lp.append(tf(pt[:2], M))
+                        lp = [q for q in lp if all(isinstance(v, (int, float)) and v == v for v in q)]
+                        if len(lp) >= 3: loops.append(lp)
                     if pts:
-                        hl.append(dict(pattern=o.get('name'), box=(min(q[0] for q in pts), min(q[1] for q in pts), max(q[0] for q in pts), max(q[1] for q in pts))))
+                        hl.append(dict(pattern=o.get('name'), box=(min(q[0] for q in pts), min(q[1] for q in pts), max(q[0] for q in pts), max(q[1] for q in pts)),
+                                       loops=loops))
                 if opts and opts.get('hatch'):
                     for path in o.get('paths', []):
                         pp = [tf(q['point'], M) for q in path.get('polyline_paths', [])]

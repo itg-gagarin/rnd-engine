@@ -24,6 +24,18 @@ New reading rules (15 Dec, general): a hatch under 2 mm is a symbol; a thin piec
 lines; a length is read along the piece's own faces before lines it shares with neighbours; one solid cut in two views is one
 piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
 
+### NI1-06261-2 offline check (15 Dec 2026, no AI calls)
+- NI1 (W 610 x D 457 x H 610, one sheet: front section, side section, two plans) found a new reading problem: one hatch can fill
+  several solids (the top skin, core and mitred corners read as one 35 x 568 block). Hatches are now split into their boundary
+  loops (holes skipped, mitred / chamfered loops marked "shaped"); the top reads 7 x 432 x 568 in both sections. Solid fills are
+  symbols (dropped); AR-CONC = concrete (NS 3 DRAWER's counterweight fill), ANSI32 = another material (NS 3 DRAWER's top core).
+- Code reads 87 cut wood regions on NI1, 80 with all three sizes; checked by eye: top skin, bottom panel, side panels, base rails.
+- Old flow, run 9, against NI1's drawing: 2 / 78 pieces fully right (3 %), 45 % of sizes: it wrote R&D costing sizes (442, 578)
+  where the drawing draws 432, 568. No crew run exists for NI1, so the crew's NI1 accuracy is NOT known yet.
+- Open: dovetailed drawer sides (NI1): the hatch overlaps the front / back boards; drawn length 326 between boards or ~348 over
+  the joints (350 written nearby). Drawer slides are hatched like wood (2.5 x 350): excluded from the reference by size.
+- NS 3 DRAWER unchanged with the new reading: live crew 83 % of pieces, 93 % of sizes against the drawing.
+
 ## 0c. The crew (D-44): multi-agent, tool-using - built, not yet tried live
 | Who | Does | Replaces |
 |---|---|---|

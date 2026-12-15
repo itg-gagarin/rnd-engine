@@ -128,6 +128,24 @@ class ReadingTheDrawingsOwnPieces(unittest.TestCase):
         self.assertEqual(b.pieces[0]['sizes'], [7.0, 457.0, 712.0])        # hatched to 417, drawn to 457
 
 
+class HatchLoops(unittest.TestCase):
+    def test_one_hatch_with_separate_loops_and_a_hole_gives_one_region_per_solid(self):
+        from ladder.crew.board import regions
+        sq = lambda x0, y0, x1, y1: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+        h = dict(pattern='ANSI31', box=(0, 0, 100, 60), loops=[sq(0, 0, 40, 10), sq(60, 0, 100, 60), sq(70, 10, 90, 50),   # 2 solids + a hole
+                                                                [[0, 20], [40, 20], [30, 30], [0, 30]]])                     # a mitred piece
+        r = regions([h])
+        self.assertEqual([x['box'] for x in r], [(0, 0, 40, 10), (60, 0, 100, 60), (0, 20, 40, 30)])
+        self.assertEqual([bool(x.get('shaped')) for x in r], [False, False, True])
+        self.assertEqual(regions([dict(pattern='ANSI31', box=(0, 0, 5, 5))])[0]['box'], (0, 0, 5, 5))     # no loops: the box
+
+    def test_a_solid_fill_is_a_symbol_not_a_piece(self):
+        b = skin_board()
+        b2 = Board(b.ent, b.segs, {k: dict(v) for k, v in skin_board().views.items()}, b.size,
+                   hatch_list=[dict(pattern='SOLID', box=[1000, 736, 1417, 743])], register=False)
+        self.assertEqual(b2.pieces, [])
+
+
 class CostingAnAsDrawnBreakdown(unittest.TestCase):
     def test_drawn_boards_are_costed_at_a_stocked_thickness_even_without_a_price_book(self):
         from ladder import draft_check as DC

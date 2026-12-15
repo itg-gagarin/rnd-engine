@@ -30,6 +30,8 @@ REG_GAIN = 1.25        # a view moves only when the shift matches this many time
 MITRE_TOL = 2.0        # mm: a mitred end is short by the member's width, within this
 USE_CAPS = False       # the closing-line fallback for broken edges: OFF, on NS 3 DRAWER it gave wrong lengths (686 for 473)
 MIN_PIECE = 2.0        # mm: a hatch thinner than this is a symbol (a washer, a mark), not a piece
+SYMBOL_FILLS = {'SOLID'}                 # a solid fill marks a symbol (screw head, label), never a wood piece (NI1, 15 Dec 2026)
+HATCH_MEANS = {'AR-CONC': 'concrete or stone fill (not wood)', 'ANSI32': 'a different material from the ANSI31 pieces (on NS 3 DRAWER: the top core timber)'}
 MIN_LENGTH = 10.0      # mm: a length found shorter than this is not the piece's (left open for the builder)
 THIN_RATIO = 4.0       # a hatch this many times longer than thick is a board whose hatch may stop short of its outline
 MAX_GROW = 0.25        # a short hatch is extended to its face lines by at most this share
@@ -39,6 +41,25 @@ JOIN_GAP = 0.6         # mm: two pieces of one straight line this close are one 
 
 def _r(x):
     return round(float(x), 1)
+
+
+def regions(hatch_list):
+    """One region per hatch boundary loop (seen on NI1, 15 Dec 2026: one hatch filled the top skin, the core and the mitred
+    frame corners together, read as one 35 x 568 block). A loop inside another loop of the same hatch is a hole, not a piece.
+    A loop whose corners are not all on its bounding box is 'shaped' (a mitre, a chamfer, a profile): its box is kept and marked."""
+    out = []
+    for h in hatch_list:
+        loops = [lp for lp in (h.get('loops') or []) if len(lp) >= 3]
+        if not loops:
+            out.append(dict(h)); continue
+        boxes = [(min(q[0] for q in lp), min(q[1] for q in lp), max(q[0] for q in lp), max(q[1] for q in lp)) for lp in loops]
+        for i, (lp, b) in enumerate(zip(loops, boxes)):
+            if any(j != i and o[0] - 0.01 <= b[0] and b[2] <= o[2] + 0.01 and o[1] - 0.01 <= b[1] and b[3] <= o[3] + 0.01 and
+                   (o[2] - o[0]) * (o[3] - o[1]) > (b[2] - b[0]) * (b[3] - b[1]) + 1e-6 for j, o in enumerate(boxes)): continue   # a hole
+            on_edge = all(min(abs(q[0] - b[0]), abs(q[0] - b[2])) <= 0.3 or min(abs(q[1] - b[1]), abs(q[1] - b[3])) <= 0.3 for q in lp)
+            corners = sum(1 for q in lp if min(abs(q[0] - b[0]), abs(q[0] - b[2])) <= 0.3 and min(abs(q[1] - b[1]), abs(q[1] - b[3])) <= 0.3)
+            out.append(dict(pattern=h.get('pattern'), box=b, **({} if on_edge and corners >= 4 else {'shaped': True})))
+    return out
 
 
 def _iou(A, B):
@@ -73,7 +94,7 @@ class Board:
             from dtxt import hatches
             try: hatch_list = hatches(dwg_base)
             except Exception: hatch_list = []          # a drawing the hatch reader cannot walk: no cut pieces, tools still work
-        self.hatches = list(hatch_list)
+        self.hatches = regions(hatch_list)
         self.views = {vn: dict(v) for vn, v in self.views.items()}
         self.lines = {vn: self._view_lines(v) for vn, v in self.views.items()}
         self.registered = self._register() if register else {}
@@ -212,6 +233,7 @@ class Board:
                 u0, w0 = self.to_view(vn, hb[0], hb[1]); u1, w1 = self.to_view(vn, hb[2], hb[3])
                 box = {a: sorted((_r(u0), _r(u1))), c: sorted((_r(w0), _r(w1)))}
                 if min(box[a][1] - box[a][0], box[c][1] - box[c][0]) < MIN_PIECE: continue           # (1)
+                if str(h.get('pattern') or '').upper() in SYMBOL_FILLS: continue                       # a solid fill marks a symbol
                 thin, wide = sorted((a, c), key=lambda k: box[k][1] - box[k][0])
                 if box[wide][1] - box[wide][0] >= THIN_RATIO * (box[thin][1] - box[thin][0]):        # (2)
                     s = self._edge_span(vn, wide, thin, box[thin][0], box[thin][1])
@@ -227,7 +249,7 @@ class Board:
                     better = (edge == thin and not own) or ((edge == thin) == own and (span is None or s[1] - s[0] > span[1] - span[0]))
                     if better: span, seen_in, own = s, on, edge == thin
                 if span: box[along] = [_r(span[0]), _r(span[1])]
-                out.append(dict(view=vn, cut=[a, c], along=along, box=box, length_from=seen_in, pattern=h.get('pattern'),
+                out.append(dict(view=vn, cut=[a, c], along=along, box=box, length_from=seen_in, pattern=h.get('pattern'), shaped=bool(h.get('shaped')),
                                 **({'joints': [_r(x) for x in span[2]]} if span and span[2] else {})))
         merged = []                                                                                    # (4)
         for p in out:
@@ -278,7 +300,9 @@ class Board:
     def piece_row(self, p):
         return dict(id=p['id'], sizes=p['sizes'], box=p['box'], cut_in=[p['view']] + p.get('also_in', []), runs_along=p['along'],
                     length_from=p['length_from'], complete=p['complete'], hatch=p.get('pattern'),
-                    **({'joint_lines_at': p['joints']} if p.get('joints') else {}))
+                    **({'hatch_means': HATCH_MEANS[str(p.get('pattern')).upper()]} if str(p.get('pattern')).upper() in HATCH_MEANS else {}),
+                    **({'joint_lines_at': p['joints']} if p.get('joints') else {}),
+                    **({'shaped': 'not a plain rectangle (mitre, chamfer or profile): the box is its outer size'} if p.get('shaped') else {}))
 
     def tool_list_pieces(self, inp=None):
         vn = (inp or {}).get('view')

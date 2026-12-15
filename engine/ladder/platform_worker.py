@@ -341,6 +341,27 @@ def requeue(conn, run_id):
     return new
 
 
+def show(conn, run_id):
+    """Read-only: what a run did (steps, the planner's views, the breakdown), for diagnosis from GitHub Actions (engine-show.yml)."""
+    r = conn.execute('SELECT status, blocked_reason, error, summary FROM run WHERE id = %s', (run_id,)).fetchone()
+    if not r: raise SystemExit(f'run {run_id} does not exist')
+    print(f'run {run_id}: {r[0]}', r[1] or '', (r[2] or '')[:300])
+    for k, v in ((r[3] or {}).get('stages') or {}).items(): print(f'STAGE {k}: {json.dumps(v, default=str)[:400]}')
+    for name in ('plan.json', 'views_draft.json', 'parts_resolved.json'):
+        f = conn.execute("SELECT id FROM product_file WHERE run_id = %s AND file_name = %s AND status = 'ready' ORDER BY id DESC LIMIT 1", (run_id, name)).fetchone()
+        if not f: print(f'{name}: not stored'); continue
+        d = json.loads(fetch_file(conn, f[0])[1])
+        if name == 'plan.json':
+            print('PLAN ' + json.dumps({k: d.get(k) for k in ('product_type', 'size', 'plan_views', 'view_problems')}, default=str))
+        elif name == 'views_draft.json':
+            print('VIEWS ' + json.dumps(d.get('views'), default=str))
+        else:
+            for p in d.get('parts', []):
+                print('PART ' + json.dumps({k: p.get(k) for k in ('id', 'asm', 'name', 'role', 'T', 'W', 'L', 'qty', 'mat', 'src', 'pieces', 'geo')}, separators=(',', ':'), default=str))
+    for st, n, usd in conn.execute('SELECT stage, count(*), sum(cost_usd) FROM llm_call WHERE run_id = %s GROUP BY stage ORDER BY stage', (run_id,)).fetchall():
+        print(f'SPEND {st}: {n} calls, {float(usd or 0):.4f} USD')
+
+
 def worker_name():
     if os.environ.get('GITHUB_RUN_ID'): return f"github-actions run {os.environ['GITHUB_RUN_ID']}"
     return f'worker on {socket.gethostname()}'
@@ -350,9 +371,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--run-id', type=int); ap.add_argument('--poll', action='store_true'); ap.add_argument('--once', action='store_true')
     ap.add_argument('--interval', type=int, default=10, help='seconds between looks for queued runs (with --poll)')
+    ap.add_argument('--show', type=int, help='print what a run did (read-only, for diagnosis)')
     ap.add_argument('--requeue', help='queue a costing again with the same files (Run again, from GitHub Actions)')
     ap.add_argument('--stop-file', help='with --poll: stop between runs once this file exists (new engine code: the next job takes over)')
     a = ap.parse_args(argv)
+    if a.show:
+        show(connect(), a.show); return 0
     if a.requeue:
         conn = connect()
         rid = a.requeue

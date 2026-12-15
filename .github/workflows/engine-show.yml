@@ -1,0 +1,28 @@
+# Read-only diagnosis of one costing: its steps, the planner's views and the breakdown, printed to this job's log.
+# Start: GitHub > Actions > engine-show > Run workflow, give the run number. Writes nothing. The log is public (part names and sizes).
+name: engine-show
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: the run number (shown on the costing page, "run N")
+        required: true
+permissions:
+  contents: read
+jobs:
+  show:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q "psycopg[binary]"
+      - name: Show the run
+        working-directory: engine
+        env:
+          DATABASE_URL: ${{ secrets.ENGINE_DATABASE_URL }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "run_id must be a number"; exit 1; }
+          python -m ladder.platform_worker --show "$RUN_ID"

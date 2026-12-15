@@ -5,6 +5,7 @@ Each entry says what users will notice.
 - **The MBF no longer shows #N/A in an AI costing**: assembly headings are written without sizes (a heading with sizes 0 was priced as a part).
 - **"vs drawing" counts drawn lines fairly**: the share of all drawn lines the parts explain, each view weighted by how much it draws. Before, a nearly empty view counted as much as a full section (DR1: 29 % became about 45 %). Older costings keep the score they were given.
 - The AI builder no longer assumes a joint layout (e.g. rails between stiles) where the drawing cuts the piece and gives its length.
+- **An AI costing no longer ends with nothing when the builder runs out of turns**: its last complete answer is used, and any size whose source did not hold is shown as unsourced for R&D (DR1 run 25 lost 1.14 USD this way). The builder now has 20 turns (was 12) and is asked for its answer two turns before the end.
 
 ## 1.16, live 15 Dec 2026: the crew - AI agents that measure before they write
 - **The AI now drafts with the crew** (Engine settings, llm.flow = "crew", the default; "revise" brings back the earlier flow): the engine first measures every cut piece on the drawing's sections; a **builder** agent names and assembles those pieces and measures anything else it needs on the drawing itself; an **inspector** agent looks at what the drawing check finds wrong and proposes fixes, kept only when the check improves.

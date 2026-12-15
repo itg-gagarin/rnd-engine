@@ -115,7 +115,7 @@ SPEC = {
         'use_fallbacks': (True, None, None, 'true = if Claude declines a request, the API retries it on another model (server-side fallback).'),
         'agents': (True, None, None, 'true = a run with a DWG but no parts file asks the agents (readers, planner, drafter, resolver; D-20) to draft the breakdown. Needs send_drawing_content.'),
         'flow': ('crew', None, None, 'After the draft: "revise" = the owner\'s flow (D-28): redraw and reconcile, then ONE revision by the drafter over every mismatch; "resolve" = one resolver question per mismatch (D-20); "crew" = the multi-agent crew (D-44): code measures the drawing, a tool-using builder and inspector write and fix the breakdown, every size cites its source.'),
-        'crew_turns': (12, 2, 80, 'Crew (flow "crew"): most turns one agent (builder or inspector) may take; each turn is one AI call that may run several tools.'),
+        'crew_turns': (20, 2, 80, 'Crew (flow "crew"): most turns one agent (builder or inspector) may take; each turn is one AI call that may run several tools.'),
         'crew_inspect_rounds': (0, 0, 5, 'Crew: inspector rounds after the builder (0 = off: on NS 3 DRAWER it added 2 parts the team does not count and fixed none, 11 Dec 2026); a round whose fixes are all undone ends the loop.'),
         'model_builder': ('same', None, None, 'Model for the crew builder ("same" = llm.model).'),
         'model_inspector': ('same', None, None, 'Model for the crew inspector ("same" = llm.model).'),

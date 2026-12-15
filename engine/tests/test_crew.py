@@ -232,12 +232,19 @@ class TheToolLoop(unittest.TestCase):
 
     def test_near_the_last_turn_the_agent_is_asked_for_its_answer(self):
         c = Client(turn(use('list_views', {}, 'a')), turn(use('list_views', {}, 'b')), turn(use('submit_fixes', FIX, 'c')))
-        _, a = self.ask(c, lambda n, i: '' if n == 'submit_fixes' else '{}', max_turns=3)
+        _, a = self.ask(c, lambda n, i: '' if n == 'submit_fixes' else '{}', max_turns=4)      # asked two turns before the end
         self.assertTrue(a.ok)
         last = c.requests[2]['messages'][-1]['content']
         self.assertEqual(last[-1]['type'], 'text'); self.assertIn('submit_fixes NOW', last[-1]['text'])
         self.assertEqual(a.data['_trace']['wrap_up'], 2)
         self.assertNotIn('text', [b.get('type') for b in c.requests[1]['messages'][-1]['content']])     # not earlier
+
+    def test_a_refused_answer_is_taken_when_the_turns_run_out(self):
+        # live DR1 run 25 (15 Dec 2026): one answer refused, then 11 turns of looking, then nothing - 1.14 USD lost
+        c = Client(turn(use('submit_fixes', FIX, 'a')), turn(use('list_views', {}, 'b')), turn(use('list_views', {}, 'c')))
+        _, a = self.ask(c, lambda n, i: 'Fix these: wrong source' if n == 'submit_fixes' else '{}', max_turns=3)
+        self.assertEqual(a.status, 'answered'); self.assertIn('turn limit', a.note)
+        self.assertTrue(a.data['_trace']['taken_at_limit']); self.assertEqual(a.data['changes'], FIX['changes'])
 
     def test_a_bad_shape_is_refused_without_running_the_check(self):
         ran = []

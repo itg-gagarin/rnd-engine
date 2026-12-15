@@ -354,6 +354,13 @@ class Gateway:
         messages = p.pop('messages')
         trace = dict(turns=0, tools={}, refused_answers=0)
         nudged = 0
+        candidate = None
+
+        def last_resort(why):
+            """turns used up: the last well-formed answer is taken (not cached); its problems are the caller's to mark"""
+            if candidate is None: return Answer('invalid', note=why, key=k)
+            trace['taken_at_limit'] = True
+            return Answer('answered', dict(candidate, _trace=trace), note=f'taken at the turn limit: {why}', key=k)
         for turn in range(1, max_turns + 1):
             cap, usd = ST.get('llm', 'max_tokens_per_run'), ST.get('llm', 'budget_usd_per_run')
             # with a USD cap, the USD cap alone limits an agent (owner, 15 Dec 2026: DR1 stopped at 205k tokens with 1.53 of 2.40 USD
@@ -390,7 +397,7 @@ class Gateway:
             uses = [b for b in content if getattr(b, 'type', '') == 'tool_use']
             if not uses:
                 self._log(**row, status='answered', note=f'turn {turn}: no tool call')
-                if nudged >= 2: return Answer('invalid', note=f'the agent stopped without calling {finish}', key=k)
+                if nudged >= 2: return last_resort(f'the agent stopped without calling {finish}')
                 nudged += 1
                 messages.append({'role': 'user', 'content': f'Give your answer by calling the {finish} tool.'})
                 continue
@@ -401,6 +408,7 @@ class Gateway:
                 if name == finish:
                     errs = check_schema(inp, prompt['schema'])
                     problems = ('the answer does not have the agreed shape: ' + '; '.join(errs[:8])) if errs else run_tool(name, inp)
+                    if not errs: candidate = inp               # a well-formed answer is never lost (DR1 run 25, 15 Dec 2026)
                     if problems:
                         trace['refused_answers'] += 1
                         results.append({'type': 'tool_result', 'tool_use_id': b.id, 'content': str(problems)[:6000], 'is_error': True})
@@ -420,12 +428,12 @@ class Gateway:
                     self.store.put(k, done, dict(base, model=served))
                 return Answer('answered', done, key=k)
             usd = ST.get('llm', 'budget_usd_per_run')
-            if not trace.get('wrap_up') and (turn >= max_turns - 1 or (usd and self.cost + AGENT_RESERVE_USD >= usd)):
+            if not trace.get('wrap_up') and (turn >= max_turns - 2 or (usd and self.cost + AGENT_RESERVE_USD >= usd)):
                 trace['wrap_up'] = turn                  # the last call must still fit: ask for the answer now, not one more look
                 results.append({'type': 'text', 'text': f'The turn or spend allowance is nearly used: call {finish} NOW with your best complete answer '
                                                         f'(sizes you could not source: "none" and a question). No more looking.'})
             messages.append({'role': 'user', 'content': results})
-        return Answer('invalid', note=f'no accepted answer after {max_turns} turns ({trace["refused_answers"]} answers refused by the checks)', key=k)
+        return last_resort(f'no accepted answer after {max_turns} turns ({trace["refused_answers"]} answers refused by the checks)')
 
     def _usage(self, msg):
         u = getattr(msg, 'usage', None)

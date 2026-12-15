@@ -543,7 +543,7 @@ const schema = {
     },
     "crew_turns": {
       "type": "number",
-      "default": 12,
+      "default": 20,
       "min": 2,
       "max": 80,
       "meaning": "Crew (flow \"crew\"): most turns one agent (builder or inspector) may take; each turn is one AI call that may run several tools."

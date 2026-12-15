@@ -35,6 +35,9 @@ piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
   back height (180 vs 160), drawer side (326 vs 342, the dovetail ambiguity), back panel (4 x 1578 vs 4.9 x 1584).
 - The MBF had 40 #N/A cells: assembly headings with sizes 0 were priced by the form; headings without a size are now blank.
 - builder-3: a measured length decides which member runs through a joint (never an assumed joint layout).
+- Run 25 (rerun with builder-3): blocked, "no accepted answer after 12 turns": one answer refused for wrong sources, then the
+  builder kept looking and never resubmitted (1.14 USD). Fixed: the last well-formed answer is taken at the turn limit (wrong
+  sources become unsourced); 20 turns; the answer is asked for two turns before the end.
 
 ### NI1-06261-2 offline check (15 Dec 2026, no AI calls)
 - NI1 (W 610 x D 457 x H 610, one sheet: front section, side section, two plans) found a new reading problem: one hatch can fill

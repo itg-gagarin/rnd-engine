@@ -47,7 +47,7 @@ AFTER   DWG -> read -> extract -> [AI readers] -> [AI planner] -> line views up 
 |---|---|---|
 | `llm.flow` | `revise` | `crew` (`revise` still works) |
 | `llm.budget_usd_per_run` | 0 (no cap) | 10: no AI call starts above 10 USD (owner, 15 Dec 2026; first set to 2.4) |
-| `llm.crew_turns` | - | 12 builder turns at most |
+| `llm.crew_turns` | - | 20 builder turns at most (was 12 until run 25); at the limit the last complete answer is used |
 | `llm.crew_inspect_rounds` | - | 0 (inspector off) |
 | token cap (`llm.max_tokens_per_run`) | counted every token | applies only when no USD cap is set (DR1, 15 Dec: a 200k-token cap stopped the builder at 1.53 USD); 5,000,000 |
 

@@ -152,6 +152,25 @@ class HatchLoops(unittest.TestCase):
         self.assertEqual(b2.pieces, [])
 
 
+class SnapToMeasuredPieces(unittest.TestCase):
+    # live DR1 runs 23-27 (15 Dec 2026): the builder wrote rails "between stiles" (347) where the drawing cuts them at 477
+    def test_a_part_on_a_measured_piece_takes_its_length(self):
+        from ladder.crew.team import snap_to_pieces
+        b = small_board()                                                      # S01: a rail 18 x 40, cut 560 long (X 20..580)
+        parts = [dict(id='P1', name='rail', role='rail', T=18, W=40, L=480, qty=1, src=dict(T='S01', W='S01', L='M001'), geo=[[60, 540, 0, 40, 500, 518]])]
+        ch = snap_to_pieces(b, parts)
+        self.assertEqual(ch[0]['now'], 560.0); self.assertEqual(parts[0]['L'], 560.0)
+        self.assertEqual(parts[0]['geo'][0], [20.0, 580.0, 0.0, 40.0, 500.0, 518.0]); self.assertEqual(parts[0]['src']['L'], 'S01')
+
+    def test_a_written_dimension_a_different_cross_section_or_another_place_stays(self):
+        from ladder.crew.team import snap_to_pieces
+        b = small_board()
+        dim = [dict(id='P1', role='rail', T=18, W=40, L=480, src=dict(L='D001'), geo=[[60, 540, 0, 40, 500, 518]])]
+        other = [dict(id='P2', role='rail', T=19, W=41, L=480, src={}, geo=[[60, 540, 0, 40, 500, 518]])]      # 2 mm off in total
+        away = [dict(id='P3', role='rail', T=18, W=40, L=480, src={}, geo=[[60, 540, 300, 340, 100, 118]])]   # not where S01 is
+        self.assertEqual([snap_to_pieces(b, x) for x in (dim, other, away)], [[], [], []])
+
+
 class CostingAnAsDrawnBreakdown(unittest.TestCase):
     def test_an_assembly_heading_without_a_size_is_written_blank_not_zero(self):
         # live DR1 run 23 (15 Dec 2026): headings with sizes 0 were priced by the form: 40 #N/A cells

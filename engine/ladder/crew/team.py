@@ -18,7 +18,7 @@ import copy, json, os
 from .. import settings as ST
 from .. import agents as AG
 from .. import entities as EN
-from .board import Board
+from .board import Board, _iou
 
 READ_TOOLS = [
     dict(name='list_views', description='The views of the product (name, the two axes each shows, drawn size, how many lines, dimensions and cut pieces).',
@@ -50,6 +50,41 @@ def drop_bad_sources(board, parts):
             if src.get(k) not in (None, 'none') and (got is None or not any(abs(float(p.get(k) or 0) - g) <= 1.0 for g in got)): src[k] = 'none'
         p['src'] = src
     return parts
+
+
+SNAP_CROSS = 1.0        # mm, both cross-section sizes together (a drawer box front 12 x 160 is not the face panel 13 x 159)
+SNAP_IOU = 0.3          # a part's box overlapping a measured piece this much, with the same cross-section, IS that piece
+
+
+def snap_to_pieces(board, parts):
+    """Code, after the builder (live DR1 runs 23-27, 15 Dec 2026): the builder kept shortening pieces the drawing cuts at full length
+    ('rails between stiles': 347 where the rail is cut 477; counterweight rails 612 where they are cut 692), even when told not to.
+    A part whose box overlaps a measured piece (all three sizes read) with the same cross-section takes that piece's length and box.
+    A length that cites a written dimension stays (a dimension wins over a measured line). Returns the list of changes."""
+    done = []
+    full = [pc for pc in board.pieces if pc['complete']]
+    for p in parts:
+        if p.get('role') == 'assembly' or not p.get('geo'): continue
+        g = p['geo'][0]
+        if len(g) != 6: continue
+        gb = {'X': sorted(g[0:2]), 'Y': sorted(g[2:4]), 'Z': sorted(g[4:6])}
+        try: sizes = sorted(float(p[k]) for k in ('T', 'W', 'L'))
+        except (TypeError, ValueError, KeyError): continue
+        best, bi = None, 0.0
+        for pc in full:
+            if sum(abs(a - b) for a, b in zip(sizes[:2], pc['sizes'][:2])) > SNAP_CROSS: continue   # not the same cross-section
+            i = _iou(gb, pc['box'])
+            if i > bi: best, bi = pc, i
+        if not best or bi < SNAP_IOU or abs(sizes[2] - best['sizes'][2]) <= 1.0: continue
+        lk = max(('T', 'W', 'L'), key=lambda k: float(p[k]))                                     # the field holding the length
+        if str((p.get('src') or {}).get(lk, '')).startswith('D'): continue                       # a written dimension stays
+        old = p[lk]
+        p[lk] = best['sizes'][2]
+        b = best['box']; p['geo'] = [[b['X'][0], b['X'][1], b['Y'][0], b['Y'][1], b['Z'][0], b['Z'][1]]] + p['geo'][1:]
+        p['src'] = dict(p.get('src') or {}, **{lk: best['id']})
+        p['note'] = ((p.get('note') or '') + f' | [code] length {old} -> {p[lk]}: the drawing cuts this piece ({best["id"]}) at full length')[:500]
+        done.append(dict(id=p.get('id'), name=p.get('name'), was=old, now=p[lk], piece=best['id']))
+    return done
 
 
 def _finish_tool(name, description, prompt_name):
@@ -207,10 +242,14 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
     if not a.ok:
         return dict(stages=stages, questions=questions, draft=None, blocked=f'builder: {a.note or a.status}')
     drop_bad_sources(board, a.data['parts'])
+    snapped = snap_to_pieces(board, a.data['parts'])
+    if snapped: stages_note = dict(snapped_to_pieces=len(snapped), examples=[f"{x['name']}: {x['was']} -> {x['now']}" for x in snapped[:6]])
+    else: stages_note = {}
     bom = AG.draft_bom(a.data, pl, examples, J, inv)
     for p, src in zip(bom['parts'], a.data['parts']):           # draft_bom keeps the extra keys; make sure src and pieces survive
         p.setdefault('src', src.get('src')); p.setdefault('pieces', src.get('pieces', []))
     bom['source_pass'] = 'Claude crew draft (D-44): a proposal until a person accepts it'
+    if stages_note: stages['4 builder (crew)'].update(stages_note)
     questions += a.data['questions']
     json.dump(bom, open(os.path.join(out, 'parts_draft.json'), 'w'), indent=1, default=str)
     mark('4 builder (crew)', 'done', parts=len(bom['parts']))

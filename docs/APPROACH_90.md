@@ -39,6 +39,16 @@ piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
   builder kept looking and never resubmitted (1.14 USD). Fixed: the last well-formed answer is taken at the turn limit (wrong
   sources become unsourced); 20 turns; the answer is asked for two turns before the end.
 
+### DR1 run 27 and the snap to measured pieces (15 Dec 2026)
+- Run 27 (builder-3, 20 turns allowed): 12 turns, 1.67 USD, 0 MBF errors; against DR1's wood pieces 139 / 183 (76 %), 86 % of
+  sizes. The builder still shortened pieces the drawing cuts at full length (side rails 347 for 477; counterweight rails 612 for
+  692 and end blocks 286 for 200) although builder-3 told it not to.
+- Seen by eye on the side view: the counterweight cover is 3 x 286 x 692 (written 3 / 286; the builder had it right, the
+  reference's hatch reading 246 was wrong), its rails 18 x 40 run the full 692 (written), the end blocks are 200 between them.
+- Code step after the builder (crew/team.py snap_to_pieces): a part whose box overlaps a fully measured piece (IoU >= 0.3) with the
+  same cross-section (1 mm in total) takes the piece's length and box; a length citing a written dimension is kept. Replayed on
+  run 27's answer: 6 lengths changed, 148 / 183 (81 %), 89 % of sizes (partly by construction: same reading as the reference).
+
 ### NI1-06261-2 offline check (15 Dec 2026, no AI calls)
 - NI1 (W 610 x D 457 x H 610, one sheet: front section, side section, two plans) found a new reading problem: one hatch can fill
   several solids (the top skin, core and mitred corners read as one 35 x 568 block). Hatches are now split into their boundary

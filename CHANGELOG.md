@@ -2,6 +2,7 @@
 Each entry says what users will notice.
 
 ## 1.17, 15 Dec 2026: fixes after the first DR1 costing
+- **Pieces the drawing cuts at full length keep their full length**: after the AI builder answers, a part sitting on a measured piece with the same cross-section takes that piece's length (DR1: side frame rails 347 -> 477, counterweight rails 612 -> 692, its end blocks 286 -> 200). A length taken from a written dimension is never changed. Each change is noted on the part.
 - **Costing studio list: "AI spent" in place of "Selling price"**: what each costing's AI calls cost (cached answers count 0). The selling price stays on the costing page.
 - **The MBF no longer shows #N/A in an AI costing**: assembly headings are written without sizes (a heading with sizes 0 was priced as a part).
 - **"vs drawing" counts drawn lines fairly**: the share of all drawn lines the parts explain, each view weighted by how much it draws. Before, a nearly empty view counted as much as a full section (DR1: 29 % became about 45 %). Older costings keep the score they were given.

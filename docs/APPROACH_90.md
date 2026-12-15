@@ -59,6 +59,13 @@ piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
 - Simulated on the platform's order: run 27's answer 76 % -> 83 % of DR1's wood pieces (86 -> 89 % of sizes), run 23's 70 -> 77 %;
   NS 3 DRAWER's code reading 14 / 36 (was 13), live crew vs its drawing 83 % / 93 % (unchanged); NI1 unchanged.
 
+### Run 29: the breakdown is the best yet, the view placement was not (15 Dec 2026)
+- Run 29 (1.17 USD, 10 builder turns): against DR1's wood pieces 154 / 183 (84 %), 90 % of sizes - the builder read the side
+  rails 477 and the counterweight 692 / 200 itself from the improved reading. Platform "vs drawing" 68 %.
+- The board lined the views up for itself but the rest of the run kept the planner's views: the builder's boxes and the redraw
+  disagreed, the draft fitting then moved a plan section 18 mm, and that view explained 22 %. From now on the board's views are
+  the run's views: on run 29's breakdown the plan sections explain 50 % / 46 % (were 29 % / 22 %), all views 42 % (was 35 %).
+
 ### NI1-06261-2 offline check (15 Dec 2026, no AI calls)
 - NI1 (W 610 x D 457 x H 610, one sheet: front section, side section, two plans) found a new reading problem: one hatch can fill
   several solids (the top skin, core and mitred corners read as one 35 x 568 block). Hatches are now split into their boundary

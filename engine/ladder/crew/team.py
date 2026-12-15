@@ -231,8 +231,14 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
     mark('3 planner (Claude)', 'done')
     mark('3b measure the drawing (code)')
     board = Board(ent, segs, views, pl['size'], facts=rd['facts'], dwg_base=os.path.join(work, 'drawing'))
+    if board.registered:
+        # the views as the board lined them up are the views from here on: the builder's boxes are in these coordinates, and the
+        # redraw and "vs drawing" must use the same (DR1 run 29: the planner's views made one plan section explain 22 %, not 46 %)
+        views = {k: dict(v) for k, v in board.views.items()}
+        pl['views'] = views
     json.dump(dict(pieces=[board.piece_row(p) for p in board.pieces], dims=len(board.dims)), open(os.path.join(out, 'pieces.json'), 'w'), indent=1, default=str)
-    stages['3b measure the drawing (code)'] = dict(pieces=len(board.pieces), complete=sum(p['complete'] for p in board.pieces), dims=len(board.dims))
+    stages['3b measure the drawing (code)'] = dict(pieces=len(board.pieces), complete=sum(p['complete'] for p in board.pieces), dims=len(board.dims),
+                                                   **({'views_lined_up': board.registered} if board.registered else {}))
     mark('3b measure the drawing (code)', 'done', pieces=len(board.pieces))
     blob = ' '.join(t['text'] for t in ent['texts']) + ' ' + os.path.basename(str(J.get('dwg') or '')) + ' ' + str(J.get('name') or '')
     examples = AG.pick_examples(blob, pl['product_type'], J.get('buyer'), only=J.get('drafter_examples'))

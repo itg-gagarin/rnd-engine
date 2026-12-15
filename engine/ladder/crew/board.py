@@ -29,11 +29,24 @@ ANCHOR_TOL = 3.0       # mm: a view whose group is the product's size within thi
 REG_GAIN = 1.25        # a view moves only when the shift matches this many times more line length than no shift
 MITRE_TOL = 2.0        # mm: a mitred end is short by the member's width, within this
 USE_CAPS = False       # the closing-line fallback for broken edges: OFF, on NS 3 DRAWER it gave wrong lengths (686 for 473)
+MIN_PIECE = 2.0        # mm: a hatch thinner than this is a symbol (a washer, a mark), not a piece
+MIN_LENGTH = 10.0      # mm: a length found shorter than this is not the piece's (left open for the builder)
+THIN_RATIO = 4.0       # a hatch this many times longer than thick is a board whose hatch may stop short of its outline
+MAX_GROW = 0.25        # a short hatch is extended to its face lines by at most this share
+TWIN_IOU = 0.5         # two cut pieces whose boxes overlap this much are one solid seen in two views
 JOIN_GAP = 0.6         # mm: two pieces of one straight line this close are one line
 
 
 def _r(x):
     return round(float(x), 1)
+
+
+def _iou(A, B):
+    inter = va = vb = 1.0
+    for k in AXES:
+        a0, a1 = A[k]; b0, b1 = B[k]
+        inter *= max(0.0, min(a1, b1) - max(a0, b0)); va *= max(a1 - a0, 1e-6); vb *= max(b1 - b0, 1e-6)
+    return inter / (va + vb - inter)
 
 
 def _merge(L):
@@ -180,6 +193,12 @@ class Board:
         return best
 
     def _pieces(self):
+        """Every hatched region in a view = one cut solid. Four rules, each found on a real drawing (NS 3 DRAWER, 15 Dec 2026):
+        (1) a hatch thinner than MIN_PIECE mm is a symbol, not wood; (2) a thin piece's hatch can stop short of its outline
+        (the top skin hatched to 417 of its drawn 457): its long side follows its own two face lines in its own view;
+        (3) its length is read along its OWN FACES (the lines at its thickness edges) where a view shows them, before lines at its
+        width edges, which neighbours share (the side panel read 444.5 along the rails' lines, 398.5 along its own faces);
+        (4) one solid cut in two views is one piece, and on each axis a hatch's own extent beats a length looked up elsewhere."""
         out = []
         for vn, v in self.views.items():
             g = self.groups.get(v['group'])
@@ -192,23 +211,35 @@ class Board:
                 if not (x0 - 2 <= hb[0] and hb[2] <= x1 + 2 and y0 - 2 <= hb[1] and hb[3] <= y1 + 2): continue
                 u0, w0 = self.to_view(vn, hb[0], hb[1]); u1, w1 = self.to_view(vn, hb[2], hb[3])
                 box = {a: sorted((_r(u0), _r(u1))), c: sorted((_r(w0), _r(w1)))}
-                if min(box[a][1] - box[a][0], box[c][1] - box[c][0]) < 0.5: continue
-                span, seen_in = None, None
-                for on, ov in self.views.items():        # the length: a view that shows `along` and one of the cut axes
+                if min(box[a][1] - box[a][0], box[c][1] - box[c][0]) < MIN_PIECE: continue           # (1)
+                thin, wide = sorted((a, c), key=lambda k: box[k][1] - box[k][0])
+                if box[wide][1] - box[wide][0] >= THIN_RATIO * (box[thin][1] - box[thin][0]):        # (2)
+                    s = self._edge_span(vn, wide, thin, box[thin][0], box[thin][1])
+                    if s and s[0] <= box[wide][0] + 1 and s[1] >= box[wide][1] - 1 and (s[1] - s[0]) <= (1 + MAX_GROW) * (box[wide][1] - box[wide][0]):
+                        box[wide] = [_r(s[0]), _r(s[1])]
+                span, seen_in, own = None, None, False
+                for on, ov in self.views.items():                                                     # (3)
                     if on == vn or along not in ov['axes']: continue
-                    edge = next((ax for ax in (a, c) if ax in ov['axes']), None)
+                    edge = next((ax for ax in (thin, wide) if ax in ov['axes']), None)
                     if not edge: continue
                     s = self._edge_span(on, along, edge, box[edge][0], box[edge][1])
-                    if s and (span is None or s[1] - s[0] > span[1] - span[0]): span, seen_in = s, on
+                    if not s or s[1] - s[0] < MIN_LENGTH: continue           # a 4 mm "length" is another piece's edge, not this one's
+                    better = (edge == thin and not own) or ((edge == thin) == own and (span is None or s[1] - s[0] > span[1] - span[0]))
+                    if better: span, seen_in, own = s, on, edge == thin
                 if span: box[along] = [_r(span[0]), _r(span[1])]
                 out.append(dict(view=vn, cut=[a, c], along=along, box=box, length_from=seen_in, pattern=h.get('pattern'),
                                 **({'joints': [_r(x) for x in span[2]]} if span and span[2] else {})))
-        merged = []                                       # one piece cut in two sections is one piece
+        merged = []                                                                                    # (4)
         for p in out:
-            twin = next((m for m in merged if len(m['box']) == 3 == len(p['box']) and
-                         all(abs(m['box'][k][i] - p['box'][k][i]) <= SAME_PIECE for k in AXES for i in (0, 1))), None)
-            if twin: twin['also_in'] = sorted(set(twin.get('also_in', [])) | {p['view']}); continue
-            merged.append(p)
+            twin = next((m for m in merged if len(m['box']) == 3 == len(p['box']) and _iou(m['box'], p['box']) >= TWIN_IOU), None)
+            if not twin:
+                merged.append(p); continue
+            for k in AXES:
+                if k in p['cut'] and k not in twin['cut']: twin['box'][k] = p['box'][k]     # the hatch's own extent wins
+                elif k in p['cut'] and k in twin['cut']:
+                    twin['box'][k] = [min(twin['box'][k][0], p['box'][k][0]), max(twin['box'][k][1], p['box'][k][1])]
+            twin['cut'] = sorted(set(twin['cut']) | set(p['cut']))
+            twin['also_in'] = sorted(set(twin.get('also_in', [])) | {p['view']})
         for i, p in enumerate(merged):
             p['id'] = f'S{i + 1:02d}'
             p['sizes'] = sorted(_r(p['box'][k][1] - p['box'][k][0]) for k in p['box'])

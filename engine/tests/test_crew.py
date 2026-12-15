@@ -107,6 +107,27 @@ class TheBoardOnRealDrawingProblems(unittest.TestCase):
         self.assertFalse(mitre_board(front_offset=26.0, register=False).pieces[0]['complete'])      # without it: no length
 
 
+def skin_board():
+    """A top skin 7 thick, drawn 0..457 deep in a side section but hatched only 0..417 (seen on NS 3 DRAWER), plus a 1 mm
+    hatched mark (a washer symbol). The front view draws the skin's faces across 0..712."""
+    segs = [((0, 736), (712, 736)), ((0, 743), (712, 743)), ((0, 0), (712, 0)), ((0, 0), (0, 743))]                     # front
+    side = [((1000, 736), (1457, 736)), ((1000, 743), (1457, 743)), ((1000, 0), (1457, 0)), ((1000, 0), (1000, 743))]  # side section
+    n = len(segs); segs += side
+    ent = dict(texts=[], dims=[], groups=[dict(id='G1', box=[0, 0, 712, 743], w=712, h=743, seg_idx=list(range(n)), dims=[], texts=[]),
+                                          dict(id='G2', box=[1000, 0, 1457, 743], w=457, h=743, seg_idx=list(range(n, len(segs))), dims=[], texts=[])])
+    views = {'front': dict(axes=['X', 'Z'], origin=[0, 0], sign=[1, 1], box=[0, 0, 712, 743], group='G1'),
+             'side section': dict(axes=['Y', 'Z'], origin=[1000, 0], sign=[1, 1], box=[1000, 0, 1457, 743], group='G2')}
+    hatch = [dict(pattern='ANSI31', box=[1000, 736, 1417, 743]), dict(pattern='SOLID', box=[1200, 300, 1201, 330])]
+    return Board(ent, segs, views, dict(W=712, D=457, H=743), hatch_list=hatch)
+
+
+class ReadingTheDrawingsOwnPieces(unittest.TestCase):
+    def test_a_hatch_that_stops_short_follows_the_piece_s_own_face_lines(self):
+        b = skin_board()
+        self.assertEqual(len(b.pieces), 1)                                   # the 1 mm mark is a symbol, not a piece
+        self.assertEqual(b.pieces[0]['sizes'], [7.0, 457.0, 712.0])        # hatched to 417, drawn to 457
+
+
 class CostingAnAsDrawnBreakdown(unittest.TestCase):
     def test_drawn_boards_are_costed_at_a_stocked_thickness_even_without_a_price_book(self):
         from ladder import draft_check as DC

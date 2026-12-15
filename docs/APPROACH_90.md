@@ -4,6 +4,26 @@
 the drawing shows; nothing from R&D's conventions. Section 0 is the current plan; sections 1-4 below it are the earlier
 R&D-based exploration, kept for the record.
 
+## 0d. Against the DRAWING itself (owner, 15 Dec 2026: "focus on the drawing of that dwg", the team's check set aside)
+Reference = what NS 3 DRAWER's DWG draws: every cut (hatched) solid as code reads it with the 15 Dec rules, checked by eye
+on the rendered sections where two views disagreed (top skin 457, side panel 398.5, dust panel 333.5, counterweight covers 305 /
+265, base side 379.5 and back 649, both drawer panels 412, side frame rails 255.5 by dimension D117), plus the 4 bun feet
+(dimensioned 89 x 89 x 114): 78 pieces counting quantities, 39 distinct. 77 % of its sizes are also written as dimensions.
+
+| | pieces with all 3 sizes right | sizes right | rows that pair with nothing drawn |
+|---|---|---|---|
+| old flow, run 19 | 2 / 78 (3 %) | 47 % | 5 (pallet, leg support, klos) |
+| **crew, live run (builder)** | **65 / 78 (83 %)** | **93 %** | 2 |
+| crew, live run (after inspector) | 67 / 78 (86 %) | 95 % | 4 |
+
+Limits: the reference covers cut solids and the feet only (the back panel, klos and post caps the crew wrote are drawn but not
+cut, so they show as "pairing with nothing"); the live builder copied many sizes from the same code reading, so agreement is
+partly by construction (a replay on the current board scores 99 % and is NOT a result). One drawing only.
+
+New reading rules (15 Dec, general): a hatch under 2 mm is a symbol; a thin piece's hatch that stops short follows its own face
+lines; a length is read along the piece's own faces before lines it shares with neighbours; one solid cut in two views is one
+piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
+
 ## 0c. The crew (D-44): multi-agent, tool-using - built, not yet tried live
 | Who | Does | Replaces |
 |---|---|---|

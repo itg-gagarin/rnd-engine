@@ -86,7 +86,8 @@ def spec_source(b):
         ps = groups.get(a, [])
         for p in ps:
             if p['role'] == 'assembly':
-                C.append(('asm', p['name'], p['T'], p['W'], p['L'], p['qty'], p.get('fin'), p.get('note', '')))
+                blank = lambda v: None if not v else v     # an assembly heading without a size: blank cells, never 0 (the form prices a 0 row: #N/A, live DR1 15 Dec 2026)
+                C.append(('asm', p['name'], blank(p.get('T')), blank(p.get('W')), blank(p.get('L')), p['qty'], p.get('fin'), p.get('note', '')))
         for p in ps:
             if p['role'] == 'assembly' or not p['qty']: continue
             wood = p['mat'] if p['mat'] in ('M', 'MX') else None

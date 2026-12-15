@@ -25,7 +25,8 @@ revised confidence rating and repair of damaged DWG reader output.
 ## Next steps (in order)
 - 15 Dec: the CREW is merged to production and is the default flow (owner runs the next live costing, DR1 wide dresser);
   spend cap 10 USD per costing (owner); the token cap applies only without a USD cap. First DR1 run stopped on the old
-  200k token cap at 1.53 USD; requeued with engine-requeue run_id=last-token-stop. Watch: builder turns, spend, "vs drawing".
+  200k token cap at 1.53 USD; requeued as run 23: vs drawing 64 % (old plain view average), against DR1's cut pieces 72 % / 85 %.
+  Fixed after it: MBF #N/A (assembly headings), vs drawing weighted by drawn length, builder-3. engine-show.yml prints a run.
 - Branch claude/approach-90-1796954173: the CREW (D-44, llm.flow = "crew"): code measures cut pieces, tool-using builder +
   inspector agents, every size sourced. ONE live run on NS 3 DRAWER ($2.78): 14/36 parts fully right (old flow 7/36), sizes
   65 % (60 %), 11 extra parts (6). Inspector added extras, fixed nothing; MBF step failed (91 formula errors). See

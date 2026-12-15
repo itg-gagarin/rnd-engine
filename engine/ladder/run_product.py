@@ -318,11 +318,17 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         rec = RC.run(b, views, segs, dims=dims); rec_parts, studio_checked = rec['parts'], True
         # "vs drawing" (owner, 10 Dec 2026): from the drawing alone - drawn lines the parts explain, and parts whose outline is drawn
         ex = [v['explained'] for v in rec['views'].values() if v.get('explained') is not None]
+        # drawing lines the parts explain = a share of ALL drawn lines (each view weighted by its drawn length). Until 15 Dec 2026 it
+        # was the plain average of the views, so a 12-line outline view counted as much as a 6,000-line section (DR1 run 23: 29 % vs 45 %)
+        wl = [(v['explained'], v.get('drawing_len') or 0) for v in rec['views'].values() if v.get('explained') is not None]
         boxed = [x for x in rec['parts'] if x.get('shape', 'box') == 'box']
         backed = [x for x in boxed if x['best'] >= ST.get('measure', 'accept')]
         if ex and boxed:
-            lines_pct, parts_pct = round(100 * sum(ex) / len(ex)), round(100 * len(backed) / len(boxed))
+            tot = sum(l for _, l in wl)
+            lines_pct = round(100 * sum(e * l for e, l in wl) / tot) if tot else round(100 * sum(ex) / len(ex))
+            parts_pct = round(100 * len(backed) / len(boxed))
             S['vs_drawing'] = dict(score=round((lines_pct + parts_pct) / 2), lines_explained=lines_pct, parts_backed=parts_pct,
+                                   lines_explained_view_average=round(100 * sum(ex) / len(ex)),
                                    parts=len(boxed), not_backed=[x['name'] for x in boxed if x['best'] < ST.get('measure', 'accept')][:20])
         hw = HD.classify(HD.detect(segs, views), b, views); sug = HD.suggest(hw)
         clo = RC.closure(rec, views, b, hw, res)

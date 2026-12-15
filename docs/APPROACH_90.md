@@ -24,6 +24,18 @@ New reading rules (15 Dec, general): a hatch under 2 mm is a symbol; a thin piec
 lines; a length is read along the piece's own faces before lines it shares with neighbours; one solid cut in two views is one
 piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
 
+### DR1-06261-1 WIDE DRESSER, first crew costing on the platform (run 23, 15 Dec 2026; run 22 stopped on the old token cap)
+- Builder: 9 calls, 1.11 USD (readers and planner reused from run 22's cache); 53 parts, almost every size sourced.
+- Platform "vs drawing" 64 % = (lines explained 29 % + parts backed ~99 %) / 2. The 29 % was a plain average over views, and one
+  view the planner added (G12, an outline with 12 lines) scored 0.6 %. Weighted by drawn length it is about 45 % (score ~72 %);
+  the score is computed that way from 15 Dec (the plain average stays visible as lines_explained_view_average).
+- Against DR1's own cut wood pieces (read with run 23's views; slide profiles and concrete tiles left out): 132 / 183 pieces
+  fully right (72 %), 85 % of sizes. Still wrong: the side frame (the builder assumed rails between stiles, 347; the drawing cuts
+  them 477, full depth), the counterweight (612 / 286 vs 692 / 246 / 200), drawer face thickness (14.9 vs 13), drawer front /
+  back height (180 vs 160), drawer side (326 vs 342, the dovetail ambiguity), back panel (4 x 1578 vs 4.9 x 1584).
+- The MBF had 40 #N/A cells: assembly headings with sizes 0 were priced by the form; headings without a size are now blank.
+- builder-3: a measured length decides which member runs through a joint (never an assumed joint layout).
+
 ### NI1-06261-2 offline check (15 Dec 2026, no AI calls)
 - NI1 (W 610 x D 457 x H 610, one sheet: front section, side section, two plans) found a new reading problem: one hatch can fill
   several solids (the top skin, core and mitred corners read as one 35 x 568 block). Hatches are now split into their boundary

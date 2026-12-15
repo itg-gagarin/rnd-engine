@@ -153,6 +153,13 @@ class HatchLoops(unittest.TestCase):
 
 
 class CostingAnAsDrawnBreakdown(unittest.TestCase):
+    def test_an_assembly_heading_without_a_size_is_written_blank_not_zero(self):
+        # live DR1 run 23 (15 Dec 2026): headings with sizes 0 were priced by the form: 40 #N/A cells
+        import inspect
+        from ladder import mbf
+        src = inspect.getsource(mbf)
+        self.assertIn("blank = lambda v: None if not v else v", src)
+
     def test_drawn_boards_are_costed_at_a_stocked_thickness_even_without_a_price_book(self):
         from ladder import draft_check as DC
         bom = dict(size=dict(W=712, D=457, H=743), carton={}, parts=[

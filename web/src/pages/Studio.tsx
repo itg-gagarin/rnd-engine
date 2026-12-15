@@ -194,7 +194,7 @@ export function Studio({ me }: { me: Me }) {
           <Card className="p-5">
             <div className="text-[13px] text-muted-foreground">vs drawing</div>
             <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
-            <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `average of: parts on drawn lines ${vsD.parts_backed} % · drawing lines the parts explain ${vsD.lines_explained} %` : 'not checked'}</div>
+            <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `average of: parts on drawn lines ${vsD.parts_backed} % · share of all drawn lines the parts explain ${vsD.lines_explained} %` : 'not checked'}</div>
           </Card>
           <Card className="p-5">
             <div className="text-[13px] text-muted-foreground">vs R&amp;D</div>

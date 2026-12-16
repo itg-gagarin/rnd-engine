@@ -50,6 +50,8 @@ def check(bom, price_book_path, apply_rules=True):
     b = copy.deepcopy(bom)
     snap, margin, max_qty = ST.get('draft_check', 'board_snap_mm'), ST.get('draft_check', 'size_margin_mm'), int(ST.get('draft_check', 'max_qty'))
     st = stocked(price_book_path or TEMPLATE_BOOK)     # no price book on the product: the form prices from its template month
+    for fam, ts in stocked(TEMPLATE_BOOK).items():    # a price list without boards of a kind (only an exchange rate, or only
+        st.setdefault(fam, ts)                        # hardware: S2, 16 Dec 2026) keeps the form's own stocked thicknesses
     size = b.get('size') or {}
     carton = b.get('carton') or {}                  # packing parts (pallet skids) run under the carton, which is larger than the product
     biggest = max([_num(size.get(k)) or 0 for k in ('W', 'D', 'H')] + [_num(carton.get(k)) or 0 for k in ('L', 'W', 'H')] + [0])

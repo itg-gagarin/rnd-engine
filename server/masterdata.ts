@@ -61,6 +61,16 @@ function csvRows(text: string): string[][] {
 
 /** {code, name} rows from a supplier list. A header row naming the code and name columns is used when present
  *  (code / kode / supplier code; name / nama / supplier); otherwise column 1 = code and column 2 = name. */
+/** Rows of strings from an Excel (.xlsx: the first sheet) or CSV file, empty rows dropped (price lists, S2). */
+export function tableRows(bytes: Buffer, fileName: string): string[][] {
+  const lower = fileName.toLowerCase();
+  let rows: string[][];
+  if (lower.endsWith('.xlsx')) rows = xlsxRows(bytes);
+  else if (lower.endsWith('.csv') || lower.endsWith('.txt')) rows = csvRows(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+  else throw new HttpError(400, 'Upload the price list as Excel (.xlsx) or CSV.');
+  return rows.filter((r) => r.some((x) => x));
+}
+
 export function parseSuppliers(bytes: Buffer, fileName: string): Supplier[] {
   const lower = fileName.toLowerCase();
   let rows: string[][];

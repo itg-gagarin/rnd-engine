@@ -90,6 +90,8 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     job_path = os.path.abspath(job_path); base = os.path.dirname(job_path)
     J = _load(job_path)
     out = _rel(base, J.get('out', 'out')); work = os.path.join(out, 'work'); os.makedirs(work, exist_ok=True)
+    from . import pricing as PR                      # S2: product price book, else the master price list; the month's IDR/USD on top
+    pb_path, pb_used = PR.book_for(J.get('price_book'), work)
     lines = []
 
     def log(msg):
@@ -223,7 +225,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         S['draft'] = dict(by='file', patterns=(bom['drafted_from'] or {}).get('patterns') or [], parts=len(bom['parts']))
         if not bom.get('draft_checked'):                 # the same step 5c as when the agents drafted it (16 Dec 2026: a saved draft
             from . import draft_check as DC              # skipped it, so its boards were never set to stocked thicknesses)
-            bom, dc = DC.check(bom, _std(J.get('price_book')), apply_rules=J.get('rnd_sizing', True) is not False and ST.get('llm', 'draft_mode') != 'as_drawn')
+            bom, dc = DC.check(bom, pb_path, apply_rules=J.get('rnd_sizing', True) is not False and ST.get('llm', 'draft_mode') != 'as_drawn')
             S['questions'] = (S.get('questions') or []) + dc['questions']
             done('5c check the draft (code)', fixed=len(dc['fixed']), not_costed=len(dc['not_costed']))
         if views and segs and ST.get('register', 'on'):
@@ -249,7 +251,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         # step 5c (code, D-29): only values the MBF can cost go into it; the rest is asked to R&D
         from . import draft_check as DC
         mark('5c check the draft (code)')
-        bom, dc = DC.check(bom, _std(J.get('price_book')), apply_rules=J.get('rnd_sizing', True) is not False and ST.get('llm', 'draft_mode') != 'as_drawn')
+        bom, dc = DC.check(bom, pb_path, apply_rules=J.get('rnd_sizing', True) is not False and ST.get('llm', 'draft_mode') != 'as_drawn')
         json.dump(dc, open(os.path.join(out, 'draft_check.json'), 'w'), indent=1, default=str)
         bom['draft_checked'] = True
         json.dump(bom, open(os.path.join(out, 'parts_checked.json'), 'w'), indent=1, default=str)
@@ -277,7 +279,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     if bom is None: raise SystemExit('product.json has no "bom" (parts file) and no "key_numbers": write one first (docs/engine/READER_GUIDE.md), or run with --until 0 to list the notes.')
     if S.get('draft'):                                   # S1 (16 Dec 2026): an AI draft gets finishing it left out; unpriced hardware is asked
         from . import finish as FIN
-        fq = FIN.assign(bom) + FIN.unpriced_hardware(bom)
+        fq = FIN.assign(bom)
         S['questions'] = (S.get('questions') or []) + fq
         done('5d finishing (code)', assemblies=sum(1 for p in bom['parts'] if p.get('role') == 'assembly' and p.get('fin')),
              members=sum(1 for p in bom['parts'] if p.get('fin_member')), questions=len(fq))
@@ -422,7 +424,10 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         S['llm'] = {k: llm.get(k) for k in ('status', 'model', 'n_changes', 'n_questions', 'applied_n', 'note')}
     json.dump(final, open(os.path.join(out, 'bom_final.json'), 'w'), indent=1, default=str)
     xl = os.path.join(out, 'MBF_costing.xlsx')
-    rc = MBF.build(final, xl, price_book=_std(J.get('price_book')))
+    priced, unpriced = PR.price_hardware(final, pb_path)            # hardware lines without a price, from the price list
+    if unpriced: S['questions'] = (S.get('questions') or []) + [f"{len(unpriced)} hardware lines have no price and cost 0: {', '.join(map(str, unpriced[:12]))}. Add them to the price list on the Master data page."]
+    S['pricing'] = dict(pb_used, hardware_priced=len(priced), hardware_unpriced=len(unpriced))
+    rc = MBF.build(final, xl, price_book=pb_path)
     totals = read_totals(xl) if os.path.exists(xl) else {}
     if os.path.exists(xl):      # the as-drawn sheet is added with openpyxl, which drops cached values: recalculate again
         AD.write_sheet(xl, final)

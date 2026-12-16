@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { db } from '../../server/db.js';
 import { parseSuppliers } from '../../server/masterdata.js';
+import { priceNumber } from '../../server/pricing.js';
 import { addUser, call, closeDb, cookieFor, resetDb, upload } from '../helpers.js';
 
 beforeEach(resetDb);
@@ -107,6 +108,29 @@ describe('standards and master data', () => {
     expect(pv.buyer_tables).toContain('buyer_XYZ.json');
     expect((await call('DELETE', `/api/standards/${a.data.file.id}`, { cookie: cookieFor(await addUser('engineer')) })).status).toBe(403);
     expect((await call('GET', `/api/standards/${ref.data.file.id}`, { cookie: c })).data.file_name).toBe('Costing standard.pdf');
+  });
+
+  it('prices (S2): a price list from the template becomes the master price book; the exchange rate is one rate by month', async () => {
+    expect(priceNumber('26,755')).toBe(26755); expect(priceNumber('26.755,50')).toBe(26755.5); expect(priceNumber('4.5')).toBe(4.5); expect(priceNumber('')).toBeNull();
+    const c = cookieFor(await addUser('admin'));
+    expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'fx', fx: '900', month: '2026-12' } })).status).toBe(400);
+    expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'fx', fx: '16,000', month: 'Dec' } })).status).toBe(400);
+    const fx = await call('POST', '/api/standards', { cookie: c, body: { kind: 'fx', fx: '16,000', month: '2026-12' } });
+    expect(fx.data.file).toMatchObject({ target_path: 'pricing_fx.json' });
+    const csv = ['Category,Item,Unit,Currency,Price,Notes', 'Panel,MDF Karet / Local CARB P2 NON FSC T= 6,IDR/lbr,IDR,"81,000",', 'Panel,Not a form item,IDR/lbr,IDR,1,',
+                 'Kayu,MAHONI NON FSC,USD/m3,USD,400,', ...'ABCDE'.split('').map((f, i) => `Finishing,NC Stn 4-Stp High - ${f},USD/m2,USD,${5 - i},`),
+                 'Finishing,ME - A,USD/m2,USD,3,', 'Hardware,drawer handle,IDR/pc,IDR,26250,', 'Hardware,hanger bolt,IDR/pc,IDR,,', 'Chairs,x,,,1,'].join('\n');
+    expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'price_list', file_name: 'prices.csv', content_base64: b64(csv) } })).status).toBe(400);   // no month
+    const up = await call('POST', '/api/standards', { cookie: c, body: { kind: 'price_list', file_name: 'prices.csv', month: '2026-12', content_base64: b64(csv) } });
+    expect(up.status).toBe(201); expect(up.data.file.target_path).toBe('price_books/master.json');
+    const row = (await call('GET', '/api/standards', { cookie: c })).data.uploads.find((x: any) => x.kind === 'price_list');
+    expect(row.meta).toMatchObject({ month: '2026-12', fx: '16000', items: '3', finishing_systems: '1', hardware: '1', without_price: '1' });
+    expect(row.meta.warnings).toMatch(/not in the MBF form.*Not a form item/); expect(row.meta.warnings).toMatch(/ME: not every face/); expect(row.meta.warnings).toMatch(/1 rows could not be read/);
+    const book = JSON.parse(Buffer.from((await call('GET', `/api/standards/${up.data.file.id}`, { cookie: c })).data.content_base64, 'base64').toString());
+    expect(book).toMatchObject({ month: '2026-12-01', fx: 16000, finishing: { 'NC Stn 4-Stp High': [5, 4, 3, 2, 1] }, hardware: { 'drawer handle': { value: 26250 } } });
+    expect(book.items['MDF Karet / Local CARB P2 NON FSC T= 6'].value).toBe(81000);
+    const pv = (await call('POST', '/api/studio/preview', { cookie: c, body: { file_name: 'x.dwg' } })).data;
+    expect(pv.price_books).not.toContain('price_books/master.json');
   });
 
   it('supplier master data: Excel, CSV or JSON; the newest list fills the dropdown; a product takes a supplier from it or none', async () => {

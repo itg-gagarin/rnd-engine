@@ -459,3 +459,31 @@ class FinishingForAnAIDraft(unittest.TestCase):
                         dict(id='P2', role='rail', name='rail', mat='M', T=18, W=40, L=500, qty=1, visible=False)], layout=dict(top_T=26, feet_H=399), size=dict(H=610))
         found = [f for f in checks.r2_material(b, dict(rules=R)) if f.code == 'B4']
         self.assertEqual([(f.part, f.change) for f in found], [('P2', {'mat': 'MX'})])
+
+
+class PricesForACosting(unittest.TestCase):
+    """S2 (16 Dec 2026): the product's price book, else the uploaded master price list; the month's IDR/USD rate on top;
+    hardware lines without a price are priced from the list by name."""
+    def test_the_price_book_and_the_rate_used(self):
+        import tempfile
+        from ladder import pricing as PR
+        std, work = tempfile.mkdtemp(), tempfile.mkdtemp()
+        self.assertEqual(PR.book_for(None, work, std), (None, {'price_book': "the form's own month", 'fx': None}))
+        json.dump(dict(fx=16000, month='2026-12'), open(os.path.join(std, 'pricing_fx.json'), 'w'))
+        path, used = PR.book_for(None, work, std)                               # no price list: the form's prices at this rate
+        b = json.load(open(path))
+        self.assertEqual((b['fx'], b['month'], b['items']), (16000.0, '2026-12-01', {})); self.assertEqual(used['fx'], {'idr_per_usd': 16000.0, 'month': '2026-12'})
+        os.makedirs(os.path.join(std, 'price_books'))
+        json.dump(dict(name='master', month='2026-11-01', costing_date='2026-11-01', fx=17500, items={'X': {'value': 1}}, finishing={},
+                       hardware={'drawer handle': {'value': 26250, 'unit': 'IDR/pc'}, 'hanger bolt': {'value': 3500}, 'bolt': {'value': 1}}),
+                  open(os.path.join(std, 'price_books', 'master.json'), 'w'))
+        path, used = PR.book_for(None, work, std)
+        b = json.load(open(path))
+        self.assertEqual((b['fx'], b['month'], used['price_book']), (16000.0, '2026-11-01', 'price_books/master.json'))
+        own = os.path.join(std, 'price_books', 'own.json'); json.dump(dict(name='own', month='2025-04-01', costing_date='2025-04-01', fx=15000, items={}), open(own, 'w'))
+        self.assertEqual(PR.book_for('price_books/own.json', tempfile.mkdtemp(), std)[1]['price_book'], 'price_books/own.json')   # the product's own wins
+        bom = dict(hardware=[['Drawer handle A4238', 1, None, 'drawn'], ['Hanger bolt M8 x 2"', 12, None, 'drawn'], ['Plat connector', 2, None, ''],
+                             ['Adjustable leveler M6', 4, 1500, 'R&D']])
+        priced, unpriced = PR.price_hardware(bom, path)
+        self.assertEqual([h[2] for h in bom['hardware']], [26250, 3500, None, 1500])      # the longest matching name wins (not 'bolt')
+        self.assertEqual(unpriced, ['Plat connector']); self.assertIn('price list: hanger bolt', bom['hardware'][1][3])

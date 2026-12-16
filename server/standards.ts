@@ -27,8 +27,11 @@ import { db, tx } from './db.js';
 import { HttpError } from './http.js';
 import type { User } from './auth.js';
 import { parseSuppliers, type Supplier } from './masterdata.js';
+import { parsePriceList, validFx, validMonth } from './pricing.js';
 
 export const STANDARD_KINDS = {
+  price_list: 'Price list (boards, veneer, solid wood, finishing, hardware; Excel or CSV from the template): used by every costing',
+  fx: 'Exchange rate (IDR per 1 USD for a month): used by every costing',
   house_rules: 'House rules (construction values: spares, offsets, klos)',
   buyer_table: "Buyer table (a buyer's habits and prices)",
   price_book: 'Price book (material and labour prices)',
@@ -44,6 +47,8 @@ const SAFE = /^[A-Za-z0-9][A-Za-z0-9_. ()-]{0,100}$/;
 function targetFor(kind: StdKind, fileName: string): string | null {
   const base = fileName.replace(/\s+/g, '_');
   switch (kind) {
+    case 'price_list': return 'price_books/master.json';
+    case 'fx': return 'pricing_fx.json';
     case 'house_rules': return 'house_rules.json';
     case 'buyer_table':
       if (!/^(buyer|collection)_[A-Za-z0-9_-]+\.json$/.test(base)) throw new HttpError(400, 'Name a buyer table buyer_<NAME>.json or collection_<NAME>.json.');
@@ -60,7 +65,7 @@ export async function standardChoices() {
   const up = r.rows.map((x) => x.target_path as string);
   return {
     buyer_tables: [...new Set([...BUYER_TABLES, ...up.filter((t) => !t.startsWith('price_books/'))])],
-    price_books: [...new Set([...PRICE_BOOKS, ...up.filter((t) => t.startsWith('price_books/'))])],
+    price_books: [...new Set([...PRICE_BOOKS, ...up.filter((t) => t.startsWith('price_books/') && t !== 'price_books/master.json')])],   // the master list applies by itself
     suppliers: await suppliers(),
   };
 }
@@ -87,15 +92,28 @@ export async function listStandards() {
 export async function uploadStandard(actor: User, body: Record<string, unknown>) {
   const kind = body.kind as StdKind;
   if (!(kind in STANDARD_KINDS)) throw new HttpError(400, `Kind must be one of: ${Object.keys(STANDARD_KINDS).join(', ')}.`);
-  const fileName = typeof body.file_name === 'string' ? body.file_name.split(/[\\/]/).pop()!.trim() : '';
+  let fileName = typeof body.file_name === 'string' ? body.file_name.split(/[\\/]/).pop()!.trim() : '';
+  if (kind === 'fx') {                                    // no file: the rate and its month, kept as a small JSON file
+    const fx = validFx(body.fx), month = validMonth(body.month);
+    fileName = `IDR per USD ${month}`;
+    body.content_base64 = Buffer.from(JSON.stringify({ fx, month })).toString('base64');
+  }
   if (!SAFE.test(fileName)) throw new HttpError(400, 'Give the file a plain name (letters, numbers, - _ . and spaces).');
   if (typeof body.content_base64 !== 'string') throw new HttpError(400, 'The file content is missing.');
-  const bytes = Buffer.from(body.content_base64, 'base64');
+  let bytes = Buffer.from(body.content_base64, 'base64');
   if (!bytes.length) throw new HttpError(400, 'The file is empty.');
   if (bytes.length > MAX_BYTES) throw new HttpError(413, 'Files up to 3 MB.');
   const target = targetFor(kind, fileName);
   const meta: Record<string, unknown> = {};
-  if (kind === 'supplier') {
+  if (kind === 'fx') {
+    const v = JSON.parse(bytes.toString('utf8')); meta.fx = String(v.fx); meta.month = v.month;
+  } else if (kind === 'price_list') {                   // the upload becomes the engine's price book (the file kept is that JSON)
+    const month = validMonth(body.month);
+    const fx = body.fx != null && body.fx !== '' ? validFx(body.fx) : await currentFx();
+    const { book, meta: m } = parsePriceList(bytes, fileName, month, fx);
+    Object.assign(meta, m);
+    bytes = Buffer.from(JSON.stringify(book, null, 1));
+  } else if (kind === 'supplier') {
     const list = parseSuppliers(bytes, fileName);
     meta.suppliers = list;
     meta.count = String(list.length);
@@ -122,6 +140,12 @@ export async function uploadStandard(actor: User, body: Record<string, unknown>)
     await audit(c, { actor: actor.id, action: 'standard.upload', entity: 'standard_file', entityId: r.id, after: { kind, file_name: fileName, target, meta } });
     return r;
   });
+}
+
+/** The newest exchange rate set on the Master data page (17,500 = the MBF form's own when none is set). */
+export async function currentFx(): Promise<number> {
+  const r = await db().query("SELECT meta FROM standard_file WHERE kind = 'fx' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1");
+  return Number(r.rows[0]?.meta?.fx) || 17500;
 }
 
 export async function deleteStandard(actor: User, id: number) {

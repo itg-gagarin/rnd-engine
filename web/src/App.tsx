@@ -53,7 +53,7 @@ export function App() {
     ['/', 'Costing studio', 'Drop a drawing, get the breakdown and the costing', LayoutGrid, true],
     ['/library', 'Costings', 'Every costing and its files', FolderOpen, true],
     ['/compare', 'Compare', 'Engine result vs a manual costing: where it went wrong', GitCompareArrows, true],
-    ['/standards', 'Standards', 'Upload buyer tables, price books, rules and known products', BookOpen, true],
+    ['/standards', 'Master data', 'Prices, exchange rate, rules, known products and supplier list', BookOpen, true],
     ['/usage', 'Token usage', 'AI tokens and USD per agent, costing and day', Bot, can('usage.view')],
     ['/tuning', 'Engine settings', "Thresholds that decide when the engine trusts, flags or blocks", SlidersHorizontal, can('tuning.edit')],
     ['/people', 'People', 'Who can log in, and their role', UsersIcon, can('users.view')],

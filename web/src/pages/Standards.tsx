@@ -1,5 +1,6 @@
-// Standards and master data (owner's request 9 Dec 2026, D-24): upload what the engine and the agents use. The newest upload
-// of a file replaces the built-in copy from the next costing on; reference documents are kept for people.
+// Master data (was 'Standards'; owner's requests 9 and 16 Dec 2026, D-24, S2): prices (a price list from the template and the
+// month's IDR per USD rate, used by every costing) and the other files the engine and the agents use. The newest upload of a
+// file replaces the built-in copy from the next costing on; reference documents are kept for people.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Download, FileUp, Trash2 } from 'lucide-react';
 import { api, type Me } from '../api';
@@ -26,6 +27,77 @@ const HOW: Record<string, string> = {
 const toB64 = (f: File) => new Promise<string>((ok, bad) => {
   const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => bad(r.error); r.readAsDataURL(f);
 });
+
+const month0 = () => new Date().toISOString().slice(0, 7);
+
+/** The prices every costing uses: the price list (from the template) and the month's exchange rate (S2). */
+function Prices({ d, edit, reload }: { d: L | null; edit: boolean; reload: () => void }) {
+  const list = d?.uploads.find((u) => u.kind === 'price_list' && u.in_use);
+  const fx = d?.uploads.find((u) => u.kind === 'fx' && u.in_use);
+  const [file, setFile] = useState<File | null>(null);
+  const [month, setMonth] = useState(month0()); const [rate, setRate] = useState(''); const [rateMonth, setRateMonth] = useState(month0());
+  const [msg, setMsg] = useState(''); const [error, setError] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const send = async (body: Record<string, unknown>, done: string) => {
+    setError(''); setMsg('Saving…');
+    try { await api('/standards', { method: 'POST', body }); setMsg(done); reload(); } catch (e) { setError((e as Error).message); setMsg(''); }
+  };
+  const uploadList = async () => {
+    if (!file) return;
+    await send({ kind: 'price_list', file_name: file.name, content_base64: await toB64(file), month }, `${file.name}: used by every costing from the next one on.`);
+    setFile(null);
+  };
+  // the price list in use, back as the same one-sheet CSV (edit it in Excel and upload it again)
+  const downloadCurrent = async () => {
+    if (!list) return;
+    const r = await api<{ content_base64: string }>(`/standards/${list.id}`);
+    const b = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(r.content_base64), (c) => c.charCodeAt(0))));
+    const q = (x: unknown) => `"${String(x ?? '').replace(/"/g, '""')}"`;
+    const rows: unknown[][] = [['Category', 'Item', 'Unit', 'Currency', 'Price', 'Notes']];
+    for (const [k, v] of Object.entries<any>(b.items || {})) rows.push([/^(MAHONI|PINUS|KARET|RED OAK|SUNGKAI|JATI|MINDI|THERMO|AKASIA|MANGO|GMELINA|WALNUT|WHITE ASH|BALSA|SENGON NON|MIXWOOD|OAK EUROPEAN)/i.test(k) && /m3/i.test(v.unit) ? 'Kayu' : /m2/i.test(v.unit) ? 'Veneer' : 'Panel', k, v.unit, '', v.value, v.src]);
+    for (const [k, v] of Object.entries<any>(b.finishing || {})) (v as number[]).forEach((x, i) => rows.push(['Finishing', `${k} - ${'ABCDE'[i]}`, 'USD/m2', 'USD', x, '']));
+    for (const [k, v] of Object.entries<any>(b.hardware || {})) rows.push(['Hardware', k, v.unit, 'IDR', v.value, v.src]);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(',')).join('\n')], { type: 'text/csv' }));
+    a.download = `price list ${list.meta.month || ''}.csv`; a.click();
+  };
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <Card>
+        <CardHeader><CardTitle>Price list</CardTitle>
+          <CardDescription>Boards, veneer, solid wood, finishing and hardware. Used by every costing; rows without a price keep the form's own price.</CardDescription></CardHeader>
+        <CardContent className="grid gap-3 text-sm">
+          {list ? <div className="rounded-xl bg-secondary p-3"><b>{list.file_name}</b> · {list.meta.month}<div className="text-xs text-muted-foreground">
+              {list.meta.items} boards, veneer and wood · {list.meta.finishing_systems} finishing systems · {list.meta.hardware} hardware items · uploaded {new Date(list.created_at).toLocaleDateString()} by {list.uploaded_by}</div>
+              {list.meta.warnings && <div className="mt-1 text-xs text-amber-700">{list.meta.warnings}</div>}</div>
+            : <p className="!m-0 text-muted-foreground">None uploaded: costings use the MBF form's own prices, and hardware costs 0.</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" asChild><a href="/price_list_template.csv" download><Download />Template (every item the form prices)</a></Button>
+            {list && <Button variant="outline" size="sm" onClick={() => downloadCurrent().catch((e) => setError(e.message))}><Download />Current list</Button>}</div>
+          {edit && <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+            <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">File (Excel or CSV, one sheet)
+              <div className="flex min-w-0 items-center gap-2"><Button variant="outline" size="sm" className="shrink-0" onClick={() => input.current?.click()}><FileUp />{file ? 'Change' : 'Choose'}</Button>
+                <span className="min-w-0 truncate text-sm text-foreground">{file?.name || <span className="text-muted-foreground">no file chosen</span>}</span></div>
+              <input ref={input} type="file" hidden accept=".xlsx,.csv" onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} /></div>
+            <label className="grid gap-1 !text-xs">Prices of month<Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
+            <Button onClick={uploadList} disabled={!file}><FileUp />Upload</Button></div>}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Exchange rate</CardTitle><CardDescription>IDR per 1 USD for a month: one rate for every product, applied on top of the price list.</CardDescription></CardHeader>
+        <CardContent className="grid gap-3 text-sm">
+          {fx ? <div className="rounded-xl bg-secondary p-3"><b className="text-[20px]">{Number(fx.meta.fx).toLocaleString()} IDR</b> per USD · {fx.meta.month}
+              <div className="text-xs text-muted-foreground">set {new Date(fx.created_at).toLocaleDateString()} by {fx.uploaded_by}</div></div>
+            : <p className="!m-0 text-muted-foreground">None set: costings use the MBF form's own rate (17,500).</p>}
+          {edit && <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <label className="grid gap-1 !text-xs">IDR per USD<Input inputMode="numeric" placeholder="e.g. 16000" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
+            <label className="grid gap-1 !text-xs">Month<Input type="month" value={rateMonth} onChange={(e) => setRateMonth(e.target.value)} /></label>
+            <Button onClick={() => send({ kind: 'fx', fx: rate, month: rateMonth }, `${rate} IDR per USD is used from the next costing on.`).then(() => setRate(''))} disabled={!rate}>Save rate</Button></div>}
+          {msg && <span className="text-sm text-muted-foreground">{msg}</span>}{error && <span className="text-sm text-destructive">{error}</span>}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 export function Standards({ me }: { me: Me }) {
   const [d, setD] = useState<L | null>(null);
@@ -57,9 +129,10 @@ export function Standards({ me }: { me: Me }) {
 
   return (
     <div className="grid gap-5">
+      <Prices d={d} edit={edit} reload={load} />
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader><CardTitle>Upload a standard or master data</CardTitle>
+          <CardHeader><CardTitle>Other master data</CardTitle>
             <CardDescription>The newest upload is used from the next costing.</CardDescription></CardHeader>
           <CardContent className="grid gap-3">
             {edit ? (
@@ -68,7 +141,7 @@ export function Standards({ me }: { me: Me }) {
                 <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">What is it
                   <Select value={kind} onValueChange={setKind}>
                     <SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
-                    <SelectContent>{Object.entries(d?.kinds || {}).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
+                    <SelectContent>{Object.entries(d?.kinds || {}).filter(([k]) => k !== 'price_list' && k !== 'fx').map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
                 <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">File
                   <div className="flex min-w-0 items-center gap-3"><Button variant="outline" className="shrink-0" onClick={() => input.current?.click()}><FileUp />{file ? 'Change file' : 'Choose file'}</Button>
                     <span className="min-w-0 truncate text-sm text-foreground">{file?.name || <span className="text-muted-foreground">no file chosen</span>}</span></div>

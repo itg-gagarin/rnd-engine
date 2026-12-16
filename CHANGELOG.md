@@ -1,6 +1,15 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.21, 16 Dec 2026: Master data and prices
+- **"Standards" is now "Master data"** in the menu. Its new Prices section holds:
+  - **Price list**: download the template (every board, veneer, solid wood and finishing rate the costing form prices, plus hardware rows to fill in), change prices in Excel, upload it with its month. It is used by every costing; rows without a price keep the form's own price; items the form does not know are reported. "Current list" downloads what is in use, ready to edit again.
+  - **Exchange rate**: one IDR per USD rate for a month, used by every costing on top of the price list.
+- **Hardware lines are priced from the price list by name** (a line takes the price of the list item whose words it contains). A line still without a price is asked to R&D.
+- Every costing records which price list and rate it used.
+- Fixed: a price list holding no boards (only hardware or only a rate) left AI-drafted boards at drawn thicknesses the form cannot price.
+- Tested without any AI call on NI2's run 31 (local price list with NI2's hardware, 16,000 IDR/USD): 35.04 -> 79.17 USD selling price, 0 formula errors.
+
 ## 1.20, 16 Dec 2026: finishing in AI costings, one general standard
 - **AI costings now cost finishing**: each assembly's finishing box is measured from its drawn parts and given a finishing code by the general rulebook when the AI gives none; R&D is asked to confirm the codes and the finishing system. NI2 had costed 0 for finishing.
 - **Solid legs and frames stay mahogany**: a part the AI did not mark hidden is no longer costed as mixwood.

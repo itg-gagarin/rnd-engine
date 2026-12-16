@@ -1,6 +1,12 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.23, 16 Dec 2026: Engine settings saved as you change them
+- **Engine settings has its own side menu** with five groups (AI agents & budget, Reading the drawing, Costing, Rules, Quality checks), a search box and a "Saved changes" history. Rows are compact: name, what it does, its safe range, and the value.
+- **A change is saved at once** (no "Propose change"): numbers and text when you leave the field or press Enter, on/off and choices immediately. A value outside its safe range is refused with the reason. A "changed" tag marks values that differ from the engine's default.
+- **After each save the worker runs the regression check** on the stored products and the page shows how many differences it found (the full report is in "Saved changes").
+- The page now shows the live values (the repository file with the saves on top); before, without GitHub connected it showed the engine defaults instead of the values in use.
+
 ## 1.22, 16 Dec 2026: one page per product; editable cost factors; hardware in the breakdown
 - **Each product has one page** with a top bar: **Dashboard** (latest costing: material, selling price, vs drawing, vs R&D, AI spent; every costing and every comparison), **Costing** (the breakdown, redraw and costing of a run), **Compare with R&D** (upload R&D's workbook here and see where the engine differs), **Runs & files** (details, input files, runs). Dropping a drawing opens the new product's page.
 - The separate **Costings** and **Compare** menu items are gone (the Costing studio page lists every product); old links open the right tab.

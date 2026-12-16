@@ -7,6 +7,7 @@ from contextlib import redirect_stdout
 URL = os.environ.get('TEST_DATABASE_URL', '')
 HERE = os.path.dirname(os.path.abspath(__file__))
 MIGRATIONS = os.path.join(HERE, '..', '..', 'db', 'migrations')
+ENGINE = os.path.dirname(HERE)
 SYN = os.path.join(HERE, '..', 'products', '_example_synthetic')
 PART = 3 * 1024 * 1024
 
@@ -225,3 +226,34 @@ class WorkerTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(usable(), 'needs TEST_DATABASE_URL (a PostgreSQL database whose name ends in _test)')
+class SettingsRegressionTest(unittest.TestCase):
+    setUp, tearDown = WorkerTest.setUp, WorkerTest.tearDown      # the same fresh database, not the same tests
+    """S4 (16 Dec 2026): a settings save on the platform queues the regression check; the worker runs the newest one with the
+    saved file written into engine/standards, records the result, and marks older waiting saves as superseded."""
+    def test_the_newest_save_is_checked_with_its_settings_and_older_ones_superseded(self):
+        from unittest import mock
+        add = lambda: self.c.execute("""INSERT INTO tuning_proposal (changes, reason, status, file_text, regress_status, created_by, updated_by)
+                                        VALUES ('{}', 'x', 'applied', '{}', 'queued', %s, %s) RETURNING id""", (self.uid, self.uid)).fetchone()[0]
+        old, new = add(), add()
+        live = json.dumps({'habits': {'min_products': 3}}).encode()
+        self.c.execute("""INSERT INTO standard_file (kind, file_name, target_path, meta, content, size_bytes, sha256, created_by, updated_by)
+                          VALUES ('settings', 'engine_settings.json', 'engine_settings.json', '{}', %s, %s, 'x', %s, %s)""", (live, len(live), self.uid, self.uid))
+        seen = {}
+        def fake_run(cmd, cwd=None, **kw):                 # the real check takes minutes: record what it would read instead
+            seen['settings'] = json.load(open(os.path.join(cwd, 'standards', 'engine_settings.json')))
+            seen['key'] = 'ANTHROPIC_API_KEY' in kw.get('env', {})
+            return mock.Mock(returncode=0, stdout='NI1\n   - selling 88.1 -> 90.2\n\n1 difference(s) in total.\n', stderr='')
+        repo_file = open(os.path.join(ENGINE, 'standards', 'engine_settings.json')).read()
+        with mock.patch.object(self.W.subprocess, 'run', side_effect=fake_run):
+            pid = self.W.claim_regress(self.c)
+            self.assertEqual(pid, new)
+            st, res = self.W.run_regress(self.c, pid)
+        self.assertEqual((st, res['differences'], seen['settings'], seen['key']), ('done', 1, {'habits': {'min_products': 3}}, False))
+        self.assertEqual(open(os.path.join(ENGINE, 'standards', 'engine_settings.json')).read(), repo_file)   # the repository file is put back
+        rows = dict(self.c.execute('SELECT id, regress_status FROM tuning_proposal').fetchall())
+        self.assertEqual(rows, {old: 'done', new: 'done'})
+        self.assertIn('superseded', json.dumps(self.c.execute('SELECT regress_result FROM tuning_proposal WHERE id = %s', (old,)).fetchone()[0]))
+        self.assertIsNone(self.W.claim_regress(self.c))

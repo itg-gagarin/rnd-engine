@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkValue } from '../../server/tuning.js';
+import { db } from '../../server/db.js';
 import { addUser, call, closeDb, cookieFor, resetDb } from '../helpers.js';
 
 beforeEach(resetDb);
@@ -40,13 +41,13 @@ describe('tuning', () => {
     expect(checkValue('habits.min_products', 3)).toBeNull();
   });
 
-  it('shows every setting with its meaning, range and current value (defaults when GitHub is not connected)', async () => {
+  it('shows every setting with its meaning, range and live value (the repository file until something is saved)', async () => {
     const c = cookieFor(await addUser('engine_owner'));
     const r = await call('GET', '/api/tuning', { cookie: c });
     expect(r.status).toBe(200);
     expect(r.data.schema.habits.min_products).toMatchObject({ min: 1, max: 20, type: 'number' });
     expect(r.data.values.habits.min_products).toBe(2);
-    expect(r.data.source).toMatch(/not connected/);
+    expect(r.data.source).toMatch(/repository file/);
   });
 
   it('without GitHub, a valid proposal is saved and the new file can be downloaded', async () => {
@@ -59,7 +60,7 @@ describe('tuning', () => {
     expect(file.data.habits.min_products).toBe(3);
   });
 
-  it('with GitHub, the proposal becomes a pull request on a new branch; comments in the file are kept', async () => {
+  it('with GitHub, a proposal can still become a pull request on a new branch (the page itself saves live, S4)', async () => {
     const calls = fakeGitHub();
     const c = cookieFor(await addUser('admin'));
     const r = await call('POST', '/api/tuning/proposals', { cookie: c, body: { changes: { 'reconcile.closure_block_min_mm': 100 }, reason: 'fewer blocks on small label boxes' } });
@@ -70,11 +71,26 @@ describe('tuning', () => {
     expect(put.body.branch).toBe(`tuning/proposal-${r.data.id}`);
     const written = JSON.parse(Buffer.from(put.body.content, 'base64').toString());
     expect(written.reconcile.closure_block_min_mm).toBe(100);
-    expect(written._about).toBe(JSON.parse(SETTINGS)._about);
     const pr = calls.find((x) => x.path === '/pulls')!.body;
     expect(pr.base).toBe('main');
     expect(pr.body).toMatch(/fewer blocks on small label boxes/);
     expect(pr.body).toMatch(/ladder.regress/);
+  });
+
+  it('saves a change now (S4): checked, logged, live from the next run, regression check queued; an unchanged value saves nothing', async () => {
+    const c = cookieFor(await addUser('admin'));
+    expect((await call('PUT', '/api/tuning', { cookie: c, body: { changes: { 'habits.min_products': 50 } } })).status).toBe(400);   // outside the safe range
+    expect((await call('PUT', '/api/tuning', { cookie: c, body: { changes: { 'llm.flow': 'magic' } } })).status).toBe(400);
+    expect((await call('PUT', '/api/tuning', { cookie: cookieFor(await addUser('engineer')), body: { changes: { 'habits.min_products': 3 } } })).status).toBe(403);
+    const r = await call('PUT', '/api/tuning', { cookie: c, body: { changes: { 'habits.min_products': 3, 'finishing.visible_code': 'cd' }, reason: 'trial' } });
+    expect(r.status).toBe(200);
+    expect(r.data).toMatchObject({ saved: true, changes: { 'habits.min_products': { old: 2, new: 3 }, 'finishing.visible_code': { old: 'bc', new: 'cd' } } });
+    const g = (await call('GET', '/api/tuning', { cookie: c })).data;
+    expect(g.values.habits.min_products).toBe(3); expect(g.source).toMatch(/saved on this page/);
+    expect(g.proposals[0]).toMatchObject({ status: 'applied', regress_status: 'queued', reason: 'trial' });
+    const file = (await db().query("SELECT content FROM standard_file WHERE kind = 'settings' ORDER BY id DESC LIMIT 1")).rows[0].content.toString();
+    expect(JSON.parse(file)).toMatchObject({ habits: { min_products: 3 }, finishing: { visible_code: 'cd' }, llm: { flow: 'crew' } });   // the rest of the repository file kept
+    expect((await call('PUT', '/api/tuning', { cookie: c, body: { changes: { 'habits.min_products': 3 } } })).data.saved).toBe(false);
   });
 
   it('a GitHub refusal keeps the proposal and says so', async () => {

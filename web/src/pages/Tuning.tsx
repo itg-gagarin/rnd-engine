@@ -1,102 +1,169 @@
-// Tuning (slice P7, D-13): change the engine's thresholds within their safe ranges. Nothing changes the engine directly:
-// a pull request is opened for review (or the new file is offered for download when GitHub is not connected).
-import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { useEffect, useState } from 'react';
+// Engine settings (S4, owner 16 Dec 2026: "a side bar within, combine several settings into one so it is more compact, and save
+// my change in real time, not just propose"). A side menu of five groups; each value is saved the moment it is changed (a
+// number or text when you leave the field, an on/off or a choice at once). Every save is checked against the safe range,
+// logged (who, what, why) and followed by the regression check on the stored products, whose result shows here.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Cpu, Calculator, Loader2, Ruler, ScrollText, Search, ShieldCheck } from 'lucide-react';
 import { api } from '../api';
-import { DataTable } from '@/components/ui/data-table';
+import { cn } from '@/lib/utils';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 
 interface Spec { type: 'number' | 'boolean' | 'text'; default: unknown; min: number | null; max: number | null; meaning: string }
-interface Proposal { id: number; changes: Record<string, { old: unknown; new: unknown }>; reason: string; status: string; pr_url: string | null; note: string | null; created_at: string; by: string }
-interface Data { schema: Record<string, Record<string, Spec>>; values: Record<string, Record<string, unknown>>; source: string; proposals: Proposal[] }
+interface Save { id: number; changes: Record<string, { old: unknown; new: unknown }>; reason: string; status: string; pr_url: string | null; created_at: string; by: string;
+  regress_status: 'queued' | 'running' | 'done' | 'failed' | null; regress_result: { differences?: number | null; report?: string[]; note?: string; error?: string } | null; regress_at: string | null }
+interface Data { schema: Record<string, Record<string, Spec>>; values: Record<string, Record<string, unknown>>; source: string; proposals: Save[] }
 
-// plain names for the settings groups
-const GROUP: Record<string, [string, string]> = {
-  ladder: ['Rule passes', 'How often the rules run again while they still find fixes'],
-  checks: ['Checks', 'When a drawn size is trusted or flagged'],
-  reconcile: ['Redraw and reconcile', 'When drawing lines count as explained, and what blocks costing'],
-  hardware: ['Hardware on the drawing', 'Finding bolts and fasteners in the drawing'],
-  conventions: ['Sections and X-boxes', 'Hatched sections and boxes that must be covered by a part'],
-  habits: ['Buyer habits', 'When a buyer layout habit is applied'],
-  score: ['Comparison scoring', 'How engine lines are matched and scored against a manual costing'],
-  measure: ['Measure the AI draft', 'How code moves each drafted part onto the drawn lines and sizes it from them (step 4b)'],
-  llm: ['AI agents', 'Model, effort, token and cost limits, drawing content, resolve rounds'],
-  gate: ['Merge gate', 'How much a change may lower the scores before it is refused'],
+// the engine's sections, combined into five groups (S4)
+const GROUPS = [
+  { key: 'ai', title: 'AI agents & budget', sub: 'Which flow drafts the breakdown, models, turns, and the spend cap per costing', icon: Cpu, sections: ['llm'] },
+  { key: 'drawing', title: 'Reading the drawing', sub: 'Lining up views, measuring the draft, explaining drawn lines, sections and fasteners', icon: Ruler, sections: ['register', 'measure', 'reconcile', 'snap', 'conventions', 'hardware'] },
+  { key: 'costing', title: 'Costing', sub: 'Finishing defaults, the draft check before the MBF, and when a size is trusted', icon: Calculator, sections: ['finishing', 'draft_check', 'checks'] },
+  { key: 'rules', title: 'Rules', sub: 'How often the rules run, and when a habit seen on R&D sheets is used', icon: ScrollText, sections: ['ladder', 'habits'] },
+  { key: 'quality', title: 'Quality checks', sub: 'Scoring against R&D costings and the merge gate', icon: ShieldCheck, sections: ['score', 'gate'] },
+] as const;
+const SECTION: Record<string, string> = {
+  llm: 'AI agents', register: 'Lining up the views', reconcile: 'Redraw and reconcile', measure: 'Measure the AI draft', snap: 'Snap to dimensions', conventions: 'Sections and X-boxes',
+  hardware: 'Fasteners on the drawing', finishing: 'Finishing', draft_check: 'Draft check', checks: 'Checks', ladder: 'Rule passes', habits: 'Habits', score: 'Comparison scoring', gate: 'Merge gate',
 };
-
-// decision numbers (D-12 ...) are for the decision log, not the screen
+const CHOICES: Record<string, string[]> = { 'llm.flow': ['crew', 'revise', 'resolve'], 'llm.draft_mode': ['as_drawn', 'costing'], 'llm.effort': ['low', 'medium', 'high', 'xhigh', 'max'], 'llm.simple_effort': ['low', 'medium', 'high', 'xhigh', 'max'] };
+const human = (k: string) => k.replace(/_/g, ' ').replace(/\bmm\b/, '(mm)').replace(/\busd\b/, '(USD)').replace(/^./, (c) => c.toUpperCase());
 const plain = (t: string) => t.replace(/\s*\((?:[^()]*?[;,]\s*)?D-\d+[^()]*\)/g, '').replace(/[;,]?\s*\bD-\d+\b/g, '');
+const show = (v: unknown) => (typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
 
 export function Tuning() {
   const [d, setD] = useState<Data | null>(null);
-  const [edit, setEdit] = useState<Record<string, string>>({});
+  const [group, setGroup] = useState<(typeof GROUPS)[number]['key']>('ai');
+  const [q, setQ] = useState('');
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [state, setState] = useState<Record<string, 'saving' | 'saved' | string>>({});     // per setting: saving, saved, or the error
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
-  const [msg, setMsg] = useState<{ text: string; url?: string; id?: number } | null>(null);
-  const load = () => api<Data>('/tuning').then(setD).catch((e) => setError(e.message));
-  useEffect(() => { load(); }, []);
-  if (!d) return <section>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
+  const load = useCallback(() => api<Data>('/tuning').then(setD).catch((e) => setError(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+  const pending = d?.proposals.some((p) => p.regress_status === 'queued' || p.regress_status === 'running');
+  useEffect(() => { if (!pending) return; const t = setInterval(load, 8000); return () => clearInterval(t); }, [pending, load]);
+  const timers = useRef<Record<string, number>>({});
 
-  const parse = (spec: Spec, raw: string) => (spec.type === 'number' ? Number(raw) : spec.type === 'boolean' ? raw === 'true' : raw);
-  const changed = Object.entries(edit).filter(([n, raw]) => { const [s, k] = n.split('.'); return parse(d.schema[s][k], raw) !== d.values[s][k]; });
-  const submit = async () => {
-    setError(''); setMsg(null);
+  const save = async (name: string, spec: Spec, raw: unknown) => {
+    const v = spec.type === 'number' ? Number(raw) : raw;
+    if (spec.type === 'number' && (raw === '' || !Number.isFinite(v as number))) { setState((s) => ({ ...s, [name]: 'Give a number.' })); return; }
+    const [sec, key] = name.split('.');
+    if (d && d.values[sec][key] === v) { setState((s) => ({ ...s, [name]: '' })); return; }
+    setState((s) => ({ ...s, [name]: 'saving' }));
     try {
-      const body = { reason, changes: Object.fromEntries(changed.map(([n, raw]) => { const [s, k] = n.split('.'); return [n, parse(d.schema[s][k], raw)]; })) };
-      const r = await api<{ id: number; status: string; pr_url: string | null }>('/tuning/proposals', { method: 'POST', body });
-      setMsg(r.pr_url ? { text: 'Pull request opened. The reviewer runs the regression check before merging.', url: r.pr_url }
-                      : { text: 'Saved. GitHub is not connected: download the new file, commit it on a branch and open a pull request.', id: r.id });
-      setEdit({}); setReason(''); load();
-    } catch (e) { setError((e as Error).message); }
+      await api('/tuning', { method: 'PUT', body: { changes: { [name]: v }, reason: reason.trim() || undefined } });
+      setState((s) => ({ ...s, [name]: 'saved' })); setDraft((x) => { const y = { ...x }; delete y[name]; return y; });
+      window.clearTimeout(timers.current[name]); timers.current[name] = window.setTimeout(() => setState((s) => ({ ...s, [name]: '' })), 2500);
+      load();
+    } catch (e) { setState((s) => ({ ...s, [name]: (e as Error).message })); }
   };
-  const download = async (id: number) => {
-    const res = await fetch(`/api/tuning/proposals/${id}`);
-    const url = URL.createObjectURL(await res.blob());
-    Object.assign(document.createElement('a'), { href: url, download: 'engine_settings.json' }).click();
-  };
+
+  const rows = useMemo(() => {
+    if (!d) return [];
+    const g = GROUPS.find((x) => x.key === group)!;
+    const secs = q ? Object.keys(d.schema) : g.sections.filter((s) => d.schema[s]);
+    return secs.map((s) => ({ s, keys: Object.entries(d.schema[s]).filter(([k, spec]) => !q || `${s} ${k} ${spec.meaning}`.toLowerCase().includes(q.toLowerCase())) }))
+      .filter((x) => x.keys.length);
+  }, [d, group, q]);
+
+  if (!d) return <section>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
+  const last = d.proposals.find((p) => p.status === 'applied');
+  const g = GROUPS.find((x) => x.key === group)!;
 
   return (
-    <section>
-      <p className="muted">Current values from {d.source}. A change becomes a pull request with the new <code>engine/standards/engine_settings.json</code>;
-        it takes effect only after review, the regression check (<code>python -m ladder.regress</code>) and merge.</p>
-      {error && <p className="error">{error}</p>}
-      {msg && <p className="ok">{msg.text} {msg.url && <a href={msg.url} target="_blank" rel="noreferrer">Open the pull request</a>}
-        {msg.id && <button className="link" onClick={() => download(msg.id!)}>Download engine_settings.json</button>}</p>}
-      {Object.entries(d.schema).map(([sec, keys]) => (
-        <CollapsibleCard key={sec} title={GROUP[sec]?.[0] || sec} description={GROUP[sec]?.[1]} meta={`${Object.keys(keys).length} settings${changed.some(([c]) => c.startsWith(sec + '.')) ? ' · changed' : ''}`} defaultOpen={false}>
-          <DataTable rows={Object.entries(keys).map(([k, spec]) => ({ k, spec, n: `${sec}.${k}` }))} rowKey={(r) => r.n} pageSize={20} maxHeight={480}
-            filterPlaceholder="Filter settings" rowClassName={(r) => (changed.some(([c]) => c === r.n) ? 'changed' : undefined)} cols={[
-              { key: 'k', header: 'Setting', sort: (r) => r.k, cell: (r) => <span className="mono">{r.k}</span> },
-              { key: 'meaning', header: 'Meaning', sort: (r) => r.spec.meaning, cell: (r) => plain(r.spec.meaning) },
-              { key: 'range', header: 'Safe range', text: () => '', cell: ({ spec }) => <span className="nowrap">{spec.type === 'number' ? `${spec.min} to ${spec.max}` : spec.type === 'boolean' ? 'true / false' : 'text'}</span> },
-              { key: 'value', header: 'Value', text: (r) => String(d.values[sec][r.k]), cell: ({ k, spec, n }) => {
-                const cur = d.values[sec][k], raw = edit[n] ?? String(cur);
-                return <>{spec.type === 'boolean'
-                  ? <select value={raw} onChange={(e) => setEdit({ ...edit, [n]: e.target.value })}><option>true</option><option>false</option></select>
-                  : <input className="val" type={spec.type === 'number' ? 'number' : 'text'} step="any" value={raw} min={spec.min ?? undefined} max={spec.max ?? undefined}
-                      onChange={(e) => setEdit({ ...edit, [n]: e.target.value })} />}
-                  {changed.some(([c]) => c === n) && <span className="muted"> was {String(cur)}</span>}</>;
-              } },
-            ]} />
-        </CollapsibleCard>
-      ))}
-      <div className="card row sticky">
-        <strong>{changed.length} change{changed.length === 1 ? '' : 's'}</strong>
-        <input className="grow" placeholder="Why? (goes into the pull request and docs/DECISIONS.md)" value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button disabled={!changed.length} onClick={submit}>Propose change</button>
-      </div>
+    <div className="grid gap-4">
+      <Card className="flex flex-wrap items-center gap-x-6 gap-y-2 p-4 text-sm">
+        <span><span className="text-muted-foreground">Live settings:</span> {d.source}</span>
+        {last && <span className="flex items-center gap-1.5"><span className="text-muted-foreground">Regression check after the last save:</span>
+          {last.regress_status === 'done' ? <b>{last.regress_result?.differences ?? '?'} difference{last.regress_result?.differences === 1 ? '' : 's'} on the stored products</b>
+            : last.regress_status === 'failed' ? <b className="text-destructive">could not run</b>
+            : <><Loader2 className="size-3.5 animate-spin" />{last.regress_status === 'running' ? 'running' : 'waiting for the worker'}</>}</span>}
+        <label className="ml-auto flex min-w-[260px] flex-1 items-center gap-2 sm:max-w-[420px] !text-xs">Why (optional, kept in the log)
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. trial: fewer turns for the builder" /></label>
+      </Card>
 
-      <h3>Earlier proposals</h3>
-      <DataTable card rows={d.proposals} rowKey={(p) => p.id} initialSort={{ key: 'id', dir: 'desc' }} maxHeight={420} empty="None yet." cols={[
-        { key: 'id', header: '#', sort: (p) => p.id, cell: (p) => p.id },
-        { key: 'when', header: 'When', sort: (p) => p.created_at, text: () => '', cell: (p) => <span className="nowrap">{new Date(p.created_at).toLocaleString()}</span> },
-        { key: 'by', header: 'By', sort: (p) => p.by, cell: (p) => p.by },
-        { key: 'changes', header: 'Changes', text: (p) => Object.keys(p.changes).join(' '),
-          cell: (p) => <span className="mono">{Object.entries(p.changes).map(([n, c]) => `${n}: ${c.old} → ${c.new}`).join('; ')}</span> },
-        { key: 'why', header: 'Why', sort: (p) => p.reason, cell: (p) => p.reason },
-        { key: 'status', header: 'Status', sort: (p) => p.status, cell: (p) => <>{p.pr_url ? <a href={p.pr_url} target="_blank" rel="noreferrer">pull request</a> : p.status}
-          {p.status !== 'pr_opened' && <button className="link" onClick={() => download(p.id)}>file</button>}
-          {p.note && <div className="muted">{p.note}</div>}</> },
-      ]} />
-    </section>
+      <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <Card className="h-max p-2">
+          <div className="relative m-1 mb-2"><Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a setting" className="pl-8" /></div>
+          <nav className="grid gap-0.5" aria-label="Settings groups">
+            {GROUPS.map((x) => (
+              <button data-shell key={x.key} onClick={() => { setGroup(x.key); setQ(''); }} aria-current={!q && group === x.key ? 'page' : undefined}
+                className={cn('flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm', !q && group === x.key ? 'bg-ink text-white' : 'text-foreground hover:bg-secondary')}>
+                <x.icon className="size-4 shrink-0" /><span className="flex-1">{x.title}</span>
+                <span className={cn('text-xs', !q && group === x.key ? 'text-white/70' : 'text-muted-foreground')}>{x.sections.reduce((n, s) => n + Object.keys(d.schema[s] || {}).length, 0)}</span>
+              </button>
+            ))}
+            <button data-shell onClick={() => { setGroup('history' as any); setQ(''); }} aria-current={group === ('history' as any) ? 'page' : undefined}
+              className={cn('mt-1 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm', group === ('history' as any) ? 'bg-ink text-white' : 'text-foreground hover:bg-secondary')}>
+              <Check className="size-4" /><span className="flex-1">Saved changes</span><span className="text-xs opacity-70">{d.proposals.length}</span></button>
+          </nav>
+        </Card>
+
+        {group === ('history' as any) && !q ? <History saves={d.proposals} /> : (
+          <Card className="p-0">
+            <div className="border-b border-border px-5 py-4"><h3 className="!m-0 text-[17px] font-semibold">{q ? `Settings matching "${q}"` : g.title}</h3>
+              {!q && <p className="!m-0 text-sm text-muted-foreground">{g.sub}. Each change is saved at once and used from the next costing.</p>}</div>
+            {!rows.length && <p className="p-5 text-sm text-muted-foreground">No setting matches.</p>}
+            {rows.map(({ s, keys }) => (
+              <div key={s}>
+                <div className="bg-secondary/60 px-5 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{SECTION[s] || s}</div>
+                {keys.map(([k, spec]) => {
+                  const name = `${s}.${k}`; const cur = d.values[s][k]; const st = state[name];
+                  const changedFromDefault = cur !== spec.default;
+                  return (
+                    <div key={k} className="grid gap-2 border-b border-border/70 px-5 py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-center">
+                      <div className="min-w-0"><div className="text-sm font-medium">{human(k)}{changedFromDefault && <span className="ml-2 rounded bg-[#e9efe7] px-1.5 py-0.5 text-[10px] font-semibold text-primary" title={`engine default: ${show(spec.default)}`}>changed</span>}</div>
+                        <div className="text-xs leading-snug text-muted-foreground">{plain(spec.meaning)}{spec.type === 'number' && spec.min !== null ? ` Range ${spec.min} to ${spec.max}.` : ''}</div></div>
+                      <div className="flex items-center justify-end gap-2">
+                        {st === 'saving' ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : st === 'saved' ? <span className="flex items-center gap-1 text-xs text-primary"><Check className="size-3.5" />saved</span> : null}
+                        {spec.type === 'boolean' ? (
+                          <label className="flex items-center gap-2 !text-sm"><input type="checkbox" checked={cur === true} onChange={(e) => save(name, spec, e.target.checked)} />{cur ? 'On' : 'Off'}</label>
+                        ) : CHOICES[name] ? (
+                          <select className="h-9 w-[180px]" value={String(cur)} onChange={(e) => save(name, spec, e.target.value)}>{CHOICES[name].map((o) => <option key={o}>{o}</option>)}</select>
+                        ) : (
+                          <Input className={cn('h-9 w-[180px]', spec.type === 'number' && 'text-right font-mono')} value={draft[name] ?? show(cur)}
+                            onChange={(e) => setDraft({ ...draft, [name]: e.target.value })}
+                            onBlur={() => draft[name] !== undefined && save(name, spec, draft[name])}
+                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setDraft((x) => { const y = { ...x }; delete y[name]; return y; }); }} />
+                        )}
+                      </div>
+                      {st && st !== 'saving' && st !== 'saved' && <p className="!m-0 text-xs text-destructive sm:col-span-2">{st}</p>}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function History({ saves }: { saves: Save[] }) {
+  return (
+    <Card className="p-0">
+      <div className="border-b border-border px-5 py-4"><h3 className="!m-0 text-[17px] font-semibold">Saved changes</h3>
+        <p className="!m-0 text-sm text-muted-foreground">Who changed what, why, and what the regression check found on the stored products afterwards.</p></div>
+      {!saves.length && <p className="p-5 text-sm text-muted-foreground">Nothing saved yet: the engine uses the repository file.</p>}
+      {saves.map((p) => (
+        <details key={p.id} className="border-b border-border/70 px-5 py-3 last:border-0">
+          <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <b>{Object.keys(p.changes).join(', ')}</b>
+            <span className="text-xs text-muted-foreground">{new Date(p.created_at).toLocaleString()} · {p.by}{p.reason ? ` · ${p.reason}` : ''}</span>
+            <span className="ml-auto text-xs">{p.status !== 'applied' ? (p.pr_url ? <a href={p.pr_url} target="_blank" rel="noreferrer">pull request</a> : `proposal (${p.status})`)
+              : p.regress_status === 'done' ? (p.regress_result?.note ? p.regress_result.note : `${p.regress_result?.differences ?? '?'} differences`)
+              : p.regress_status === 'failed' ? 'check could not run' : 'check waiting'}</span>
+          </summary>
+          <div className="mt-2 grid gap-1 text-xs">
+            {Object.entries(p.changes).map(([n, c]) => <div key={n} className="font-mono">{n}: {show(c.old)} → <b>{show(c.new)}</b></div>)}
+            {p.regress_result?.report && <pre className="mt-1 max-h-[260px] overflow-auto rounded-lg bg-secondary p-2 text-[11px] leading-snug">{p.regress_result.report.join('\n')}</pre>}
+            {p.regress_result?.error && <p className="!m-0 text-destructive">{p.regress_result.error}</p>}
+          </div>
+        </details>
+      ))}
+    </Card>
   );
 }

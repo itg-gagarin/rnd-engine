@@ -709,3 +709,83 @@ const schema = {
   }
 } as const;
 export default schema;
+// the repository file engine/standards/engine_settings.json (values saved on the Engine settings page go on top)
+export const REPO_SETTINGS: Record<string, Record<string, unknown>> = {
+  "ladder": {
+    "max_passes_per_rung": 4
+  },
+  "checks": {
+    "drawer_box_confirm_tol_mm": 5,
+    "top_core_tol_mm": 3,
+    "carton_tol_mm": 0.5
+  },
+  "reconcile": {
+    "line_tol_mm": 1.0,
+    "min_line_mm": 4.0,
+    "sample_step_mm": 2.0,
+    "cluster_cell_mm": 25.0,
+    "cluster_report_min_mm": 40,
+    "clusters_per_view": 15,
+    "part_support_flag_below": 0.3,
+    "r2_flag_min_mm": 80,
+    "r2_flags_per_view": 6,
+    "cost_vs_net_tol_mm": 25,
+    "closure_block_min_mm": 80,
+    "closure_hardware_near_mm": 20,
+    "round_part_words": "bun, bubut, turned, bulat, round",
+    "round_extent_tol_mm": 3.0,
+    "dim_match_tol_mm": 0.6,
+    "dim_match_min_mm": 50,
+    "resolution_match_mm": 30,
+    "crop_half_size_mm": 70
+  },
+  "register": {
+    "on": true,
+    "max_shift_mm": 40.0,
+    "min_gain": 0.05
+  },
+  "snap": {
+    "on": false,
+    "tol_mm": 5.0,
+    "beside_mm": 20.0
+  },
+  "hardware": {
+    "slanted_max_mm": 14.0,
+    "cluster_eps_mm": 5.0,
+    "min_marks": 10,
+    "bolt_min_mm": 25,
+    "band_mm": 15,
+    "gap_mm": 20,
+    "suggest_band_mm": 12
+  },
+  "conventions": {
+    "xbox_tol_mm": 1.0,
+    "xbox_min_mm": 6,
+    "section_min_cover": 0.6,
+    "resolution_match_mm": 6
+  },
+  "habits": {
+    "min_products": 2,
+    "min_agreement": 0.75,
+    "ignore_below_mm": 0.5
+  },
+  "score": {
+    "T_tol_mm": 0.5,
+    "size_full_mm": 5,
+    "size_half_pct": 0.1,
+    "qty_half_pct": 0.5,
+    "match_min": 0.45
+  },
+  "llm": {
+    "draft_mode": "as_drawn",
+    "model": "claude-opus-5-5",
+    "max_tokens": 4000,
+    "timeout_s": 120,
+    "auto_apply": false,
+    "send_drawing_content": true,
+    "flow": "crew",
+    "budget_usd_per_run": 10,
+    "crew_turns": 20,
+    "max_tokens_per_run": 5000000
+  }
+};

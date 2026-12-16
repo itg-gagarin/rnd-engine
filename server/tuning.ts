@@ -4,7 +4,12 @@
 //  - a change needs a reason of at least 10 characters, and at least one value must really change
 //  - nothing changes the engine directly: a pull request is opened for review (or, without GitHub, the new file is
 //    saved for a person to commit). The reviewer runs `ladder.regress` before merging (docs/engine/TUNING.md).
-import schema from './engine_settings.schema.js';
+// S4 (owner, 16 Dec 2026; D-46): the page saves as you change a value (no pull request). The live file = the repository's
+// engine_settings.json (REPO_SETTINGS, exported with the schema) with the newest saved file on top; it is kept as an uploaded
+// standard (kind 'settings'), which the worker writes into engine/standards before every run. Each save is a row in
+// tuning_proposal (status 'applied') and the worker then runs the regression check on it (regress_status / regress_result).
+import { createHash } from 'node:crypto';
+import schema, { REPO_SETTINGS } from './engine_settings.schema.js';
 import { audit } from './audit.js';
 import { db, tx } from './db.js';
 import { openSettingsPR, readSettings, tuningConfig } from './github.js';
@@ -14,16 +19,50 @@ import type { User } from './auth.js';
 type Spec = { type: 'number' | 'boolean' | 'text'; default: unknown; min: number | null; max: number | null; meaning: string };
 export const SCHEMA = schema as unknown as Record<string, Record<string, Spec>>;
 
-/** The current values: from GitHub (the master copy) when connected, else the engine defaults. */
-export async function currentSettings(f: typeof fetch = fetch) {
-  const cfg = tuningConfig();
+/** The live values: the repository file with the newest save from this page on top (S4); every setting has a value. */
+export async function currentSettings(_f: typeof fetch = fetch) {
   const defaults = Object.fromEntries(Object.entries(SCHEMA).map(([s, keys]) => [s, Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, v.default]))]));
-  if (!cfg) return { values: defaults, file: null as any, source: 'engine defaults (GitHub is not connected: GITHUB_TUNING_TOKEN / GITHUB_REPOSITORY not set)' };
-  const { text } = await readSettings(cfg, f);
-  const file = JSON.parse(text);
+  const live = (await db().query(
+    `SELECT s.content, s.created_at, u.name AS by FROM standard_file s LEFT JOIN app_user u ON u.id = s.created_by
+      WHERE s.kind = 'settings' AND s.deleted_at IS NULL ORDER BY s.id DESC LIMIT 1`)).rows[0];
+  const file = live ? JSON.parse((live.content as Buffer).toString('utf8')) : structuredClone(REPO_SETTINGS);
   const values = Object.fromEntries(Object.entries(SCHEMA).map(([s, keys]) =>
     [s, Object.fromEntries(Object.keys(keys).map((k) => [k, file?.[s]?.[k] ?? defaults[s][k]]))]));
-  return { values, file, source: `${cfg.repo} branch ${cfg.base}` };
+  return { values, file, source: live ? `saved on this page ${new Date(live.created_at).toLocaleString('en-GB')} by ${live.by || 'someone'}` : 'the repository file (nothing saved on this page yet)' };
+}
+
+/** Save changed values now (S4). Each value is checked like `ladder.tune check`; the reason is optional (logged when given).
+ *  The new file is used from the next costing on; the worker runs the regression check on it and the page shows the result. */
+export async function saveSettings(actor: User, body: Record<string, unknown>) {
+  const wanted = body.changes;
+  if (!wanted || typeof wanted !== 'object' || Array.isArray(wanted) || !Object.keys(wanted).length) throw new HttpError(400, 'No changes were sent.');
+  const errors = Object.entries(wanted as Record<string, unknown>).map(([n, v]) => checkValue(n, v)).filter(Boolean);
+  if (errors.length) throw new HttpError(400, errors.join('; ') + '.');
+  if (body.changes && (wanted as any)['llm.flow'] !== undefined && !['revise', 'resolve', 'crew'].includes(String((wanted as any)['llm.flow']))) throw new HttpError(400, '"llm.flow" must be revise, resolve or crew.');
+  if ((wanted as any)['llm.draft_mode'] !== undefined && !['as_drawn', 'costing'].includes(String((wanted as any)['llm.draft_mode']))) throw new HttpError(400, '"llm.draft_mode" must be as_drawn or costing.');
+  const reason = typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 500) : 'changed on the Engine settings page';
+  const cur = await currentSettings();
+  const changes: Record<string, { old: unknown; new: unknown }> = {};
+  for (const [n, v] of Object.entries(wanted as Record<string, unknown>)) {
+    const [s, k] = n.split('.');
+    if (cur.values[s][k] !== v) changes[n] = { old: cur.values[s][k], new: v };
+  }
+  if (!Object.keys(changes).length) return { id: null, changes, saved: false };
+  const file = structuredClone(cur.file);
+  for (const [n, c] of Object.entries(changes)) { const [s, k] = n.split('.'); file[s] = file[s] || {}; file[s][k] = c.new; }
+  const text = JSON.stringify(file, null, 2) + '\n';
+  const bytes = Buffer.from(text);
+  return tx(async (c) => {
+    await c.query(
+      `INSERT INTO standard_file (kind, file_name, target_path, meta, content, size_bytes, sha256, note, created_by, updated_by)
+       VALUES ('settings', 'engine_settings.json', 'engine_settings.json', $1, $2, $3, $4, $5, $6, $6)`,
+      [JSON.stringify({ changed: Object.keys(changes).join(', ') }), bytes, bytes.length, createHash('sha256').update(bytes).digest('hex'), reason, actor.id]);
+    const r = (await c.query(
+      `INSERT INTO tuning_proposal (changes, reason, status, file_text, regress_status, created_by, updated_by) VALUES ($1, $2, 'applied', $3, 'queued', $4, $4) RETURNING id::int`,
+      [JSON.stringify(changes), reason, text, actor.id])).rows[0];
+    await audit(c, { actor: actor.id, action: 'tuning.save', entity: 'tuning_proposal', entityId: r.id, after: { changes, reason } });
+    return { id: r.id as number, changes, saved: true };
+  });
 }
 
 /** Problems with one value, worded like ladder/settings.py validate(). */
@@ -40,7 +79,7 @@ export function checkValue(name: string, v: unknown): string | null {
 
 export async function listProposals() {
   return (await db().query(
-    `SELECT t.id::int, t.changes, t.reason, t.status, t.pr_url, t.note, t.created_at, u.name AS by
+    `SELECT t.id::int, t.changes, t.reason, t.status, t.pr_url, t.note, t.created_at, u.name AS by, t.regress_status, t.regress_result, t.regress_at
        FROM tuning_proposal t LEFT JOIN app_user u ON u.id = t.created_by WHERE t.deleted_at IS NULL ORDER BY t.id DESC LIMIT 50`)).rows;
 }
 

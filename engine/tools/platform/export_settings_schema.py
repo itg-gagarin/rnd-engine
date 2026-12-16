@@ -21,10 +21,19 @@ def schema():
     return out
 
 
+def repo_file():
+    """the values in the repository's standards/engine_settings.json (the base the Engine settings page saves on top of, S4)"""
+    path = os.path.join(ENGINE, 'standards', 'engine_settings.json')
+    data = json.load(open(path, encoding='utf-8'))
+    return {s: {k: v for k, v in keys.items() if not k.startswith('_')} for s, keys in data.items() if not s.startswith('_') and isinstance(keys, dict)}
+
+
 def text():
     # a plain TypeScript module (not a .json import), so every bundler, Vercel's included, can load it
     return ('// GENERATED from engine/ladder/settings.py by engine/tools/platform/export_settings_schema.py - do not edit by hand.\n'
-            'const schema = ' + json.dumps(schema(), indent=2) + ' as const;\nexport default schema;\n')
+            'const schema = ' + json.dumps(schema(), indent=2) + ' as const;\nexport default schema;\n'
+            '// the repository file engine/standards/engine_settings.json (values saved on the Engine settings page go on top)\n'
+            'export const REPO_SETTINGS: Record<string, Record<string, unknown>> = ' + json.dumps(repo_file(), indent=2) + ';\n')
 
 
 if __name__ == '__main__':

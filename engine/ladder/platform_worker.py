@@ -16,7 +16,7 @@ What it does for one run
 What it prints
   Only the run id and the final status. Product names, notes from the drawing and prices go to the database, never to
   stdout, because GitHub Actions logs can be read by anyone who can see the repository."""
-import argparse, contextlib, hashlib, io, json, os, shutil, socket, sys, tempfile, time, traceback
+import argparse, contextlib, hashlib, io, json, os, re, shutil, socket, subprocess, sys, tempfile, time, traceback
 
 PART_SIZE = 3 * 1024 * 1024          # same as server/files.ts
 KEEP_RUNS_WITH_OUTPUTS = 3           # D-12
@@ -326,6 +326,39 @@ def record_trial_spend(conn, path=None):
     return n
 
 
+def claim_regress(conn):
+    """S4: the newest settings save waiting for its regression check (older waiting ones are superseded: only the live file
+    matters) -> its id, or None. Taken only when no costing is queued (the poll loop asks for a run first)."""
+    row = conn.execute("""UPDATE tuning_proposal SET regress_status = 'running', regress_at = now()
+                           WHERE id = (SELECT id FROM tuning_proposal WHERE regress_status = 'queued' AND deleted_at IS NULL
+                                        ORDER BY id DESC LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id""").fetchone()
+    if not row: return None
+    conn.execute("""UPDATE tuning_proposal SET regress_status = 'done', regress_at = now(), regress_result = %s
+                    WHERE regress_status = 'queued' AND id < %s""", (json.dumps(dict(note=f'superseded by the later save {row[0]}')), row[0]))
+    return row[0]
+
+
+def run_regress(conn, pid, engine_root=None):
+    """S4: the regression check (python -m ladder.regress, no AI) with the live settings and standards written into
+    engine/standards first, as for a costing. The result (differences per stored product) goes back to the save."""
+    engine_root = engine_root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    used, undo = apply_standards(conn, engine_root)
+    try:
+        env = {k: v for k, v in os.environ.items() if k != 'ANTHROPIC_API_KEY'}            # never an AI call in a regression check
+        r = subprocess.run([sys.executable, '-m', 'ladder.regress'], cwd=engine_root, capture_output=True, text=True, timeout=3600, env=env)
+        out = (r.stdout or '') + (r.stderr or '')[-2000:]
+        m = re.search(r'(\d+) difference\(s\) in total', out)
+        lines = [l for l in out.splitlines() if l.strip() and '(this run:' not in l]
+        result = dict(differences=int(m.group(1)) if m else None, exit=r.returncode, report=lines[-60:], standards=[u['target'] for u in used])
+        status = 'done' if m and r.returncode == 0 else 'failed'
+    except Exception as e:                       # never stops the worker
+        result, status = dict(differences=None, error=f'{type(e).__name__}: {e}'[:500]), 'failed'
+    finally:
+        undo()
+    conn.execute('UPDATE tuning_proposal SET regress_status = %s, regress_result = %s, regress_at = now() WHERE id = %s', (status, json.dumps(result), pid))
+    return status, result
+
+
 def requeue(conn, run_id):
     """Run again from GitHub Actions (engine-requeue.yml): the same as the Run again button - a new costing of the same product with
     the same input files and options; the AI answers already paid for are reused from the answer cache."""
@@ -421,6 +454,15 @@ def main(argv=None):
             print(f"run {run['id']}: {status} ({round(time.time() - t)} s)", flush=True)
         elif a.run_id:
             print(f'run {a.run_id}: not queued (already taken, finished or cancelled)', flush=True)
+        elif a.poll:                                      # nothing to cost: a settings save waiting for its regression check (S4)
+            try:
+                pid = claim_regress(conn)
+                if pid:
+                    st, res = run_regress(conn, pid)
+                    print(f"settings save {pid}: regression check {st} ({res.get('differences')} differences)", flush=True)
+                    continue
+            except Exception as e:
+                print(f'regression check not run: {type(e).__name__}: {e}', flush=True)
         if a.run_id or a.once or (not run and not a.poll): return 0
         if not run: time.sleep(a.interval)
 

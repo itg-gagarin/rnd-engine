@@ -2,7 +2,14 @@
 
 Everything the team adjusts is a file in `engine/standards/`. No code changes. This guide says what each file holds, what each setting does, and the safe way to change one.
 
-## The safe way to change anything
+## On the platform: the Engine settings page (16 Dec 2026, D-46)
+The page saves a value the moment it is changed: it is checked against its safe range (the same check as `ladder.tune check`),
+logged with who, what and the optional "why", and used from the next costing (the worker writes the saved file into
+`engine/standards/engine_settings.json` before every run). The worker then runs `ladder.regress` with the saved settings and
+the page shows how many differences it found on the stored products ("Saved changes" lists each save with its report).
+A saved value that should stay is copied into the repository file later, with a line in `docs/DECISIONS.md` and `CHANGELOG.md`.
+
+## The safe way to change anything (on a computer)
 
 1. **Copy, don't edit:** copy `engine/standards/engine_settings.json` to a trial file, e.g. `trial_settings.json`, and change the value there.
 2. **Check it:** `python -m ladder.tune check trial_settings.json`. A value outside its safe range, text where a number belongs, or a misspelt name stops here with a plain message.

@@ -1,6 +1,12 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.18, 16 Dec 2026: reading fixes after DR1 run 30
+- **Drawer fronts and other pieces take their length from the plan cut at their own height**: DR1's top-row drawer faces read 473.5, not the lower drawers' 733.5, and the automatic length fix no longer copies the wrong length.
+- **A plan drawn almost only as hatches is lined up with the other views**: DR1's bottom plan sat 6 mm off; its pieces now merge with the same pieces in the other views instead of appearing twice.
+- **The AI builder lists every drawn piece**: a piece it cannot name or whose material is not written (e.g. the squares inside a counterweight frame) is listed with a question to R&D instead of being left out.
+- Replaying DR1 run 30 offline: 160 of 170 drawn wood pieces right (was 156). The next live run will show the real effect.
+
 ## 1.17, 15 Dec 2026: fixes after the first DR1 costing
 - **The redraw shows every piece, not one per part row**: a part with quantity 7 is drawn 7 times, at the drawing's own copies where they are measured, else mirrored across the width (DR1: 53 boxes became 122; the drawn lines the parts explain rose from 42 % to 66 %).
 - **Pieces the drawing cuts at full length keep their full length**: after the AI builder answers, a part sitting on a measured piece with the same cross-section takes that piece's length (DR1: side frame rails 347 -> 477, counterweight rails 612 -> 692, its end blocks 286 -> 200). A length taken from a written dimension is never changed. Each change is noted on the part.

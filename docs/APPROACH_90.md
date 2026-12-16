@@ -82,6 +82,23 @@ piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
   length snap followed it; the drawer face 7 x 494 x 724 and the inner frame 15 x 32 x 659 are not listed; the counterweight
   panels read 40 wide (drawn 200); the builder again lists side stiles 731 long that the drawing does not cut.
 
+### Run 30's misses, checked offline (16 Dec 2026, no AI calls)
+- My DR1 reference (the drawing's own pieces) had been built on the run 23 views, where the two plan sections sat 17 mm apart in
+  depth. It counted the front and back stiles twice (4 each, drawn 2), read the side panel 494 (drawn 477) and took several
+  lengths from the wrong plan section (a 160 x 727.5 drawer back, a 343 drawer side, a 159 x 733.5 face: none is drawn).
+  Rebuilt on run 30's lined-up views: 170 drawn wood pieces (was 183). Left out: the side-frame upright cuts (no view shows the
+  side frame face-on, so their height cannot be read; dimensions D059 / D479 say 731 from 152 to 883) and the side view's cut of
+  the counterweight squares (the squares themselves are counted). Accepted both ways: side-frame rails 477 or 347, back rails
+  1578 (lines) or 1580 (dimensions D175 / D189). Scoring now pairs fully right pieces first.
+- On the rebuilt reference: run 23 81 %, run 27 86 %, run 29 94 %, run 30 92 % of drawn pieces right (95 / 94 % of sizes).
+- Two real reading errors, fixed: (1) a cut took its length from a plan section at another height (the top-row drawer face read
+  733.5, the wide drawers' length, and the length snap copied it onto the part); a cut now uses only the plan section whose
+  height band it lies in or touches. (2) The bottom plan, drawn almost only as hatches, could not be lined up and sat 6 mm off
+  (its pieces appeared twice); a view with too few lines is now lined up by its hatch edges. NS 3 DRAWER and NI1 read the same.
+- Replaying run 30's answer through the new code: 160 / 170 (94 %): the drawer face 473.5, back panel 1578. Still missing: the
+  counterweight's six 200 x 200 x 18 squares (material not written: concrete or wood?) and four 3 x 60 x 120 plates at the feet;
+  builder-4 asks the builder to list such pieces with a question. Measured only by the next live run.
+
 ### NI1-06261-2 offline check (15 Dec 2026, no AI calls)
 - NI1 (W 610 x D 457 x H 610, one sheet: front section, side section, two plans) found a new reading problem: one hatch can fill
   several solids (the top skin, core and mitred corners read as one 35 x 568 block). Hatches are now split into their boundary

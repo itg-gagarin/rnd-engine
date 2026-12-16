@@ -25,6 +25,8 @@ SAME_PIECE = 2.0       # mm: two cut pieces with boxes this close are the same p
 
 
 MIN_REG_LINE = 5.0     # mm: lines shorter than this do not vote when views are lined up
+BAND_MIN = 2.0         # mm: a piece belongs to a plan section's height band when it overlaps it or stops this close to it
+MIN_REG_POSITIONS = 8 # a view with fewer lines than this across an axis votes with its hatch outlines instead (DR1 bottom plan)
 REG_TOL = 0.4          # mm: a line matches a line of the other view this close
 REG_MAX = 80           # mm: the largest shift a view may get when lined up (a pallet or a label in the group: up to ~70)
 ANCHOR_SHIFT = 3.0     # mm: a view whose group is the product's size is still fine-tuned this far (DR1: a plan section 2 mm off
@@ -66,6 +68,14 @@ def regions(hatch_list):
             corners = sum(1 for q in lp if min(abs(q[0] - b[0]), abs(q[0] - b[2])) <= 0.3 and min(abs(q[1] - b[1]), abs(q[1] - b[3])) <= 0.3)
             out.append(dict(pattern=h.get('pattern'), box=b, **({} if on_edge and corners >= 4 else {'shaped': True})))
     return out
+
+
+def _in_band(band, lo, hi):
+    """does the run lo..hi reach the height band (overlap, or a gap of at most BAND_MIN mm: the bottom plan's band 0-152
+    shows the pieces that start at 152)? DR1 (16 Dec 2026): the side view's cut of a
+    top-row drawer face (Z 704-864) took its length from the lower plan section (Z 152-696), i.e. the wide drawers' 733.5, not
+    its own 473.5; a section's drawer face took the lower drawers' height (192.5, not 159) from the side view the same way."""
+    return min(hi, band[1]) - max(lo, band[0]) >= -BAND_MIN
 
 
 def _iou(A, B):
@@ -131,11 +141,23 @@ class Board:
 
     # ------------------------------------------------------------------ views lined up with each other (code)
     def _positions(self, vn, axis):
-        """where view vn draws lines ACROSS `axis` (their position on that axis) -> [(position, drawn length)]"""
+        """where view vn draws lines ACROSS `axis` (their position on that axis) -> [(position, drawn length)]. A view drawn
+        almost only as hatches (DR1's bottom plan: no line across X) gives its hatch outlines' edges instead."""
         a, c = self.views[vn]['axes']
-        if axis == a: return [(k, e - s) for k, s, e in self.lines[vn]['V'] if e - s >= MIN_REG_LINE]
-        if axis == c: return [(k, e - s) for k, s, e in self.lines[vn]['H'] if e - s >= MIN_REG_LINE]
-        return []
+        if axis not in (a, c): return []
+        out = [(k, e - s) for k, s, e in self.lines[vn]['V' if axis == a else 'H'] if e - s >= MIN_REG_LINE]
+        if len(out) >= MIN_REG_POSITIONS: return out
+        g = self.groups.get(self.views[vn]['group'])
+        if not g: return out
+        x0, y0, x1, y1 = g['box']
+        for h in self.hatches:
+            hb = h['box']
+            if not (x0 - 2 <= hb[0] and hb[2] <= x1 + 2 and y0 - 2 <= hb[1] and hb[3] <= y1 + 2): continue
+            if str(h.get('pattern') or '').upper() in SYMBOL_FILLS: continue
+            u0, w0 = self.to_view(vn, hb[0], hb[1]); u1, w1 = self.to_view(vn, hb[2], hb[3])
+            pos, ln = ((u0, u1), abs(w1 - w0)) if axis == a else ((w0, w1), abs(u1 - u0))
+            if ln >= MIN_REG_LINE: out += [(round(pos[0], 2), ln), (round(pos[1], 2), ln)]
+        return out
 
     def _register(self):
         """The planner places a view by its group's box; a dimension, a label or a protruding detail inside the group puts the
@@ -160,7 +182,7 @@ class Board:
                 if not refs: continue
                 ref = max(refs, key=lambda r: len(self._positions(r, axis)))
                 R = sorted(p for p, _ in self._positions(ref, axis)); P = self._positions(vn, axis)
-                if len(R) < 8 or len(P) < 8: continue
+                if len(R) < MIN_REG_POSITIONS or len(P) < MIN_REG_POSITIONS: continue
                 import bisect
 
                 def score(sh):
@@ -180,19 +202,20 @@ class Board:
         return moved
 
     # ------------------------------------------------------------------ measured pieces (code perception)
-    def _edge_span(self, vn, along, edge_axis, e0, e1, tol=EDGE_TOL):
+    def _edge_span(self, vn, along, edge_axis, e0, e1, tol=EDGE_TOL, within=None):
         """In view vn: where a piece whose two long edges lie at e0 and e1 (on `edge_axis`) runs along `along`
         -> (start, end, joints) or None. First rule: one drawn line at each edge, both starting and ending together (a
         piece's outline). Fallback, for edges CAD broke into several touching pieces: the joined edges, bounded by the
-        short closing lines drawn across the band e0..e1; closing lines inside the run are joints (the piece may be split)."""
+        short closing lines drawn across the band e0..e1; closing lines inside the run are joints (the piece may be split).
+        within=(lo, hi): only a run that lies in this band along `along` (a plan section's height band, DR1 16 Dec 2026)."""
         a, c = self.views[vn]['axes']
         if along == a and edge_axis == c: key, cross = 'H', 'V'       # lines along u at constant w; closing lines are vertical
         elif along == c and edge_axis == a: key, cross = 'V', 'H'
         else: return None
         best = None
         L = self.lines[vn][key]
-        A = [(s, e) for k, s, e in L if abs(k - e0) <= tol]
-        B = [(s, e) for k, s, e in L if abs(k - e1) <= tol]
+        A = [(s, e) for k, s, e in L if abs(k - e0) <= tol and (not within or _in_band(within, s, e))]
+        B = [(s, e) for k, s, e in L if abs(k - e1) <= tol and (not within or _in_band(within, s, e))]
         for s, e in A:
             for s2, e2 in B:
                 if abs(s - s2) <= END_TOL and abs(e - e2) <= END_TOL:
@@ -253,7 +276,10 @@ class Board:
                     if on == vn or along not in ov['axes']: continue
                     edge = next((ax for ax in (thin, wide) if ax in ov['axes']), None)
                     if not edge: continue
-                    s = self._edge_span(on, along, edge, box[edge][0], box[edge][1])
+                    zr = ov.get('zrange')                                     # a plan section shows only its height band: a
+                    if zr and 'Z' in box and not _in_band(zr, *box['Z']): continue   # piece above or below it is not in it
+                    s = self._edge_span(on, along, edge, box[edge][0], box[edge][1],
+                                        within=v.get('zrange') if along == 'Z' else None)
                     if not s or s[1] - s[0] < MIN_LENGTH: continue           # a 4 mm "length" is another piece's edge, not this one's
                     cands.append((s, on, edge == thin))
                 for s, on, is_own in cands:                                  # the piece's own faces first, then the longest

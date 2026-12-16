@@ -121,6 +121,52 @@ def skin_board():
     return Board(ent, segs, views, dict(W=712, D=457, H=743), hatch_list=hatch)
 
 
+def banded_board():
+    """DR1 (16 Dec 2026): a side SECTION (Y, Z) cuts a top-row drawer face (Z 700-860) and a lower, wider drawer's face
+    (Z 460-650), both 13 deep. Two plan sections show the faces' lengths: the upper one (height band 690-880) 470 long, the
+    lower one (band 150-690) 730 long."""
+    side = [((0, 700), (13, 700)), ((0, 860), (13, 860)), ((0, 460), (13, 460)), ((0, 650), (13, 650))]
+    up = [((1050, 2000), (1520, 2000)), ((1050, 2013), (1520, 2013))]
+    low = [((1050, 3000), (1780, 3000)), ((1050, 3013), (1780, 3013))]
+    segs = side + up + low
+    ent = dict(texts=[], dims=[], groups=[dict(id='G1', box=[0, 0, 457, 914], w=457, h=914, seg_idx=[0, 1, 2, 3], dims=[], texts=[]),
+                                          dict(id='G2', box=[1000, 2000, 1800, 2457], w=800, h=457, seg_idx=[4, 5], dims=[], texts=[]),
+                                          dict(id='G3', box=[1000, 3000, 1800, 3457], w=800, h=457, seg_idx=[6, 7], dims=[], texts=[])])
+    views = {'side section': dict(axes=['Y', 'Z'], origin=[0, 0], sign=[1, 1], box=[0, 0, 457, 914], group='G1'),
+             'upper section': dict(axes=['X', 'Y'], origin=[1000, 2000], sign=[1, 1], box=[1000, 2000, 1800, 2457], group='G2', zrange=[690, 880]),
+             'lower section': dict(axes=['X', 'Y'], origin=[1000, 3000], sign=[1, 1], box=[1000, 3000, 1800, 3457], group='G3', zrange=[150, 690])}
+    hatch = [dict(pattern='ANSI31', box=[0, 700, 13, 860]), dict(pattern='ANSI31', box=[0, 460, 13, 650])]
+    return Board(ent, segs, views, dict(W=800, D=457, H=914), hatch_list=hatch, register=False)
+
+
+def hatch_only_board(shift=6.0):
+    """DR1's bottom plan (16 Dec 2026) is drawn as hatches with almost no lines, and its zero sat 6 mm off in width. The front
+    view (exactly the product's width) draws lines at the four blocks' edges; the plan's blocks are drawn `shift` mm to the left."""
+    xs = (100, 150, 250, 300, 420, 500, 600, 680)
+    segs = [((x, 0), (x, 700)) for x in (0, 700) + xs] + [((0, y), (700, y)) for y in (0, 700)]
+    n = len(segs)
+    blocks = [(100, 150), (250, 300), (420, 500), (600, 680)]
+    hatch = [dict(pattern='ANSI31', box=[1000 + a - shift, 2000, 1000 + b - shift, 2050]) for a, b in blocks]
+    segs += [((990, 2100), (1710, 2100))]                       # a dimension line makes the plan's group wider than the product
+    ent = dict(texts=[], dims=[], groups=[dict(id='G1', box=[0, 0, 700, 700], w=700, h=700, seg_idx=list(range(n)), dims=[], texts=[]),
+                                          dict(id='G2', box=[990, 2000, 1710, 2100], w=720, h=100, seg_idx=[n], dims=[], texts=[])])
+    views = {'front': dict(axes=['X', 'Z'], origin=[0, 0], sign=[1, 1], box=[0, 0, 700, 700], group='G1'),
+             'plan': dict(axes=['X', 'Y'], origin=[1000, 2000], sign=[1, 1], box=[990, 2000, 1710, 2100], group='G2', zrange=[0, 150])}
+    return Board(ent, segs, views, dict(W=700, D=457, H=700), hatch_list=hatch)
+
+
+class PlanSectionsAndHatchOnlyViews(unittest.TestCase):
+    def test_a_cut_takes_its_length_from_the_plan_section_at_its_own_height(self):
+        b = banded_board()
+        side = sorted((p for p in b.pieces if p['view'] == 'side section'), key=lambda p: p['box']['Z'][0])
+        self.assertEqual([p['sizes'] for p in side], [[13.0, 190.0, 730.0], [13.0, 160.0, 470.0]])   # not 730 for both
+        self.assertEqual([p['length_from'] for p in side], ['lower section', 'upper section'])
+
+    def test_a_view_drawn_only_as_hatches_is_lined_up_by_its_hatch_edges(self):
+        self.assertEqual(hatch_only_board().registered, {'plan': {'X': 6.0}})
+        self.assertEqual(hatch_only_board(shift=0.0).registered, {})
+
+
 class ReadingTheDrawingsOwnPieces(unittest.TestCase):
     def test_a_hatch_that_stops_short_follows_the_piece_s_own_face_lines(self):
         b = skin_board()

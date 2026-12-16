@@ -97,6 +97,28 @@ and side sections, two plans; 60 hatched cuts), so it tests a new PRODUCT more t
   AI spend 1.2 USD (0.8-2.0); about 1 in 6 that the run stops or blocks before costing.
 - Whatever the result, it is reported as is. Any fix made after seeing it makes NI2 a tuning drawing from then on.
 
+### Blind test 1: NI2 result (run 31, 16 Dec 2026) - reported as is
+| | Predicted | Result |
+|---|---|---|
+| Drawn wood pieces fully right (frozen by-eye reference, 46) | 60 % (45-75) | 74 % (34 / 46) |
+| Sizes right | 78 % (65-88) | 88 % |
+| Platform "vs drawing" | 70 (55-82) | 88 (above the range) |
+| AI spend | 1.2 USD (0.8-2.0) | 1.25 USD |
+| Stopped / blocked | 1 in 6 | finished |
+- R&D's own costing of NI2 was uploaded (comparison 32): an independent check, not written by me or by the engine. It agrees with
+  the reference where the engine was wrong (the top and shelf frame's short members run between the long rails, as drawn; the
+  engine made them full depth). It also shows that two choices the reference accepted both ways were wrong in the engine (the side
+  frame's short members and the bun foot length), so a strict count is about 26 / 46 (57 %). And the reference missed drawn parts
+  the engine and R&D both list (drawer runners, fixing blocks): the reference was not complete either.
+- Against R&D's list: 26 of R&D's 31 rows found (84 %), 87 % of the engine's rows are in R&D's list; sizes match 45 %, as expected
+  while R&D adds its allowances (about +10 mm on panels, 75 mm blanks for turned legs) and builds the drawer and back from its own
+  standard (no BJS construction standard in the engine yet).
+- "Price vs R&D +166 %" is not a real result: R&D's totals were misread from this sheet (its selling price came out below its own
+  material cost, labour 16 000), and the engine's packing is 16.70 USD of 21.90 material (R&D 2.64). Both need fixing first.
+- Reading of the question "is it overfitted?": on one unseen drawing of the same drafting style the drawing reading held up better
+  than predicted, so it is not tuned to DR1 alone. Still open: a different drafter; which member runs through a joint when the
+  drawing does not say (wrong 3 times here); and the costing chain (packing) - drawing accuracy is not price accuracy.
+
 ### Run 30's misses, checked offline (16 Dec 2026, no AI calls)
 - My DR1 reference (the drawing's own pieces) had been built on the run 23 views, where the two plan sections sat 17 mm apart in
   depth. It counted the front and back stiles twice (4 each, drawn 2), read the side panel 494 (drawn 477) and took several

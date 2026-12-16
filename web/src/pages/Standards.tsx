@@ -141,7 +141,7 @@ export function Standards({ me }: { me: Me }) {
                 <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">What is it
                   <Select value={kind} onValueChange={setKind}>
                     <SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
-                    <SelectContent>{Object.entries(d?.kinds || {}).filter(([k]) => k !== 'price_list' && k !== 'fx').map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
+                    <SelectContent>{Object.entries(d?.kinds || {}).filter(([k]) => !['price_list', 'fx', 'buyer_table'].includes(k)).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
                 <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">File
                   <div className="flex min-w-0 items-center gap-3"><Button variant="outline" className="shrink-0" onClick={() => input.current?.click()}><FileUp />{file ? 'Change file' : 'Choose file'}</Button>
                     <span className="min-w-0 truncate text-sm text-foreground">{file?.name || <span className="text-muted-foreground">no file chosen</span>}</span></div>
@@ -165,7 +165,7 @@ export function Standards({ me }: { me: Me }) {
         <Card>
           <CardHeader><CardTitle>Built in (from the engine)</CardTitle><CardDescription>Used when nothing is uploaded for the same file.</CardDescription></CardHeader>
           <CardContent className="grid gap-2 text-sm">
-            {[...(d?.built_in.buyer_tables || []), ...(d?.built_in.price_books || []), ...(d?.built_in.other || [])].map((x) => (
+            {[...(d?.built_in.price_books || []), ...(d?.built_in.other || [])].map((x) => (
               <div key={x} className="flex items-center gap-2"><BookOpen className="size-4 text-primary" /><span className="truncate">{x}</span></div>
             ))}
           </CardContent>

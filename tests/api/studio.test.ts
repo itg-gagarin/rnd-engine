@@ -12,7 +12,7 @@ describe('studio', () => {
     const c = cookieFor(await addUser('admin'));
     const a = await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'C:\\drawings\\BJS - DR1-06261-1 WIDE_DRESSER.dwg' } });
     expect(a.status).toBe(201);
-    expect(a.data.product).toMatchObject({ code: 'BJS - DR1-06261-1 WIDE DRESSER', name: 'BJS - DR1-06261-1 WIDE DRESSER', buyer: 'BJS', buyer_table: 'buyer_BJS.json' });
+    expect(a.data.product).toMatchObject({ code: 'BJS - DR1-06261-1 WIDE DRESSER', name: 'BJS - DR1-06261-1 WIDE DRESSER', buyer: '', buyer_table: null, price_book: null });   // one general standard (S3)
     const b = await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'BJS - DR1-06261-1 WIDE DRESSER.DWG' } });
     expect(b.data.product.code).toBe('BJS - DR1-06261-1 WIDE DRESSER (2)');
     const d = await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'bjs - dr1-06261-1 wide dresser.dwg' } });
@@ -94,12 +94,12 @@ describe('text where a number is stored', () => {
 });
 
 describe('studio buyer detection', () => {
-  it('detects the buyer table and price book from the file name; can be overridden or switched off', async () => {
+  it('no buyer table or buyer price book from the file name any more (one general standard, owner 16 Dec 2026); an explicit choice is kept', async () => {
     const c = cookieFor(await addUser('admin'));
-    const pv = (await call('POST', '/api/studio/preview', { cookie: c, body: { file_name: 'BJS - NI1-06261-2 NIGHT STAND.dwg' } })).data;
-    expect(pv).toMatchObject({ name: 'BJS - NI1-06261-2 NIGHT STAND', buyer: 'BJS', buyer_table: 'buyer_BJS.json', price_book: 'price_books/april_2025_bjs.json' });
     const a = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'BJS - NI1.dwg' } })).data.product;
-    expect(a).toMatchObject({ buyer: 'BJS', buyer_table: 'buyer_BJS.json', price_book: 'price_books/april_2025_bjs.json' });
+    expect(a).toMatchObject({ buyer: '', buyer_table: null, price_book: null });
+    const chosen = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'BJS - NI1.dwg', buyer_table: 'buyer_BJS.json' } })).data.product;
+    expect(chosen).toMatchObject({ buyer: 'BJS', buyer_table: 'buyer_BJS.json' });
     const off = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'BJS - NI1.dwg', buyer_table: 'none', price_book: 'none' } })).data.product;
     expect(off).toMatchObject({ buyer: '', buyer_table: null, price_book: null });
     const unknown = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'HOLLAN NS.dwg' } })).data.product;

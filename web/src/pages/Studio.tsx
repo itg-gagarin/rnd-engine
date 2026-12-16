@@ -23,7 +23,9 @@ interface BPart { id: string; asm: string | null; name: string; role: string; T:
   open?: string[]; dimensioned?: Record<string, string[]> }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
 interface CLine { kind: string; name: string; asm?: string | null; material_usd: number | null; finishing_usd: number | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
-interface Costing { lines: CLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
+const FACTOR: Record<string, 'DLC' | 'FOH' | 'MARGIN' | 'DEFECT'> = { dlc: 'DLC', foh: 'FOH', margin: 'MARGIN', defect: 'DEFECT' };   // cost-summary lines a person may change
+interface HwLine { row: number; name: string; qty: number | null; price_idr: number | null; total_idr: number | null; usd: number | null; note?: string | null }
+interface Costing { lines: CLine[]; hardware?: HwLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
 interface Step { step: string; status: string; at: string; info?: Record<string, unknown> }
 interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; progress: Step[] | null; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
   outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string; rnd_sizing?: boolean; supplier?: string | null }; llm_calls: LlmCall[] }
@@ -58,8 +60,9 @@ async function readJson<T>(outputs: StoredFile[], name: string): Promise<T | nul
   return f ? JSON.parse(await (await fetchBlob(f)).text()) : null;
 }
 
-export function Studio({ me }: { me: Me }) {
-  const { id } = useParams();
+export function Studio({ me, runId }: { me: Me; runId?: number }) {
+  const params = useParams();
+  const id = runId ?? params.id;                           // S3: shown inside the product page's Costing tab, or on its own (old links)
   const [d, setD] = useState<Detail | null>(null);
   const [bd, setBd] = useState<Breakdown | null>(null);
   const [cost, setCost] = useState<Costing | null>(null);
@@ -69,6 +72,8 @@ export function Studio({ me }: { me: Me }) {
   const [filter, setFilter] = useState<Level | 'all'>('all');
   const [error, setError] = useState('');
   const [edits, setEdits] = useState<Record<string, Partial<Record<'T' | 'W' | 'L' | 'qty' | 'mat', string>>>>({});
+  const [factorEdits, setFactorEdits] = useState<Partial<Record<'DLC' | 'FOH' | 'MARGIN' | 'DEFECT', string>>>({});   // % typed in the cost summary
+  const [hwEdits, setHwEdits] = useState<Record<string, { qty?: string; price?: string }>>({});                       // hardware lines by name
   const [busy, setBusy] = useState('');
   const [isolate, setIsolate] = useState(false);
   const [closedAsm, setClosedAsm] = useState<Record<string, boolean>>({});   // assembly headers folded in the parts list
@@ -99,7 +104,7 @@ export function Studio({ me }: { me: Me }) {
     }
     document.getElementById(`prow-${sel}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [sel]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setD(null); setSel(null); setEdits({}); setBd(null); setCost(null); setRd(null); setFileErr(''); }, [id]);   // another run: start clean
+  useEffect(() => { setD(null); setSel(null); setEdits({}); setFactorEdits({}); setHwEdits({}); setBd(null); setCost(null); setRd(null); setFileErr(''); }, [id]);   // another run: start clean
   const active = d && ['queued', 'running'].includes(d.run.status);
   useEffect(() => { if (!active) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [active, load]);
 
@@ -136,7 +141,9 @@ export function Studio({ me }: { me: Me }) {
   const rnd = compares.filter((k) => k.part_score != null).sort((a, b) => b.id - a.id)[0];
   const aiRun = run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers;
   const canEdit = me.permissions.includes('products.edit') && ['done', 'blocked'].includes(run.status);
-  const nEdits = Object.values(edits).reduce((n, e) => n + Object.values(e).filter((v) => v !== undefined && v !== '').length, 0);
+  const nEdits = Object.values(edits).reduce((n, e) => n + Object.values(e).filter((v) => v !== undefined && v !== '').length, 0)
+    + Object.values(factorEdits).filter((v) => v !== undefined && v !== '').length
+    + Object.values(hwEdits).reduce((n, e) => n + Object.values(e).filter((v) => v !== undefined && v !== '').length, 0);
   const act = async (what: 'pause' | 'resume' | 'cancel') => {
     setError(''); setBusy(what === 'pause' ? 'Pausing…' : what === 'resume' ? 'Resuming…' : 'Cancelling…');
     try { await api(`/runs/${run.id}/${what}`, { method: 'POST' }); await load(); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
@@ -147,14 +154,17 @@ export function Studio({ me }: { me: Me }) {
   };
   const rerun = async () => {
     setError(''); setBusy('Starting again…');
-    try { const r = await api<{ run: { id: number } }>(`/runs/${run.id}/rerun`, { method: 'POST' }); nav(`/studio/${r.run.id}`); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
+    try { const r = await api<{ run: { id: number } }>(`/runs/${run.id}/rerun`, { method: 'POST' }); nav(`/products/${product.id}?tab=costing&run=${r.run.id}`); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   };
   const recost = async () => {
     setError(''); setBusy('Saving the edits and costing again…');
     try {
       const list = Object.entries(edits).map(([id, e]) => ({ id, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined && v !== '')) }));
-      const r = await api<{ run: { id: number } }>(`/runs/${run.id}/recost`, { method: 'POST', body: { edits: list } });
-      setEdits({}); nav(`/studio/${r.run.id}`);
+      const pf = Object.fromEntries(Object.entries(factorEdits).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, Number(v) / 100]));
+      const hw = Object.entries(hwEdits).map(([name, e]) => ({ name, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined && v !== '')) }))
+        .filter((h) => Object.keys(h).length > 1);
+      const r = await api<{ run: { id: number } }>(`/runs/${run.id}/recost`, { method: 'POST', body: { edits: list, hardware: hw, ...(Object.keys(pf).length ? { price_factors: pf } : {}) } });
+      setEdits({}); setFactorEdits({}); setHwEdits({}); nav(`/products/${product.id}?tab=costing&run=${r.run.id}`);
     } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   };
   const compare = async (f: File | undefined) => {
@@ -164,7 +174,7 @@ export function Studio({ me }: { me: Me }) {
       const up = await uploadFile(product.id, 'rnd_workbook', f, (share) => setBusy(`Uploading ${f.name} ${Math.round(share * 100)}%`));
       setBusy('Starting the comparison…');
       const r = await api<{ run: { id: number } }>(`/runs/${run.id}/compare`, { method: 'POST', body: { file_id: up.file.id, sheet } });
-      nav(`/compare/${r.run.id}`);
+      nav(`/products/${product.id}?tab=compare&cmp=${r.run.id}`);
     } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   };
   const steps: Step[] = run.progress || run.summary?.progress || [];
@@ -179,10 +189,10 @@ export function Studio({ me }: { me: Me }) {
     <div className="grid gap-5">
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
         <Card className="flex min-w-0 flex-col justify-center gap-1 p-5">
-          <span className="text-xs text-muted-foreground"><Link to="/" className="!text-muted-foreground hover:!text-primary">Studio</Link> / run {run.id}</span>
+          <span className="text-xs text-muted-foreground">Costing · run {run.id}</span>
           <b className="text-lg leading-snug tracking-tight break-words">{product.code}</b>
           <span><Badge variant={STATUS_BADGE[run.status] || 'secondary'}>{STATUS_TEXT[run.status] || run.status}</Badge></span>
-          <span className="text-xs text-muted-foreground">{[run.summary?.buyer_table?.replace(/\.json$/, ''), run.summary?.supplier, run.summary?.rnd_sizing === false ? 'drawn sizes' : null].filter(Boolean).join(' · ') || 'no buyer table'}</span>
+          <span className="text-xs text-muted-foreground">{[run.summary?.supplier, run.summary?.rnd_sizing === false ? 'drawn sizes' : "R&D's sizes"].filter(Boolean).join(' · ')}</span>
         </Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Direct material</div><div className="text-[22px] font-bold tracking-tight">{usd(totals?.dm) === '-' ? '-' : `$${usd(totals?.dm)}`}</div><div className="text-xs text-muted-foreground">per piece</div></Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">AI spend</div><div className="text-[22px] font-bold tracking-tight">{spendUsd ? `$${spendUsd.toFixed(3)}` : '-'}</div><div className="text-xs text-muted-foreground">{spendTok ? `${Math.round(spendTok / 1000)}k tokens` : run.use_llm ? 'none yet' : 'no AI'}</div></Card>
@@ -294,6 +304,33 @@ export function Studio({ me }: { me: Me }) {
                   </div>
                 );
               })}
+              {!!cost?.hardware?.length && (() => {
+                const hw = cost.hardware!.filter((h) => h.qty || h.price_idr);
+                const open = !closedAsm.__hardware;
+                const sum = hw.reduce((n, h) => n + (h.usd || 0), 0);
+                return (
+                  <div>
+                    <button data-shell type="button" className="asm asm-h" onClick={() => setClosedAsm({ ...closedAsm, __hardware: open })} aria-expanded={open}>
+                      <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', !open && '-rotate-90')} />
+                      <span className="flex-1 truncate">Hardware</span>
+                      <span className="font-normal normal-case">{hw.length}{sum ? ` · ${usd(sum)}` : ''}</span>
+                    </button>
+                    {open && hw.map((h) => {
+                      const e = hwEdits[h.name] || {};
+                      const set = (k: 'qty' | 'price', v: string) => setHwEdits({ ...hwEdits, [h.name]: { ...e, [k]: v } });
+                      return (
+                        <div key={h.row} className="prow" title={h.note || ''}>
+                          <span className={`dot ${h.price_idr ? 'high' : 'low'}`} title={h.price_idr ? 'priced' : 'no price: costs 0'} />
+                          <span className="nm">{h.name}{h.qty && h.qty > 1 ? ` ×${h.qty}` : ''}</span>
+                          <span className="c">{h.usd ? usd(h.usd) : ''}</span>
+                          <span className="sub">{canEdit ? <span className="inline-flex flex-wrap items-center gap-1">
+                              qty <input aria-label={`${h.name} quantity`} className="mini w-[44px]" inputMode="numeric" value={e.qty ?? String(h.qty ?? '')} onChange={(x) => set('qty', x.target.value)} />
+                              × <input aria-label={`${h.name} price`} className="mini w-[80px]" inputMode="numeric" placeholder="IDR" value={e.price ?? String(h.price_idr ?? '')} onChange={(x) => set('price', x.target.value)} /> IDR</span>
+                            : `${h.qty ?? 0} × ${h.price_idr != null ? h.price_idr.toLocaleString() + ' IDR' : 'no price'}`}</span>
+                        </div>);
+                    })}
+                  </div>);
+              })()}
               {asms.length > 1 && <div className="mt-2 flex gap-3 text-xs">
                 <button className="link" onClick={() => setClosedAsm({})}>Open all</button>
                 <button className="link" onClick={() => setClosedAsm(Object.fromEntries(asms.map((a) => [a, true])))}>Close all</button>
@@ -303,11 +340,19 @@ export function Studio({ me }: { me: Me }) {
               <div>
                 <h5><span>Cost summary</span><span>USD</span></h5>
                 <table className="sum"><tbody>
-                  {cost.summary.filter((s) => s.usd || ['dm', 'selling'].includes(s.key)).map((s) => (
-                    <tr key={s.key} className={s.key === 'dm' ? 'tot' : s.key === 'selling' ? 'tot big' : ''}>
-                      <td>{s.label}{s.factor ? <span className="muted"> {Math.round(s.factor * 1000) / 10}%</span> : null}</td><td>{usd(s.usd)}</td>
-                    </tr>
-                  ))}
+                  {cost.summary.filter((s) => s.usd || ['dm', 'selling'].includes(s.key) || (canEdit && FACTOR[s.key])).map((s) => {
+                    const fk = FACTOR[s.key];
+                    const pct = s.factor != null ? Math.round(s.factor * 1000) / 10 : 0;
+                    return (
+                      <tr key={s.key} className={s.key === 'dm' ? 'tot' : s.key === 'selling' ? 'tot big' : ''}>
+                        <td>{s.label}{fk && canEdit ? (
+                          <span className="ml-1 inline-flex items-center gap-0.5 align-middle">
+                            <input aria-label={`${s.label} %`} className="mini w-[52px]" inputMode="decimal"
+                              value={factorEdits[fk] ?? String(pct)} onChange={(e) => setFactorEdits({ ...factorEdits, [fk]: e.target.value === String(pct) ? undefined : e.target.value })} />
+                            <span className="muted text-xs">%</span></span>)
+                          : s.factor ? <span className="muted"> {pct}%</span> : null}</td><td>{usd(s.usd)}</td>
+                      </tr>);
+                  })}
                 </tbody></table>
               </div>
             )}
@@ -317,11 +362,10 @@ export function Studio({ me }: { me: Me }) {
                 <div className="kv" style={{ marginTop: '.5rem' }}>
                   <span>IDR per USD</span><span>{cost.fx_idr_per_usd?.toLocaleString()}</span>
                   <span>Direct material share</span><span>{cost.dm_share}</span>
-                  <span>Price book</span><span>{run.summary?.price_book || 'form month'}</span>
-                  <span>Buyer table</span><span>{run.summary?.buyer_table || 'none'}</span>
+                  <span>Price list</span><span>{run.summary?.pricing?.price_book || run.summary?.price_book || 'form month'}</span>
                   <span>Rulebook</span><span>{run.summary?.rulebook?.version}</span>
                 </div>
-                <p className="muted" style={{ fontSize: 12 }}>Read-only here: rates come from the price book and the buyer table; thresholds change on the Tuning page.</p>
+                <p className="muted" style={{ fontSize: 12 }}>Labour, overhead, margin and defect: change the % above and save to cost again. Prices and the exchange rate: Master data.</p>
               </details>
             )}
           </aside>

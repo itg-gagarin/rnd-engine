@@ -126,7 +126,7 @@ def costing(xlsx, sheet=None):
     for r, code_cell in zip(cells['_wood_rows'], ('A15', 'C15', 'H15', 'O15')):
         species[ws[code_cell].value] = dict(name=ws[f'S{r}'].value, usd_per_m3=num(ws[f'AC{r}'].value), m3=num(ws[f'W{r}'].value), usd=num(ws[f'Z{r}'].value))
     lines, asm = [], None
-    for r in range(18, 262):
+    for r in range(18, 143):                       # parts rows of the form (veneer from 145, hardware from 197: below)
         name = ws[f'B{r}'].value
         if not name: continue
         T, W, L, qty = (num(ws[f'{c}{r}'].value) for c in 'DEFG')
@@ -146,7 +146,18 @@ def costing(xlsx, sheet=None):
     for x in summary:                                  # 'Direct material' means the whole of it on both revisions of the form
         if x['key'] == 'dm': x['usd'] = MR.direct_material(ws, cells)
     wood_rows = [dict(key=f'wood_{c}', label=f"Solid wood {s['name']}", usd=s['usd'], m3=s['m3']) for c, s in species.items() if s.get('usd')]
-    return dict(lines=lines, summary=wood_rows + summary, fx_idr_per_usd=num(ws['W276'].value), dm_share=num(ws['T278'].value), species=species)
+    # hardware lines (rows 197-263 of the engine's form: name, qty, cost per piece and total in IDR), in USD as the summary counts
+    # them (total / FX x (1 + the hardware uplift AC274)): the parts breakdown lists them (owner, 16 Dec 2026)
+    fx = num(ws['W276'].value) or 0
+    up = num(ws['AC274'].value) or 0
+    hardware = []
+    for r in range(197, 264):
+        name = ws[f'B{r}'].value
+        if not name or str(name).strip().upper() in ('HARDWARE', 'NO'): continue
+        qty, price, total = num(ws[f'G{r}'].value), num(ws[f'H{r}'].value), num(ws[f'L{r}'].value)
+        hardware.append(dict(row=r, name=str(name), qty=qty, price_idr=price, total_idr=total,
+                             usd=round(total / fx * (1 + up), 4) if total is not None and fx else None, note=ws[f'AC{r}'].value))
+    return dict(lines=lines, hardware=hardware, summary=wood_rows + summary, fx_idr_per_usd=num(ws['W276'].value), dm_share=num(ws['T278'].value), species=species)
 
 
 def write(out, bom, views=None, segs=None, support_rows=None, flags=None, log=None, checked=False, xlsx=None):

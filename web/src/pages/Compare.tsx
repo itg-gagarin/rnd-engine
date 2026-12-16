@@ -147,8 +147,9 @@ function downloadLocal(c: C, name: string) {
   ]);
 }
 
-export function Compare() {
-  const { id } = useParams();
+export function Compare({ cmpId }: { cmpId?: number } = {}) {
+  const params = useParams();
+  const id = cmpId ?? params.id;                           // S3: shown inside the product page's Compare tab
   const [run, setRun] = useState<any>(null);
   const [c, setC] = useState<C | null>(null);
   const [xlsx, setXlsx] = useState<StoredFile | null>(null);
@@ -179,7 +180,7 @@ export function Compare() {
   };
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Link to="/compare">Compare</Link> / <Link to={`/studio/${run.source_run_id}`}>costing run {run.source_run_id}</Link> <ArrowRight className="size-3.5" /> manual costing (sheet {c.sheet})
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Link to={`/products/${run.product_id}?tab=costing&run=${run.source_run_id}`}>costing run {run.source_run_id}</Link> <ArrowRight className="size-3.5" /> manual costing (sheet {c.sheet})
         <Button className="ml-auto" variant="outline" size="sm" onClick={() => download().catch((e) => setError(e.message))}><Download />Download Excel</Button></div>
       {c.warning && <div className="blockbar failed"><span><b>No price difference shown.</b> {c.warning}</span></div>}
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">

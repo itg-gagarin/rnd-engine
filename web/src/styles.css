@@ -125,3 +125,6 @@ main > section { display: grid; gap: 20px; align-content: start; }
 main > section > .card, main > section > table, main > section > form.card { margin: 0; }
 .card h3:first-child { margin-top: 0; }
 label { color: var(--muted); }
+
+/* small number fields inside the costing page (cost summary %, hardware qty and price; owner 16 Dec 2026) */
+input.mini { min-height: 0; height: 22px; padding: 0 .3rem; border-radius: 6px; font: 500 12px var(--mono); text-align: right; }

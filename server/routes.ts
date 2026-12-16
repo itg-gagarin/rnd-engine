@@ -18,6 +18,7 @@ import * as r_products__id__files from './routes/products/[id]/files.js';
 import * as r_products__id__holdout from './routes/products/[id]/holdout.js';
 import * as r_products__id__index from './routes/products/[id]/index.js';
 import * as r_products__id__key_numbers from './routes/products/[id]/key-numbers.js';
+import * as r_products__id__overview from './routes/products/[id]/overview.js';
 import * as r_products__id__prediction from './routes/products/[id]/prediction.js';
 import * as r_products__id__resolutions from './routes/products/[id]/resolutions.js';
 import * as r_products__id__runs from './routes/products/[id]/runs.js';
@@ -64,6 +65,7 @@ export const ROUTES: [string, RouteModule, string][] = [
   ['/api/products/:id/holdout', r_products__id__holdout, 'products/[id]/holdout.ts'],
   ['/api/products/:id', r_products__id__index, 'products/[id]/index.ts'],
   ['/api/products/:id/key-numbers', r_products__id__key_numbers, 'products/[id]/key-numbers.ts'],
+  ['/api/products/:id/overview', r_products__id__overview, 'products/[id]/overview.ts'],
   ['/api/products/:id/prediction', r_products__id__prediction, 'products/[id]/prediction.ts'],
   ['/api/products/:id/resolutions', r_products__id__resolutions, 'products/[id]/resolutions.ts'],
   ['/api/products/:id/runs', r_products__id__runs, 'products/[id]/runs.ts'],

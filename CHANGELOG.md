@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.22, 16 Dec 2026: one page per product; editable cost factors; hardware in the breakdown
+- **Each product has one page** with a top bar: **Dashboard** (latest costing: material, selling price, vs drawing, vs R&D, AI spent; every costing and every comparison), **Costing** (the breakdown, redraw and costing of a run), **Compare with R&D** (upload R&D's workbook here and see where the engine differs), **Runs & files** (details, input files, runs). Dropping a drawing opens the new product's page.
+- The separate **Costings** and **Compare** menu items are gone (the Costing studio page lists every product); old links open the right tab.
+- **Labour, overhead, margin and defect %** can be changed in the cost summary; "Save and cost again" recosts with them (no AI). They must stay below 90 % together.
+- **Hardware is listed in the parts breakdown** (its own group: quantity x price in IDR, USD), editable like a part.
+- **No buyer table and no buyer price book** on the drop screen or the product details any more (one general standard; prices from Master data). A buyer name in the file name no longer picks a buyer table.
+
 ## 1.21, 16 Dec 2026: Master data and prices
 - **"Standards" is now "Master data"** in the menu. Its new Prices section holds:
   - **Price list**: download the template (every board, veneer, solid wood and finishing rate the costing form prices, plus hardware rows to fill in), change prices in Excel, upload it with its month. It is used by every costing; rows without a price keep the form's own price; items the form does not know are reported. "Current list" downloads what is in use, ready to edit again.

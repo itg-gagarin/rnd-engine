@@ -13,8 +13,11 @@ interface Kind { value: string; label: string; ext: string[] }
 interface RunListRow { id: number; status: string; until_stage: number; blocked_reason: string | null; error: string | null; created_at: string; started_by: string | null; selling: string | null }
 interface Detail { product: P; files: FileRow[]; kinds: Kind[]; buyer_tables: string[]; price_books: string[]; suppliers?: { code: string | null; name: string }[]; max_file_bytes: number }
 
-export function Product({ me }: { me: Me }) {
-  const { id } = useParams();
+// S3 (16 Dec 2026): the Runs & files tab of the product page; the buyer table, the price book and the "Run the engine" box are gone
+// (one general standard; prices from Master data; a costing starts from a dropped drawing or "Run again").
+export function Product({ me, pid, embedded }: { me: Me; pid?: number; embedded?: boolean }) {
+  const params = useParams();
+  const id = pid ?? params.id;
   const nav = useNavigate();
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState('');
@@ -22,8 +25,6 @@ export function Product({ me }: { me: Me }) {
   const [busy, setBusy] = useState<{ name: string; share: number } | null>(null);
   const [kind, setKind] = useState('dwg');
   const [runs, setRuns] = useState<RunListRow[]>([]);
-  const [until, setUntil] = useState(5);
-  const [useLlm, setUseLlm] = useState(false);
   const [pred, setPred] = useState<Prediction | null>(null);
   const [predForm, setPredForm] = useState<Record<string, string>>({});
   const edit = me.permissions.includes('products.edit');
@@ -49,8 +50,8 @@ export function Product({ me }: { me: Me }) {
   if (!d || !form) return <section>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
 
   const save = () => run(() => api(`/products/${id}`, { method: 'PATCH', body: {
-    code: form.code, name: form.name, buyer: form.buyer, buyer_table: form.buyer_table || null,
-    price_book: form.price_book || null, in_sample: form.in_sample, notes: form.notes, rnd_sheet: form.rnd_sheet,
+    code: form.code, name: form.name, buyer: form.buyer, buyer_table: null,
+    price_book: null, in_sample: form.in_sample, notes: form.notes, rnd_sheet: form.rnd_sheet,
     rnd_sizing: form.rnd_sizing !== false, supplier: form.supplier || null } }));
 
   const pick = (f: File | undefined) => {
@@ -68,24 +69,13 @@ export function Product({ me }: { me: Me }) {
 
   return (
     <section>
-      <p><Link to="/library">← Library</Link></p>
-      <div className="headline"><h2>{d.product.code} · {d.product.name}</h2></div>
+      {!embedded && <div className="headline"><h2>{d.product.code} · {d.product.name}</h2></div>}
       {error && <p className="error">{error}</p>}
 
       <div className="card grid2">
         <label>Code<input value={form.code} disabled={!edit} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label>
         <label>Name<input value={form.name} disabled={!edit} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
         <label>Buyer<input value={form.buyer} disabled={!edit} onChange={(e) => setForm({ ...form, buyer: e.target.value })} /></label>
-        <label>Buyer table
-          <select value={form.buyer_table || ''} disabled={!edit} onChange={(e) => setForm({ ...form, buyer_table: e.target.value || null })}>
-            <option value="">none (Tier 2 rules only flag)</option>{d.buyer_tables.map((t) => <option key={t}>{t}</option>)}
-          </select>
-        </label>
-        <label>Price book
-          <select value={form.price_book || ''} disabled={!edit} onChange={(e) => setForm({ ...form, price_book: e.target.value || null })}>
-            <option value="">the form's own month</option>{d.price_books.map((t) => <option key={t}>{t}</option>)}
-          </select>
-        </label>
         <label>Supplier
           <select value={form.supplier || ''} disabled={!edit} onChange={(e) => setForm({ ...form, supplier: e.target.value || null })}>
             <option value="">None</option>{(d.suppliers || []).map((x) => <option key={x.code || x.name} value={x.code || x.name}>{x.code ? `${x.code} · ${x.name}` : x.name}</option>)}
@@ -130,7 +120,7 @@ export function Product({ me }: { me: Me }) {
       )}
 
       <h3>Engine runs</h3>
-      <DataTable card rows={runs} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={420} onRowClick={(r) => nav(`/runs/${r.id}`)} empty="No runs yet." cols={[
+      <DataTable card rows={runs} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={420} onRowClick={(r) => nav(`/products/${id}?tab=costing&run=${r.id}`)} empty="No runs yet." cols={[
         { key: 'run', header: 'Run', sort: (r) => r.id, text: (r) => `Run ${r.id}`, cell: (r) => <Link to={`/runs/${r.id}`} onClick={(e) => e.stopPropagation()}>Run {r.id}</Link> },
         { key: 'status', header: 'Status', sort: (r) => STATUS_TEXT[r.status] || r.status, cell: (r) => <span className={`pill ${r.status}`}>{STATUS_TEXT[r.status] || r.status}</span> },
         { key: 'until', header: 'Stop after', sort: (r) => r.until_stage, text: (r) => `stage ${r.until_stage}`, cell: (r) => `stage ${r.until_stage}` },
@@ -138,20 +128,6 @@ export function Product({ me }: { me: Me }) {
         { key: 'when', header: 'Started', sort: (r) => r.created_at, text: () => '', cell: (r) => <span className="nowrap">{new Date(r.created_at).toLocaleString()}</span> },
         { key: 'by', header: 'By', sort: (r) => r.started_by || '', cell: (r) => r.started_by },
       ]} />
-      {me.permissions.includes('runs.start') && (
-        <div className="card row">
-          <strong>Run the engine</strong>
-          <select value={until} onChange={(e) => setUntil(Number(e.target.value))}>
-            <option value={5}>All stages: parts, check against the drawing, cost, MBF</option>
-            <option value={4}>Stop after stage 4 (check against the drawing, no costing)</option>
-            <option value={2}>Stop after stage 2 (parts and material only)</option>
-            <option value={0}>Stage 0 only: list the notes in the drawing for the reader</option>
-          </select>
-          <button onClick={() => run(async () => { const r = await api<{ run: { id: number } }>(`/products/${id}/runs`, { method: 'POST', body: { until, use_llm: useLlm } }); nav(`/runs/${r.run.id}`); })}>Start run</button>
-          <label className="check"><input type="checkbox" checked={useLlm} onChange={(e) => setUseLlm(e.target.checked)} />
-            Ask the AI agents about the notes and open items (suggestions only)</label>
-        </div>
-      )}
     </section>
   );
 }

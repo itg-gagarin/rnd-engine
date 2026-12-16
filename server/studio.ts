@@ -29,15 +29,17 @@ export async function startFromDrop(actor: User, body: Record<string, unknown>) 
   const hint = buyerFromName(base);
   const pick = (v: unknown, list: readonly string[], fallback: string | null) => (v === 'none' ? null : typeof v === 'string' && list.includes(v) ? v : fallback);
   const ch = await standardChoices();
-  const buyer_table = body.buyer_table === undefined ? hint?.buyer_table ?? null : pick(body.buyer_table, ch.buyer_tables, null);
-  const price_book = body.price_book === undefined ? hint?.price_book ?? null : pick(body.price_book, ch.price_books, null);
+  // one general costing standard (owner, 16 Dec 2026): no buyer table or buyer price book from the file name any more; only an
+  // explicit choice sent by another client is kept. Prices come from Master data.
+  const buyer_table = body.buyer_table === undefined ? null : pick(body.buyer_table, ch.buyer_tables, null);
+  const price_book = body.price_book === undefined ? null : pick(body.price_book, ch.price_books, null);
   return createProduct(actor, { code, name: base, buyer: hint && buyer_table === hint.buyer_table ? hint.buyer : '', buyer_table, price_book,
                                 rnd_sizing: body.rnd_sizing !== false, supplier: body.supplier ?? null,
                                 notes: 'Started from the Costing studio (named after the drawing file).' });
 }
 
 /** The newest run of each product, newest first; products without a run are listed too. */
-export async function recent(limit = 40) {
+export async function recent(limit = 500) {   // every product (the home page's list; S3)
   const r = await db().query(
     `SELECT p.id::int AS product_id, p.code, p.created_at AS product_created,
             r.id::int AS run_id, r.status, r.blocked_reason, r.created_at, r.finished_at,
@@ -118,4 +120,24 @@ export async function accuracy(limit = 300) {
         AND ${jnum("r.summary->'score'->'identified'")} IS NOT NULL
       ORDER BY r.id DESC LIMIT $1`, [limit])).rows.reverse();
   return { runs, compares, target: 90 };
+}
+
+/** One product's page (S3, owner 16 Dec 2026: "1 page for each product with a dashboard"): every run of the product, costings
+ *  and comparisons with R&D, with the numbers the dashboard shows. Newest first. */
+export async function productOverview(productId: number) {
+  const pct = (path: string) => `round((${jnum(path)} * 100)::numeric, 1)::float`;
+  const p = (await db().query('SELECT id::int, code, name FROM product WHERE id = $1 AND deleted_at IS NULL', [productId])).rows[0];
+  if (!p) throw new HttpError(404, 'This product does not exist or was deleted.');
+  const runs = (await db().query(
+    `SELECT r.id::int, r.kind, r.status, r.created_at, r.use_llm, r.source_run_id::int, r.blocked_reason, u.name AS started_by,
+            ${jnum("r.summary->'stages'->'5 cost'->'totals'->'selling'")} AS selling,
+            ${jnum("r.summary->'stages'->'5 cost'->'totals'->'dm'")} AS dm,
+            ${jnum("r.summary->'vs_drawing'->'score'")} AS vs_drawing,
+            ${jnum("r.summary->'vs_drawing'->'lines_explained'")} AS lines_explained,
+            (SELECT round(sum(c.cost_usd)::numeric, 2)::float FROM llm_call c WHERE c.run_id = r.id) AS ai_usd,
+            ${pct("r.summary->'score'->'identified'")} AS breakdown, ${pct("r.summary->'score'->'size'")} AS sizing,
+            ${pct("r.summary->'score'->'part'")} AS part, ${jnum("r.summary->'totals'->'selling'->'diff_pct'")} AS price_diff_pct
+       FROM run r LEFT JOIN app_user u ON u.id = r.created_by
+      WHERE r.product_id = $1 AND r.deleted_at IS NULL ORDER BY r.id DESC LIMIT 200`, [productId])).rows;
+  return { product: p, runs };
 }

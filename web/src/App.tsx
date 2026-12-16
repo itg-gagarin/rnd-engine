@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Activity as ActivityIcon, Bell, Bot, BookOpen, ChevronsLeft, ChevronsRight, FolderOpen, GitCompareArrows, LayoutGrid, LogOut, Search, Settings2, ShieldCheck, SlidersHorizontal, Users as UsersIcon } from 'lucide-react';
+import { Activity as ActivityIcon, Bell, Bot, BookOpen, ChevronsLeft, ChevronsRight, LayoutGrid, LogOut, Search, Settings2, ShieldCheck, SlidersHorizontal, Users as UsersIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api, ApiError, type Me } from './api';
 import { Login } from './pages/Login';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { Compare, CompareList } from './pages/Compare';
 import { Standards } from './pages/Standards';
 import { Usage } from './pages/Usage';
 import { StudioHome } from './pages/StudioHome';
-import { Studio } from './pages/Studio';
-import { Products } from './pages/Products';
-import { Product } from './pages/Product';
+import { ProductHub, RunRedirect } from './pages/ProductHub';
 import { Run } from './pages/Run';
 import { Admin } from './pages/Admin';
 import { Tuning } from './pages/Tuning';
@@ -43,16 +40,14 @@ export function App() {
   if (state === 'out' || !me) return <Login onDone={load} />;
 
   const can = (p: string) => me.permissions.includes(p);
-  const wide = location.pathname.startsWith('/studio/');
+  const wide = location.pathname.startsWith('/studio/') || location.pathname.startsWith('/products/');
   const logout = async () => { await api('/auth/logout', { method: 'POST' }).catch(() => {}); setMe(null); setState('out'); };
 
   const first = me.user.name.split(/\s+/)[0] || me.user.name;
   const initials = me.user.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   // menu: [path, label, what it is for, icon, shown]
   const nav: [string, string, string, typeof LayoutGrid, boolean][] = [
-    ['/', 'Costing studio', 'Drop a drawing, get the breakdown and the costing', LayoutGrid, true],
-    ['/library', 'Costings', 'Every costing and its files', FolderOpen, true],
-    ['/compare', 'Compare', 'Engine result vs a manual costing: where it went wrong', GitCompareArrows, true],
+    ['/', 'Costing studio', 'Drop a drawing; every product opens on its own page (dashboard, costing, compare with R&D)', LayoutGrid, true],
     ['/standards', 'Master data', 'Prices, exchange rate, rules, known products and supplier list', BookOpen, true],
     ['/usage', 'Token usage', 'AI tokens and USD per agent, costing and day', Bot, can('usage.view')],
     ['/tuning', 'Engine settings', "Thresholds that decide when the engine trusts, flags or blocks", SlidersHorizontal, can('tuning.edit')],
@@ -63,7 +58,7 @@ export function App() {
   const shown = nav.filter((n) => n[4]);
   // the header names the page; the greeting is for the home page
   const path = location.pathname;
-  const deep: [RegExp, string, string][] = [[/^\/studio\//, 'Costing', 'The breakdown, the redraw and the costing of one run'], [/^\/products\//, 'Product', 'Its files and every run'],
+  const deep: [RegExp, string, string][] = [[/^\/studio\//, 'Costing', 'The breakdown, the redraw and the costing of one run'], [/^\/products\//, 'Product', 'Dashboard, costing and comparison with R&D, in one place'],
     [/^\/runs\//, 'Run details', 'Everything the engine wrote for one run'], [/^\/compare\/\d/, 'Comparison', 'Engine costing against the manual costing']];
   const hit = deep.find(([re]) => re.test(path));
   const item = nav.find(([to]) => to !== '/' && path.startsWith(to));
@@ -135,14 +130,14 @@ export function App() {
         <ErrorBoundary path={location.pathname}>
         <Routes>
           <Route path="/" element={<StudioHome me={me} />} />
-          <Route path="/studio/:id" element={<Studio me={me} />} />
-          <Route path="/library" element={<Products me={me} />} />
-          <Route path="/products/:id" element={<Product me={me} />} />
+          <Route path="/studio/:id" element={<RunRedirect tab="costing" />} />
+          <Route path="/library" element={<Navigate to="/" />} />
+          <Route path="/products/:id" element={<ProductHub me={me} />} />
           <Route path="/runs/:id" element={<Run me={me} />} />
           <Route path="/people" element={can('users.view') ? <Users me={me} /> : <Navigate to="/" />} />
           <Route path="/activity" element={can('audit.view') ? <Activity /> : <Navigate to="/" />} />
-          <Route path="/compare" element={<CompareList me={me} />} />
-          <Route path="/compare/:id" element={<Compare />} />
+          <Route path="/compare" element={<Navigate to="/" />} />
+          <Route path="/compare/:id" element={<RunRedirect tab="compare" />} />
           <Route path="/standards" element={<Standards me={me} />} />
           <Route path="/usage" element={can('usage.view') ? <Usage /> : <Navigate to="/" />} />
           <Route path="/tests" element={<Navigate to="/compare" />} />

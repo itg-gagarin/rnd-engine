@@ -10,7 +10,8 @@ import { addUser, call, closeDb, cookieFor, resetDb, upload } from '../helpers.j
 beforeEach(resetDb);
 afterAll(closeDb);
 
-const partsFile = { parts: [{ id: 'P1', name: 'top', role: 'top_skin', T: 6, W: 400, L: 500, qty: 1, mat: 'm' }, { id: 'P2', name: 'side', role: 'side_skin', T: 6, W: 400, L: 600, qty: 2, mat: 'm' }] };
+const partsFile = { parts: [{ id: 'P1', name: 'top', role: 'top_skin', T: 6, W: 400, L: 500, qty: 1, mat: 'm' }, { id: 'P2', name: 'side', role: 'side_skin', T: 6, W: 400, L: 600, qty: 2, mat: 'm' }],
+                    hardware: [['Drawer handle A4238', 1, null, 'drawn']], price_factors: { DLC: 0.16, FOH: 0.09, MARGIN: 0.125, DEFECT: 0 } };
 
 async function finishedRun(c: string, opts: { draft?: boolean } = {}) {
   const p = (await call('POST', '/api/studio/start', { cookie: c, body: { file_name: 'BJS - NI1.dwg' } })).data.product;
@@ -54,6 +55,26 @@ describe('run again and edit', () => {
     const top = JSON.parse(bytes.toString()).parts[0];
     expect(top).toMatchObject({ L: 520, qty: 2 });
     expect(Object.keys(top.locked)).toEqual(['L', 'qty']);
+  });
+});
+
+describe('cost summary and hardware edits (owner, 16 Dec 2026)', () => {
+  it('changes labour, overhead, margin and defect, and a hardware line, then costs again; checks the values', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const { p, run } = await finishedRun(c, { draft: true });
+    expect((await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: {} })).data.error).toMatch(/Nothing was changed/);
+    expect((await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { price_factors: { DLC: 0.7 } } })).status).toBe(400);
+    expect((await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { price_factors: { DLC: 0.4, FOH: 0.3, MARGIN: 0.25 } } })).data.error).toMatch(/below 90 %/);
+    expect((await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { hardware: [{ name: 'Gold knob', price: 1 }] } })).status).toBe(409);
+    const r = await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { price_factors: { DLC: 0.17, FOH: 0.1 }, hardware: [{ name: 'Drawer handle A4238', price: 20000, qty: 2 }] } });
+    expect(r.status).toBe(201);
+    const f = (await db().query("SELECT id::int FROM product_file WHERE product_id = $1 AND kind = 'parts' AND run_id IS NULL ORDER BY id DESC LIMIT 1", [p.id])).rows[0];
+    const b = JSON.parse(Buffer.concat((await db().query('SELECT content FROM file_part WHERE file_id = $1 ORDER BY idx', [f.id])).rows.map((x) => x.content)).toString());
+    expect(b.price_factors).toEqual({ DLC: 0.17, FOH: 0.1, MARGIN: 0.125, DEFECT: 0 });
+    expect(b.hardware[0].slice(0, 3)).toEqual(['Drawer handle A4238', 2, 20000]);
+    const o = (await call('GET', `/api/products/${p.id}/overview`, { cookie: c })).data;          // the product page's dashboard
+    expect(o.product.id).toBe(p.id);
+    expect(o.runs.map((x: any) => x.kind)).toEqual(['cost', 'cost']);
   });
 });
 

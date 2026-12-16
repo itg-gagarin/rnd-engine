@@ -43,8 +43,12 @@ const MATS = ['M', 'MX', 'm', 'p', 'l', 'y'];
 
 /** Apply a person's edits to the run's parts file, save it as a new version, and cost it again (no Claude). */
 export async function recost(actor: User, runId: number, body: Record<string, unknown>) {
-  const edits = body.edits;
-  if (!Array.isArray(edits) || !edits.length || edits.length > 200) throw new HttpError(400, 'Send the edits as a list: [{id, T, W, L, qty, mat}].');
+  const edits = body.edits ?? [];
+  const factors = body.price_factors as Record<string, unknown> | undefined;      // owner, 16 Dec 2026: labour, overhead, margin, defect %
+  const hwEdits = (body.hardware ?? []) as Record<string, unknown>[];             // and the hardware lines (qty, price per piece in IDR)
+  if (!Array.isArray(edits) || edits.length > 200 || !Array.isArray(hwEdits) || hwEdits.length > 100)
+    throw new HttpError(400, 'Send the edits as lists: edits [{id, T, W, L, qty, mat}], hardware [{name, qty, price}].');
+  if (!edits.length && !hwEdits.length && !factors) throw new HttpError(400, 'Nothing was changed.');
   const r = await runRow(db(), runId);
   if (r.kind !== 'cost' || ['queued', 'running'].includes(r.status)) throw new HttpError(409, 'Wait for the run to finish before editing its parts.');
   await tx(async (c) => {
@@ -76,6 +80,30 @@ export async function recost(actor: User, runId: number, body: Record<string, un
         p.locked = { ...(p.locked || {}), [k]: `edited on screen by ${actor.name} (from run ${runId})` };
         changed.push(`${p.name} ${k}`);
       }
+    }
+    if (factors) {                                    // DLC, FOH, MARGIN, DEFECT as shares of the price (0.16 = 16 %)
+      const pf = { ...(parts.price_factors || {}) };
+      for (const k of ['DLC', 'FOH', 'MARGIN', 'DEFECT'] as const) {
+        if (factors[k] === undefined || factors[k] === null || factors[k] === '') continue;
+        const n = Number(factors[k]);
+        if (!Number.isFinite(n) || n < 0 || n > 0.6) throw new HttpError(400, `${k} must be a share from 0 to 0.6 (60 %).`);
+        if (pf[k] !== n) { pf[k] = n; changed.push(`${k} ${Math.round(n * 1000) / 10} %`); }
+      }
+      if (['DLC', 'FOH', 'MARGIN', 'DEFECT'].reduce((t, k) => t + (Number(pf[k]) || 0), 0) >= 0.9)
+        throw new HttpError(400, 'Labour, overhead, margin and defect together must stay below 90 % of the price.');
+      parts.price_factors = pf;
+    }
+    for (const e of hwEdits) {                        // a hardware line by its name: [name, qty, price IDR, source]
+      const h = (parts.hardware || []).find((x: any) => Array.isArray(x) && x[0] === e.name);
+      if (!h) throw new HttpError(409, `Hardware line "${e.name}" is not in the parts file (added by a rule?).`);
+      for (const [k, i] of [['qty', 1], ['price', 2]] as const) {
+        if (e[k] === undefined || e[k] === null || e[k] === '') continue;
+        const n = Number(e[k]);
+        if (!Number.isFinite(n) || n < 0 || n > (k === 'qty' ? 10000 : 100000000)) throw new HttpError(400, `${k} of ${h[0]} must be a number from 0 to ${k === 'qty' ? '10,000' : '100,000,000 IDR'}.`);
+        h[i] = k === 'qty' ? Math.round(n) : n;
+        changed.push(`${h[0]} ${k}`);
+      }
+      h[3] = `${h[3] || ''}; edited on screen by ${actor.name} (from run ${runId})`.replace(/^; /, '');
     }
     if (!changed.length) throw new HttpError(400, 'Nothing was changed.');
     parts.source_pass = `${parts.source_pass || 'parts file'} + edits by ${actor.name} (run ${runId})`;

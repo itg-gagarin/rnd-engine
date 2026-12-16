@@ -101,8 +101,6 @@ export function StudioHome({ me }: { me: Me }) {
   const [recent, setRecent] = useState<Recent[]>([]);
   const [spend, setSpend] = useState<Spend | null>(null);
   const [pv, setPv] = useState<Preview | null>(null);
-  const [bt, setBt] = useState('none');
-  const [pb, setPb] = useState('none');
   const [sup, setSup] = useState('none');
   const [rndSizing, setRndSizing] = useState(true);   // the owner's switch: R&D's sizing rules, or the sizes as read from the drawing
   const [compares, setCompares] = useState<{ part_score: number | null; status: string }[]>([]);
@@ -110,7 +108,7 @@ export function StudioHome({ me }: { me: Me }) {
   useEffect(() => {          // the name and buyer the studio will use, shown before starting
     if (!dwgName) { setPv(null); return; }
     api<Preview>('/studio/preview', { method: 'POST', body: { file_name: dwgName } })
-      .then((x) => { setPv(x); setBt(x.buyer_table || 'none'); setPb(x.price_book || 'none'); }).catch(() => setPv(null));
+      .then((x) => { setPv(x); }).catch(() => setPv(null));
   }, [dwgName]);
   const canRun = me.permissions.includes('runs.start');
 
@@ -139,13 +137,13 @@ export function StudioHome({ me }: { me: Me }) {
     try {
       const dwg = files.find((f) => f.kind === 'dwg')!;
       setBusy('Creating the costing…');
-      const { product } = await api<{ product: { id: number } }>('/studio/start', { method: 'POST', body: { file_name: dwg.file.name, buyer_table: bt, price_book: pb, supplier: sup, rnd_sizing: rndSizing } });
+      const { product } = await api<{ product: { id: number } }>('/studio/start', { method: 'POST', body: { file_name: dwg.file.name, buyer_table: 'none', price_book: 'none', supplier: sup, rnd_sizing: rndSizing } });
       for (const f of files.filter((x) => x.kind !== 'skip')) {
         await uploadFile(product.id, f.kind, f.file, (share) => setBusy(`Uploading ${f.file.name} ${Math.round(share * 100)}%`));
       }
       setBusy('Starting the engine…');
       const { run } = await api<{ run: { id: number } }>(`/products/${product.id}/runs`, { method: 'POST', body: { until: p.until, use_llm: useLlm } });
-      nav(`/studio/${run.id}`);
+      nav(`/products/${product.id}?tab=costing&run=${run.id}`);
     } catch (e) { setError((e as Error).message); setBusy(''); }
   };
 
@@ -203,21 +201,15 @@ export function StudioHome({ me }: { me: Me }) {
                 </label>
                 {files.length > 0 && <p className={cn('!m-0 text-sm', p.ok ? 'text-muted-foreground' : 'text-destructive')}>{busy || p.text}</p>}
                 {pv && (
-                  <div className="grid gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-                    <div className="grid gap-1 text-xs text-muted-foreground sm:col-span-3">Named<span className="truncate text-sm font-medium text-foreground">{pv.name}</span>
-                      <span>{pv.buyer ? `${pv.buyer} detected from the file name` : 'no buyer found in the file name'}</span></div>
-                    <div className="grid gap-1 text-xs text-muted-foreground">Buyer table
-                      <Select value={bt} onValueChange={setBt}><SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
-                        <SelectContent><SelectItem value="none">none (Tier 2 rules only flag)</SelectItem>{pv.buyer_tables.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
-                    <div className="grid gap-1 text-xs text-muted-foreground">Price book
-                      <Select value={pb} onValueChange={setPb}><SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
-                        <SelectContent><SelectItem value="none">the form's own month</SelectItem>{pv.price_books.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
+                  <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
+                    <div className="grid gap-1 text-xs text-muted-foreground sm:col-span-2">Named<span className="truncate text-sm font-medium text-foreground">{pv.name}</span>
+                      <span>One general costing standard; prices and the exchange rate from Master data.</span></div>
                     <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">Supplier
                       <Select value={sup} onValueChange={setSup}><SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
                         <SelectContent><SelectItem value="none">None</SelectItem>
                           {(pv.suppliers || []).map((x) => <SelectItem key={x.code || x.name} value={x.code || x.name}>{x.code ? `${x.code} · ${x.name}` : x.name}</SelectItem>)}</SelectContent></Select>
-                      {!(pv.suppliers || []).length && <span>No supplier list yet: upload the supplier master data on the Standards page.</span>}</div>
-                    <label className="!flex !cursor-pointer items-start gap-3 rounded-xl border border-border p-3 !text-sm !text-foreground sm:col-span-3">
+                      {!(pv.suppliers || []).length && <span>No supplier list yet: upload the supplier list on the Master data page.</span>}</div>
+                    <label className="!flex !cursor-pointer items-start gap-3 rounded-xl border border-border p-3 !text-sm !text-foreground">
                       <Switch checked={rndSizing} onChange={setRndSizing} />
                       <span><b>R&amp;D sizing rules</b> {rndSizing ? 'on' : 'off'}<br /><span className="text-xs text-muted-foreground">{rndSizing
                         ? "R&D's sizes" : 'sizes exactly as drawn'}</span></span>
@@ -253,7 +245,7 @@ export function StudioHome({ me }: { me: Me }) {
           <CardHeader><CardTitle>Recent costings</CardTitle></CardHeader>
           <CardContent className="pt-0">
             <DataTable rows={recent} rowKey={(r) => r.product_id} initialSort={{ key: 'when', dir: 'desc' }} maxHeight={460} filterPlaceholder="Filter drawings"
-              onRowClick={(r) => nav(r.run_id ? `/studio/${r.run_id}` : `/products/${r.product_id}`)} empty="No costings yet. Drop a drawing above." cols={[
+              onRowClick={(r) => nav(`/products/${r.product_id}`)} empty="No costings yet. Drop a drawing above." cols={[
                 { key: 'code', header: 'Drawing', sort: (r) => r.code, cell: (r) => <span className="block max-w-[280px] truncate font-medium">{r.code}</span> },
                 { key: 'status', header: 'Status', sort: (r) => (r.status ? STATUS_TEXT[r.status] || r.status : 'no run yet'),
                   cell: (r) => (r.status ? <Badge variant={STATUS_BADGE[r.status] || 'secondary'}>{STATUS_TEXT[r.status] || r.status}</Badge> : <span className="text-muted-foreground">no run yet</span>) },

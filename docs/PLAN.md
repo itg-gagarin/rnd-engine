@@ -64,6 +64,28 @@ Approved 9 Dec 2026 and built the same day. What remains is input, not code: the
 - Neon 1 GB holds about 125-500 products with files; GitHub Actions minutes cap the runs per month (ARCHITECTURE section 7).
 - Accuracy is still unproven; screens must not present results as validated.
 
+## Owner's requests of 16 Dec 2026 (proposed, waiting for the owner's approval)
+Found first: NI2 against R&D's own costing came out about two-thirds low. Causes: 17 parts never reached the MBF (fixed, 1.19);
+finishing costed 0 (the crew builder gives no finishing codes; the old drafter had the same gap until drafter-8, 10 Dec); hardware
+costed 0 (the hardware lines carry no price: no price source holds hardware).
+
+| Slice | What a user will see | Done when |
+|---|---|---|
+| S1 Finishing and hardware in AI costings | Every AI costing has finishing and priced hardware, or a clear question saying which is missing (never a silent 0) | builder-5 gives finishing codes and the rulebook's hardware; a costing with no finishing code or an unpriced hardware line is flagged; NI2 run 31 recosted offline; one live run |
+| S2 Master data and pricing | "Standards" becomes "Master data": upload price lists (boards, solid wood, finishing, hardware), see what each one holds, choose the active one; set the IDR per USD rate and its month | the engine prices a costing from the active uploads; the rate used is shown on every costing |
+| S3 One page per product | Drop a drawing -> the product page opens. Tabs: Dashboard (today's costing-studio summary), Costing (breakdown, redraw, MBF), Compare with R&D (upload R&D's sheet there), Runs and files. The separate Costing studio result page, the Compare list and the "Run the engine" box go; "Run again" stays | old links open the right tab; no page left that shows the same product twice |
+| S4 Engine settings, one compact page | A settings page with its own side menu (General, AI agents, Reading the drawing, Costing, Pricing and FX), grouped and compact, saved as you change it | each save is checked, recorded (who, what, why) and followed by an automatic regression run whose result is shown |
+| S5 Rules review and buyer tables | A report per rule: how often it fired on every product with an R&D sheet and whether it moved sizes toward or away from R&D; the owner picks what goes. Buyer tables merge into one general R&D standard (numbers editable in Master data); the buyer-table choice disappears | regression before and after; each removed rule in docs/DECISIONS.md |
+
+Rule conflicts to settle before S4 and S5 (CLAUDE.md "This app"):
+- S4 (save as you change): today a settings change opens a pull request for review (D-03, and the rule "run check-all and regress
+  before and after every change, record it"). Saving live needs an exception in docs/DECISIONS.md; proposed: the database holds
+  the live settings, every save is validated and audited with a reason, a regression run follows automatically, and the file in
+  the repository is updated by the worker. The owner (and the DX lead, if it counts as a process change) approves.
+- S5 (remove rules / buyer tables): removing a rule is a tuning change, made by the owner from evidence, never automatically.
+  The evidence is thin: four products with R&D sheets, three of them one buyer (BJS). A rule that looks useless on them may be
+  needed for the next buyer, so S5 shows the evidence and the owner decides rule by rule.
+
 ## Questions for the owner
 - Who reviews pull requests for this repository?
 - Approve slices 2 and 3 now, and ask R&D for the slice 4 samples?

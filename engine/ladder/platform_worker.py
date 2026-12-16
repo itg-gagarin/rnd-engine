@@ -348,6 +348,17 @@ def show(conn, run_id):
     print(f'run {run_id}: {r[0]}', r[1] or '', (r[2] or '')[:300])
     for k, v in ((r[3] or {}).get('stages') or {}).items(): print(f'STAGE {k}: {json.dumps(v, default=str)[:400]}')
     if (r[3] or {}).get('vs_drawing'): print('VS_DRAWING ' + json.dumps(r[3]['vs_drawing'], default=str))
+    if (r[3] or {}).get('kind') == 'compare':                       # a comparison with R&D's costing: totals and every paired row
+        print('COMPARE_TOTALS ' + json.dumps((r[3] or {}).get('totals'), default=str))
+        print('COMPARE_SCORE ' + json.dumps((r[3] or {}).get('score'), default=str))
+        f = conn.execute("SELECT id FROM product_file WHERE run_id = %s AND file_name = 'compare.json' AND status = 'ready' ORDER BY id DESC LIMIT 1", (run_id,)).fetchone()
+        if f:
+            c = json.loads(fetch_file(conn, f[0])[1])
+            for k, v in (c.get('summary') or {}).items(): print('COMPARE_LINE ' + json.dumps(dict(key=k, **v), default=str))
+            for x in c.get('parts', []): print('COMPARE_ROW ' + json.dumps({k: x.get(k) for k in ('manual', 'manual_v', 'engine', 'engine_v', 'differs', 'cost_manual', 'cost_engine')}, default=str))
+            for x in c.get('extra', []): print('COMPARE_EXTRA ' + json.dumps(x, default=str))
+        else: print('compare.json: not stored')
+        return
     for name in ('plan.json', 'views_draft.json', 'parts_resolved.json'):
         f = conn.execute("SELECT id FROM product_file WHERE run_id = %s AND file_name = %s AND status = 'ready' ORDER BY id DESC LIMIT 1", (run_id, name)).fetchone()
         if not f: print(f'{name}: not stored'); continue

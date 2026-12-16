@@ -82,6 +82,21 @@ piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
   length snap followed it; the drawer face 7 x 494 x 724 and the inner frame 15 x 32 x 659 are not listed; the counterweight
   panels read 40 wide (drawn 200); the builder again lists side stiles 731 long that the drawing does not cut.
 
+### Blind test 1: NI2-01041 nightstand - prediction written BEFORE the run (16 Dec 2026)
+Why: every result above is in-sample (NS 3 DRAWER, NI1 and DR1 were all used to write the reading rules). NI2 (collection 01041,
+the owner's upload of 16 Dec) has never been read by the engine. It looks like the same drafting style as NI1 (four views: front
+and side sections, two plans; 60 hatched cuts), so it tests a new PRODUCT more than a new drafter.
+- Code frozen at e906249 (production). No change to the engine, prompts or settings until the run is scored.
+- Reference: 46 wood pieces (23 rows), written by eye from the drawing's lines and dimensions, NOT from the engine's reading;
+  where the drawing leaves a joint open (side-frame rails / uprights, stile lengths, leg blanks 60 or 66) both sizes are accepted.
+  Kept out of the public repository (buyer sizes); its fingerprint: sha256 5d78cb92871988bbf88b999347a106478fc8e85c7a90a3a82adf601b12080624.
+  Scorer (one-to-one, all three sizes within 1 mm, fully right pairs first): sha256 9e0f7f5ef539a351a7302d48be1c4f88288f2cb6980e9162907e1792b1aabdea.
+- Prediction (low confidence: one unseen drawing, a different structure - two-piece legs, a 7 + 19 top and lower shelf, a curved
+  drawer front, legs not hatched):
+  pieces fully right 60 % (range 45-75 %); sizes right 78 % (65-88 %); platform "vs drawing" 70 (55-82);
+  AI spend 1.2 USD (0.8-2.0); about 1 in 6 that the run stops or blocks before costing.
+- Whatever the result, it is reported as is. Any fix made after seeing it makes NI2 a tuning drawing from then on.
+
 ### Run 30's misses, checked offline (16 Dec 2026, no AI calls)
 - My DR1 reference (the drawing's own pieces) had been built on the run 23 views, where the two plan sections sat 17 mm apart in
   depth. It counted the front and back stiles twice (4 each, drawn 2), read the side panel 494 (drawn 477) and took several

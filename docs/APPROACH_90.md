@@ -114,7 +114,9 @@ and side sections, two plans; 60 hatched cuts), so it tests a new PRODUCT more t
   while R&D adds its allowances (about +10 mm on panels, 75 mm blanks for turned legs) and builds the drawer and back from its own
   standard (no BJS construction standard in the engine yet).
 - "Price vs R&D +166 %" is not a real result: R&D's totals were misread from this sheet (its selling price came out below its own
-  material cost, labour 16 000), and the engine's packing is 16.70 USD of 21.90 material (R&D 2.64). Both need fixing first.
+  material cost, labour 16 000, packing 2.64). Corrected the same day: I first also called the engine's packing (16.70 USD) an
+  error; it is not - R&D's own sheets cost packing at 17.4-17.6 USD and the October NI2 costing at 13.8-16.1 USD for this carton.
+  Fix: the summary is now found by its labels, and totals that cannot be a costing show no price difference (1.19).
 - Reading of the question "is it overfitted?": on one unseen drawing of the same drafting style the drawing reading held up better
   than predicted, so it is not tuned to DR1 alone. Still open: a different drafter; which member runs through a joint when the
   drawing does not say (wrong 3 times here); and the costing chain (packing) - drawing accuracy is not price accuracy.

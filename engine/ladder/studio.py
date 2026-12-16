@@ -103,7 +103,7 @@ def redraw(bom, views, segs):
     return dict(views=out)
 
 
-SUMMARY_ROWS = [  # (row, key, label) in the MBF sheet 'Tgl - Ket' (rev 30-10-26), column W; wood rows hold m3 (USD in Z)
+SUMMARY_ROWS = [  # (template row, key, label): the MBF rev 30-10-26 rows, column W; each line is found by its label (mbf_read)
     (268, 'mdf', 'MDF'), (269, 'particle_board', 'Particle board'), (270, 'plywood', 'Plywood'), (271, 'lvl', 'LVL'),
     (272, 'veneer', 'Veneer'), (273, 'finishing', 'Finishing'), (274, 'hardware', 'Hardware'), (275, 'packing', 'Packing'),
     (277, 'dm', 'Direct material'), (279, 'dlc', 'Direct labour'), (280, 'foh', 'Factory overhead'), (281, 'margin', 'Margin'),
@@ -111,12 +111,14 @@ SUMMARY_ROWS = [  # (row, key, label) in the MBF sheet 'Tgl - Ket' (rev 30-10-26
     (287, 'agent', 'Agent commission'), (288, 'selling', 'Selling price')]
 
 
-def costing(xlsx):
+def costing(xlsx, sheet=None):
     """Line costs and the summary from the recalculated MBF. Board lines: TOTAL (R) is USD. Solid lines: R is m3,
-    priced with the species' USD per m3 from the summary block. Finishing per line: Z (USD)."""
+    priced with the species' USD per m3 from the summary block. Finishing per line: Z (USD). sheet: the costing's sheet in
+    a workbook with several (R&D's own files); the summary lines are found by their labels (mbf_read)."""
     import openpyxl
+    from .mbf_read import summary_cells
     wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=False)
-    ws = wb['Tgl - Ket'] if 'Tgl - Ket' in wb.sheetnames else wb.worksheets[0]
+    ws = wb[sheet] if sheet and sheet in wb.sheetnames else (wb['Tgl - Ket'] if 'Tgl - Ket' in wb.sheetnames else wb.worksheets[0])
     num = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
     species = {}
     for r, code_cell in ((264, 'A15'), (265, 'C15'), (266, 'H15'), (267, 'O15')):
@@ -137,7 +139,8 @@ def costing(xlsx):
         lines.append(dict(row=r, kind='part', asm=asm, name=name, T=T, W=W, L=L, qty=qty, wood=wood, board=board,
                           volume_m3=total if wood else None, material_usd=round(material, 4) if material is not None else None,
                           finishing_usd=fin, fin_code=ws[f'V{r}'].value))
-    summary = [dict(key=k, label=lab, usd=num(ws[f'W{r}'].value), factor=num(ws[f'T{r}'].value)) for r, k, lab in SUMMARY_ROWS]
+    cells = summary_cells(ws)
+    summary = [dict(key=k, label=lab, usd=num(ws[cells[k][0]].value), factor=num(ws[cells[k][1]].value)) for r, k, lab in SUMMARY_ROWS]
     wood_rows = [dict(key=f'wood_{c}', label=f"Solid wood {s['name']}", usd=s['usd'], m3=s['m3']) for c, s in species.items() if s.get('usd')]
     return dict(lines=lines, summary=wood_rows + summary, fx_idr_per_usd=num(ws['W276'].value), dm_share=num(ws['T278'].value), species=species)
 

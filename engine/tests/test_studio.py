@@ -119,3 +119,40 @@ class RoundAndDimensionTest(unittest.TestCase):
         # box 100..500 wide, 0..600 high: the 400 across it and the 600 beside it; not the 400 outside its span, not 18, not outside the view
         self.assertEqual(RC.dimensioned((100, 0, 500, 600), dims, view), ['400 across', '600 up'])
         self.assertEqual(RC.dimensioned((100, 0, 482, 600), dims[:1], view), [])  # 382 wide: the 400 does not state it
+
+
+@unittest.skipUnless(os.path.exists(os.path.join(OUT, 'MBF_costing.xlsx')), 'needs a synthetic engine run (products/_example_synthetic/out)')
+class ManualSheetLayoutTest(unittest.TestCase):
+    """NI2-01041 comparison 32 (16 Dec 2026): R&D's workbook had its price summary on other rows than the engine's template; the
+    fixed cells read a selling price below the material cost and the tracker showed +166 %. The summary is found by its labels,
+    and totals that cannot be a costing show no price difference."""
+    def _values_copy(self, d, shift=0, sheet='Tgl - Ket'):
+        import openpyxl
+        wb = openpyxl.load_workbook(os.path.join(OUT, 'MBF_costing.xlsx'), data_only=True)    # the recalculated values only
+        ws = wb['Tgl - Ket']
+        if shift: ws.insert_rows(250, shift)                    # a sheet with more rows above its summary than the template
+        ws.title = sheet
+        p = os.path.join(d, f'manual_{shift}.xlsx'); wb.save(p)
+        return p
+
+    def test_the_summary_is_read_by_its_labels_on_a_shifted_sheet(self):
+        import tempfile
+        from ladder.run_product import read_totals
+        d = tempfile.mkdtemp()
+        base = read_totals(os.path.join(OUT, 'MBF_costing.xlsx'))
+        moved = read_totals(self._values_copy(d, shift=3, sheet='NI2'), 'NI2')
+        for k in ('dm', 'price', 'selling', 'fx'): self.assertEqual(moved[k], base[k], k)
+        a = {x['key']: x['usd'] for x in STU.costing(os.path.join(OUT, 'MBF_costing.xlsx'))['summary']}
+        b = {x['key']: x['usd'] for x in STU.costing(self._values_copy(d, shift=3, sheet='NI2'), 'NI2')['summary']}
+        for k in ('packing', 'dm', 'dlc', 'selling'): self.assertEqual(b[k], a[k], k)
+
+    def test_totals_that_cannot_be_a_costing_show_no_price_difference(self):
+        import tempfile, openpyxl
+        from ladder import compare as CMP, mbf_read as MR
+        d = tempfile.mkdtemp()
+        man = self._values_copy(d)
+        wb = openpyxl.load_workbook(man); ws = wb['Tgl - Ket']
+        ws[MR.summary_cells(ws)['selling'][0]] = 1.0; wb.save(man)            # a selling price below its own material cost
+        self.assertFalse(MR.plausible(dict(dm=17.04, selling=13.16))); self.assertTrue(MR.plausible(dict(dm=17.0, selling=40.0)))
+        c = CMP.write(d, json.load(open(os.path.join(OUT, 'bom_final.json'))), os.path.join(OUT, 'MBF_costing.xlsx'), man, title='test')
+        self.assertIsNone(c['totals']['selling']['diff_pct']); self.assertIn('could not be read', c['warning'])

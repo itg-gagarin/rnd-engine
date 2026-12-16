@@ -16,6 +16,7 @@ import json
 from . import score as SC
 from . import studio as STU
 from .run_product import read_totals
+from . import mbf_read as MR
 
 
 def _cost_by_name(costing):
@@ -33,7 +34,7 @@ def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=No
     if not theirs:
         raise ValueError(f'no part lines found on sheet "{sheet}" of the manual costing (rows 18-142, names in column B)')
     sc = SC.score(bom_final, theirs)
-    ce, cm = STU.costing(engine_xlsx), STU.costing(manual_xlsx)
+    ce, cm = STU.costing(engine_xlsx), STU.costing(manual_xlsx, sheet)
     te, tm = read_totals(engine_xlsx), read_totals(manual_xlsx, sheet)
     cost_e, cost_m = _cost_by_name(ce), _cost_by_name(cm)
     fields = ('material', 'T', 'W', 'L', 'qty')
@@ -61,8 +62,9 @@ def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=No
         if isinstance(v.get('engine'), (int, float)) and isinstance(v.get('manual'), (int, float)):
             v['diff'] = round(v['engine'] - v['manual'], 4)
     totals = {}
+    readable = MR.plausible(tm)                          # R&D's totals as read cannot be a costing: no difference is shown
     for k, label in (('dm', 'Direct material'), ('selling', 'Selling price')):
-        e, m = te.get(k), tm.get(k)
+        e, m = te.get(k), tm.get(k) if readable else None
         totals[k] = dict(label=label, engine=e, manual=m,
                          diff=round(e - m, 4) if isinstance(e, (int, float)) and isinstance(m, (int, float)) else None,
                          diff_pct=round(100 * (e - m) / m, 1) if isinstance(e, (int, float)) and isinstance(m, (int, float)) and m else None)
@@ -73,7 +75,9 @@ def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=No
         if not p['engine'] or not p['confidence']: continue
         b = by_conf.setdefault(p['confidence'], dict(paired=0, exact=0))
         b['paired'] += 1; b['exact'] += 0 if p['differs'] else 1
-    return dict(totals=totals, summary=summ, score=sc['agg'], parts=parts, missing=missing, extra=extra, biggest=biggest, sheet=sheet,
+    warning = None if readable else (f"The manual costing's totals could not be read (selling price {tm.get('selling')}, direct material "
+                                     f"{tm.get('dm')} on sheet '{sheet}'): no price difference is shown. Check the sheet name, or that it is an MBF costing sheet.")
+    return dict(totals=totals, warning=warning, summary=summ, score=sc['agg'], parts=parts, missing=missing, extra=extra, biggest=biggest, sheet=sheet,
                 by_confidence=by_conf)
 
 
@@ -99,7 +103,9 @@ def to_xlsx(c, path, title=''):
 
     ws = wb.active; ws.title = 'Summary'
     ws.append([title or 'Engine vs manual costing']); ws['A1'].font = Font(bold=True, size=13)
-    ws.append([f"Manual costing sheet: {c.get('sheet')}"]); ws.append([])
+    ws.append([f"Manual costing sheet: {c.get('sheet')}"])
+    if c.get('warning'): ws.append([c['warning']])
+    ws.append([])
     sc = c.get('score') or {}
     ws.append(['Accuracy vs R&D', 'Share']); ws.cell(ws.max_row, 1).font = bold
     for k, label in (('identified', 'Breakdown: R&D lines the engine found'), ('size', 'Sizing: T, W, L agree'), ('mat', 'Material agrees'),

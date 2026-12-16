@@ -458,6 +458,7 @@ def _pname(b, pid):
 
 
 TOT = dict(dm='W278', price='W283', added='W284', selling='W288', fx='W276')
+TOT_KEY = dict(dm='total_dm', price='price', added='added', selling='selling', fx='fx')   # the summary label each total is read from
 
 
 def drawn_size(p):
@@ -480,7 +481,9 @@ def read_totals(xlsx, sheet='Tgl - Ket'):
     # a number, or None: a cell error ("#VALUE!", "#N/A") or text is never passed on as a price (owner, 10 Dec 2026:
     # one such value broke every list on the platform); the cell errors themselves are recorded by the costing stage
     num = lambda v: round(v, 4) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-    return {k: num(ws[c].value) for k, c in TOT.items()}
+    from .mbf_read import summary_cells                  # found by label: R&D's sheets are not always the template's rows
+    cells = summary_cells(ws)
+    return {k: num(ws[cells[TOT_KEY[k]][0]].value) for k in TOT}
 
 
 def summary_md(S):

@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.19, 16 Dec 2026: comparing with R&D's costing
+- **R&D's totals are found by their labels**: a manual costing laid out on other rows than the engine's form no longer gives wrong totals (NI2: R&D's selling price had been read as 13.16 USD, below its own material cost, so "Price vs R&D" showed +166 %).
+- **A manual costing whose totals cannot be read shows no price difference**, with a message saying so, instead of a wrong percentage. The parts comparison is unaffected.
+- The per-line costs of a manual costing are read from the sheet chosen for it, not from the workbook's first sheet.
+
 ## 1.18, 16 Dec 2026: reading fixes after DR1 run 30
 - **Drawer fronts and other pieces take their length from the plan cut at their own height**: DR1's top-row drawer faces read 473.5, not the lower drawers' 733.5, and the automatic length fix no longer copies the wrong length.
 - **A plan drawn almost only as hatches is lined up with the other views**: DR1's bottom plan sat 6 mm off; its pieces now merge with the same pieces in the other views instead of appearing twice.

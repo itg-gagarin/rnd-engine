@@ -22,7 +22,7 @@ interface Row { id: number; status: string; created_at: string; source_run_id: n
 type V = [string | null, number, number, number, number];
 interface P { manual: string | null; manual_v: V | null; engine: string | null; engine_v: V | null; differs: string[]; cost_manual: number | null; cost_engine: number | null; cost_diff: number;
   confidence?: string | null; reasons?: string[] }
-interface C { totals: Record<string, { label: string; engine: number | null; manual: number | null; diff: number | null; diff_pct: number | null }>;
+interface C { totals: Record<string, { label: string; engine: number | null; manual: number | null; diff: number | null; diff_pct: number | null }>; warning?: string | null;
   summary: Record<string, { label: string; engine?: number; manual?: number; diff?: number }>; score: Record<string, number>;
   parts: P[]; missing: P[]; extra: { engine: string; cost_engine: number | null }[]; biggest: P[]; sheet: string;
   by_confidence?: Record<string, { paired: number; exact: number }> }
@@ -181,6 +181,7 @@ export function Compare() {
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Link to="/compare">Compare</Link> / <Link to={`/studio/${run.source_run_id}`}>costing run {run.source_run_id}</Link> <ArrowRight className="size-3.5" /> manual costing (sheet {c.sheet})
         <Button className="ml-auto" variant="outline" size="sm" onClick={() => download().catch((e) => setError(e.message))}><Download />Download Excel</Button></div>
+      {c.warning && <div className="blockbar failed"><span><b>No price difference shown.</b> {c.warning}</span></div>}
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Engine selling price</div><div className="text-[24px] font-bold">{money(s?.engine)}</div></Card>
         <Card className="p-5"><div className="text-[13px] text-muted-foreground">Manual selling price</div><div className="text-[24px] font-bold">{money(s?.manual)}</div></Card>

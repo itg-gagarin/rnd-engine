@@ -216,6 +216,7 @@ def execute_compare(conn, run, folder):
     c = CMP.write(out, json.loads(bom), os.path.join(folder, 'engine.xlsx'), os.path.join(folder, 'manual.xlsx'), sheet,
                   breakdown=json.loads(bd) if bd else None, title=f'{code}: costing run {src} vs {name}')
     return dict(kind='compare', source_run=src, manual_file=name, sheet=sheet, totals=c['totals'], score=c['score'], by_confidence=c['by_confidence'],
+                **({'warning': c['warning']} if c.get('warning') else {}),
                 stages={'compare': dict(parts=len(c['parts']), missing=len(c['missing']), extra=len(c['extra']))})
 
 

@@ -73,6 +73,15 @@ piece and each hatch's own extent wins; a "length" under 10 mm is rejected.
   own copies), then from the mirror across the width. Run 29's breakdown: 53 -> 122 boxes; lines explained (weighted) 42 % -> 66 %
   (front 69 %, side 67 %, plan sections 76 % / 80 %); platform score would be about 83 % (was 68 %).
 
+### Run 30: every copy placed, live (16 Dec 2026)
+- Platform "vs drawing" 83 % (was 68 %): lines explained 66 % weighted (front 69 %, side 68 %, plan sections 76 % / 80 %, top plan
+  1 %), parts backed 100 %. 66 copies placed by code, 3 lengths snapped to measured pieces.
+- Against DR1's wood pieces 152 / 183 (83 %), 89 % of sizes - the same as run 29 within one answer's variation.
+- AI 1.56 USD, not 0: the board's lined-up views now go to the builder, so its input changed and the cached answer did not apply.
+- Still wrong: drawer front height 180 (drawn 160); the small drawer panel cited the big panel's piece (733.5, drawn 473.5) and the
+  length snap followed it; the drawer face 7 x 494 x 724 and the inner frame 15 x 32 x 659 are not listed; the counterweight
+  panels read 40 wide (drawn 200); the builder again lists side stiles 731 long that the drawing does not cut.
+
 ### NI1-06261-2 offline check (15 Dec 2026, no AI calls)
 - NI1 (W 610 x D 457 x H 610, one sheet: front section, side section, two plans) found a new reading problem: one hatch can fill
   several solids (the top skin, core and mitred corners read as one 35 x 568 block). Hatches are now split into their boundary

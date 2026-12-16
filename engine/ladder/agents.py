@@ -239,7 +239,7 @@ def _fix_geo(geo):
 
 def clean_part(p, used_ids):
     p = {k: v for k, v in p.items() if v is not None}
-    p['asm'] = p.get('asm') or ''; p.setdefault('evidence', 'P'); p.setdefault('note', ''); p.setdefault('visible', False)   # optional in the answer
+    p['asm'] = p.get('asm') or ''; p.setdefault('evidence', 'P'); p.setdefault('note', ''); p.setdefault('visible', None)   # optional in the answer: None = not said (rule B4 then keeps the AI's material, 16 Dec 2026)
     p['geo'] = _fix_geo(p.get('geo'))
     if not p['geo']: p.pop('geo')
     if p.get('role') == 'assembly': p['mat'] = 'asm'; p.pop('geo', None)
@@ -255,7 +255,8 @@ def clean_part(p, used_ids):
 
 def draft_bom(d, pl, examples, J, inv):
     """The engine's parts-file shape from the drafter's answer, the checked plan and the pattern product's house settings."""
-    head = next((e['bom'] for e in examples if e['buyer'] == (J.get('buyer') or '')), examples[0]['bom'] if examples else {})
+    # the one general costing standard (owner, 16 Dec 2026), not the pattern product's buyer habits
+    head = json.load(open(os.path.join(STD, 'general_standard.json'), encoding='utf-8'))
     used = set()
     parts = [clean_part(p, used) for p in d['parts']]
     must = {n['id'] for n in (inv or {}).get('must_read') or []}
@@ -271,7 +272,7 @@ def draft_bom(d, pl, examples, J, inv):
                 hw_block=head.get('hw_block', 'hardware'), price_factors=head.get('price_factors'), packing=copy.deepcopy(head.get('packing') or {'styro_factor': 0.4, 'middle': 8, 'vboard': None}),
                 hardware=[[h['name'], int(round(h['qty'])), None, h['source']] for h in d['hardware']],
                 finishing=d['finishing'], finishing_system=d['finishing_system'], material_note=d['material_note'],
-                buyer=J.get('buyer') or head.get('buyer'), series=head.get('series'), notes_ack=acks, parts=parts,
+                buyer=J.get('buyer') or None, series=head.get('series'), notes_ack=acks, parts=parts,
                 drafted_from=dict(patterns=[e['code'] for e in examples]))
 
 

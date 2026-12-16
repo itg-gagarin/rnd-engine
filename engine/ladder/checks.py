@@ -261,7 +261,8 @@ def r2_material(b, ctx):
     R = ctx['rules']; out = []
     for p in parts(b):
         if p['mat'] in ('M', 'MX') and p['role'] not in ('top_core_long', 'top_core_cross', 'top_core_cross_centre'):
-            want = R['visible_solid'] if p.get('visible') else R['hidden_solid']
+            if p.get('visible') is None: continue        # not known (an AI draft that did not say): keep its material, do not call it
+            want = R['visible_solid'] if p.get('visible') else R['hidden_solid']   # hidden (NI2 16 Dec 2026: legs went mixwood)
             out += setf(p, 'B4', 'visible solid = mahogany, hidden = mixwood', 'Medium', mat=want)
     core_need = lay(b)['top_T'] - R['top_skin_T'] - 1.2
     for p in (parts(b, ('top_core_long', 'top_core_cross', 'top_core_cross_centre')) if abs(core_need - R['top_core_T'] * R['top_core_layers']) <= ST.get('checks', 'top_core_tol_mm') else []):

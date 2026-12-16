@@ -426,3 +426,36 @@ class EveryPartReachesTheCostingSheet(unittest.TestCase):
         C = eval(mbf.spec_source(b).split('\nC = ')[1].split('\nV = ')[0])
         self.assertEqual([t[0] for t in C if t and t[0] != 'asm'], ['front stile', 'post', 'block without a heading'])
         self.assertEqual([t[1] for t in C if t and t[0] == 'asm'], ['carcass / front frame', 'posts and feet'])
+
+
+class FinishingForAnAIDraft(unittest.TestCase):
+    """S1 (16 Dec 2026): NI2 run 31 costed finishing 0 - no code on any line and every assembly heading without a size."""
+    def test_boxes_codes_and_questions_are_filled_in_only_where_left_out(self):
+        from ladder import finish as FIN
+        leg = lambda x: [x, x + 66, 20, 86, 0, 221]
+        parts = [dict(role='assembly', name='top panel', asm='top', T=0, W=0, L=0, qty=1),
+                 dict(role='top_skin', name='panel top', asm='top', qty=1, visible=True, geo=[[0, 610, 0, 457, 590, 597]]),
+                 dict(role='top_core', name='penebal', asm='top', qty=2, visible=None, geo=[[0, 75, 0, 457, 571, 590], [535, 610, 0, 457, 571, 590]]),
+                 dict(role='assembly', name='posts', asm='legs', T=0, W=0, L=0, qty=1),
+                 dict(role='post', name='post', asm='legs', qty=4, geo=[leg(0), leg(300), leg(450), leg(544)]),
+                 dict(role='assembly', name='back assembly', asm='back', T=0, W=0, L=0, qty=1),
+                 dict(role='back_panel', name='back panel', asm='back', qty=1, geo=[[25, 585, 450, 457, 405, 590]]),
+                 dict(role='assembly', name='RAKITAN TOP', asm='RAKITAN TOP', T=26, W=457, L=610, qty=1, fin='cd'),
+                 dict(role='top_skin', name='kept', asm='RAKITAN TOP', qty=1, geo=[[0, 1, 0, 1, 0, 1]])]
+        b = dict(parts=parts, hardware=[['handle', 1, None, 'drawn'], ['glides', 4, 1500, 'rule H03']])
+        q = FIN.assign(b) + FIN.unpriced_hardware(b)
+        top, legs, back, kept = (parts[i] for i in (0, 3, 5, 7))
+        self.assertEqual((top['T'], top['W'], top['L'], top['qty'], top['fin']), (26, 457, 610, 1, 'bc'))   # one box from the drawn parts
+        self.assertEqual((legs['T'], legs['W'], legs['L'], legs['qty']), (66, 66, 221, 4))                 # four separate copies
+        self.assertEqual(back['fin'], 'd')                                                                  # F02 / F03
+        self.assertEqual((kept['T'], kept['fin']), (26, 'cd'))                                              # a person's heading untouched
+        self.assertEqual(b['finishing_system'], 'NC Stn 4-Stp High')
+        self.assertTrue(any('confirm the buyer' in x for x in q)); self.assertTrue(any('1 hardware lines have no price' in x for x in q))
+
+    def test_an_unknown_visibility_keeps_the_ai_s_solid_material(self):
+        from ladder import checks
+        R = dict(visible_solid='M', hidden_solid='MX', top_skin_T=6, top_core_T=18, top_core_layers=1, hidden_core_board='p', stock_T=[18])
+        b = dict(parts=[dict(id='P1', role='post', name='post', mat='M', T=66, W=66, L=221, qty=4, visible=None),
+                        dict(id='P2', role='rail', name='rail', mat='M', T=18, W=40, L=500, qty=1, visible=False)], layout=dict(top_T=26, feet_H=399), size=dict(H=610))
+        found = [f for f in checks.r2_material(b, dict(rules=R)) if f.code == 'B4']
+        self.assertEqual([(f.part, f.change) for f in found], [('P2', {'mat': 'MX'})])

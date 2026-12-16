@@ -125,8 +125,8 @@ def tidy(xlsx):
     import openpyxl
     wb = openpyxl.load_workbook(xlsx); ws = wb['Tgl - Ket']
     for r in range(18, 143):
-        b = ws.cell(r, 2).value
-        if isinstance(b, str) and b.strip().upper().startswith('RAKITAN') and not ws.cell(r, 9).value:
+        b = ws.cell(r, 2).value                       # an assembly heading: a name with no wood (H) and no board (I) code. Not only
+        if isinstance(b, str) and b.strip() and not ws.cell(r, 8).value and not ws.cell(r, 9).value:   # 'RAKITAN ...': AI headings are 'top panel' (S1)
             for c in ('L', 'O', 'R', 'S'):
                 ws[f'{c}{r}'].value = None
     for r in (285, 286):

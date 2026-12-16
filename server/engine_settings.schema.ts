@@ -654,6 +654,36 @@ const schema = {
       "meaning": "Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves."
     }
   },
+  "finishing": {
+    "system": {
+      "type": "text",
+      "default": "NC Stn 4-Stp High",
+      "min": null,
+      "max": null,
+      "meaning": "Finishing system costed when the drawing names none (rulebook F04v: the most common system, 5 of 6 buyers). An AI costing asks R&D to confirm it."
+    },
+    "visible_code": {
+      "type": "text",
+      "default": "bc",
+      "min": null,
+      "max": null,
+      "meaning": "Finishing code of a visible assembly (top, side, drawer, legs) when the AI gives none (rulebook F01)."
+    },
+    "inner_code": {
+      "type": "text",
+      "default": "d",
+      "min": null,
+      "max": null,
+      "meaning": "Finishing code of an inner frame or back assembly when the AI gives none (rulebook F02 / F03)."
+    },
+    "base_code": {
+      "type": "text",
+      "default": "de",
+      "min": null,
+      "max": null,
+      "meaning": "Finishing code of a hidden base or dust panel assembly when the AI gives none."
+    }
+  },
   "gate": {
     "max_mean_drop_points": {
       "type": "number",

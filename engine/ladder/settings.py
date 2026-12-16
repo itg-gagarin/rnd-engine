@@ -132,6 +132,12 @@ SPEC = {
         'model_resolver': ('same', None, None, 'Model for the resolver (flow "resolve" only; "same" = llm.model).'),
         'resolve_rounds': (2, 0, 5, 'Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves.'),
     },
+    'finishing': {
+        'system': ('NC Stn 4-Stp High', None, None, 'Finishing system costed when the drawing names none (rulebook F04v: the most common system, 5 of 6 buyers). An AI costing asks R&D to confirm it.'),
+        'visible_code': ('bc', None, None, 'Finishing code of a visible assembly (top, side, drawer, legs) when the AI gives none (rulebook F01).'),
+        'inner_code': ('d', None, None, 'Finishing code of an inner frame or back assembly when the AI gives none (rulebook F02 / F03).'),
+        'base_code': ('de', None, None, 'Finishing code of a hidden base or dust panel assembly when the AI gives none.'),
+    },
     'gate': {
         'max_mean_drop_points': (2, 0, 20, 'Merge gate: the development set\'s mean part and size scores may fall at most this many points.'),
         'max_product_drop_points': (5, 0, 50, 'Merge gate: no single development product may fall more than this many points.'),

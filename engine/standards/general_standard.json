@@ -1,0 +1,65 @@
+{
+ "_about": "The one general costing standard for AI drafts (owner, 16 Dec 2026: 'flatten our rules to be one general standard; no buyer rules now'). Before this, a draft copied these from the pattern product it was patterned on (NI1 or DR1, buyer BJS), so the buyer's habits leaked into every costing. The starting values are the ones the platform's latest costings used (NI1's file), so prices do not jump; change them here (later: on the Master data page). Construction rules stay in rulebook_v1.json; thresholds in engine_settings.json.",
+ "buyer": null,
+ "series": null,
+ "price_factors": {
+  "DLC": 0.16,
+  "FOH": 0.09,
+  "MARGIN": 0.125,
+  "DEFECT": 0.0
+ },
+ "hw_block": "hardware",
+ "veneer_codes": {
+  "face": 9,
+  "back": 31,
+  "edge": 9
+ },
+ "spec_boards": [
+  "MDF 3",
+  "MDF 4.75",
+  "MDF 6",
+  "MDF 15",
+  "PB 6",
+  "PB 9",
+  "PB 12",
+  "PB 18",
+  "LVL 9",
+  "LVL 12"
+ ],
+ "packing": {
+  "styro_factor": 0.4,
+  "middle": 12,
+  "vboard": null,
+  "set": "general (was the C&B type, BJS table)",
+  "set_rows": {
+   "carton_rate": 25000,
+   "rows": [
+    [
+     "AKSESORIS",
+     1,
+     50000
+    ],
+    [
+     "POLYFOAM / STIKER",
+     20,
+     600
+    ],
+    [
+     "CORNER HONEYCOMB",
+     8,
+     8500
+    ],
+    [
+     "MIDDLE STYROFOAM",
+     12,
+     6500
+    ],
+    [
+     "PENGIKAT STRAPING BAND",
+     1,
+     500
+    ]
+   ]
+  }
+ }
+}

@@ -221,6 +221,11 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     # draft treatment (drawn items left unexplained are flags, not a stop), as when the agents drafted it in the same run
     if bom is not None and J.get('draft_from_file') and bom.get('drafted_from'):
         S['draft'] = dict(by='file', patterns=(bom['drafted_from'] or {}).get('patterns') or [], parts=len(bom['parts']))
+        if not bom.get('draft_checked'):                 # the same step 5c as when the agents drafted it (16 Dec 2026: a saved draft
+            from . import draft_check as DC              # skipped it, so its boards were never set to stocked thicknesses)
+            bom, dc = DC.check(bom, _std(J.get('price_book')), apply_rules=J.get('rnd_sizing', True) is not False and ST.get('llm', 'draft_mode') != 'as_drawn')
+            S['questions'] = (S.get('questions') or []) + dc['questions']
+            done('5c check the draft (code)', fixed=len(dc['fixed']), not_costed=len(dc['not_costed']))
         if views and segs and ST.get('register', 'on'):
             views, reg = RC.register_views(bom, views, segs)
             if reg: done('4b register views (code)', moved=reg)
@@ -246,6 +251,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         mark('5c check the draft (code)')
         bom, dc = DC.check(bom, _std(J.get('price_book')), apply_rules=J.get('rnd_sizing', True) is not False and ST.get('llm', 'draft_mode') != 'as_drawn')
         json.dump(dc, open(os.path.join(out, 'draft_check.json'), 'w'), indent=1, default=str)
+        bom['draft_checked'] = True
         json.dump(bom, open(os.path.join(out, 'parts_checked.json'), 'w'), indent=1, default=str)
         S['questions'] = (S.get('questions') or []) + dc['questions']
         if ST.get('snap', 'on') and views and dwg_json:     # snap the draft's edges to the drawing's dimensions (off by default)
@@ -269,6 +275,12 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         S['blocked'] = 'no parts file and no key numbers: confirm the key numbers on the Product page (Claude suggestion in key_numbers_suggestion.json) or upload a parts file'
         return finish()
     if bom is None: raise SystemExit('product.json has no "bom" (parts file) and no "key_numbers": write one first (docs/engine/READER_GUIDE.md), or run with --until 0 to list the notes.')
+    if S.get('draft'):                                   # S1 (16 Dec 2026): an AI draft gets finishing it left out; unpriced hardware is asked
+        from . import finish as FIN
+        fq = FIN.assign(bom) + FIN.unpriced_hardware(bom)
+        S['questions'] = (S.get('questions') or []) + fq
+        done('5d finishing (code)', assemblies=sum(1 for p in bom['parts'] if p.get('role') == 'assembly' and p.get('fin')),
+             members=sum(1 for p in bom['parts'] if p.get('fin_member')), questions=len(fq))
     rungs = [0, 1, 2]
     if not inv and allow_no_dwg:
         rungs = [1, 2]

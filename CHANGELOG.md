@@ -1,6 +1,14 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.20, 16 Dec 2026: finishing in AI costings, one general standard
+- **AI costings now cost finishing**: each assembly's finishing box is measured from its drawn parts and given a finishing code by the general rulebook when the AI gives none; R&D is asked to confirm the codes and the finishing system. NI2 had costed 0 for finishing.
+- **Solid legs and frames stay mahogany**: a part the AI did not mark hidden is no longer costed as mixwood.
+- **Hardware with no price is listed as a question** instead of silently costing 0 (prices come with the Master data price lists, next).
+- **One general costing standard** (`standards/general_standard.json`): AI costings no longer copy a buyer's (BJS) settings from the product they were patterned on. The values are the ones costings used until now.
+- A saved AI draft costed again gets the same draft check as a live one.
+- Tested without any AI call: NI2's run 31 replayed locally rises from 35.04 to 60.19 USD; every part line the platform had costed comes out the same, except three drawer quantities the replay could not rebuild.
+
 ## 1.19, 16 Dec 2026: comparing with R&D's costing, and parts missing from AI costings
 - **Every part now reaches the costing sheet**: when the AI named an assembly heading differently from its parts (e.g. "carcass / front frame" over parts of "carcass"), those parts were left out of the MBF without a word. NI2 lost 17 of its 30 parts this way: the case frame, back, lower shelf, posts and feet. The costing now stops with a clear message if any part would be left out.
 - **R&D's own revision of the form is read**: its summary sits on other rows, its DM line leaves out hardware and packing, and some lines are spelled differently (MARGINT, Agen com).

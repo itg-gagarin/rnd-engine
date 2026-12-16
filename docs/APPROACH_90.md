@@ -97,6 +97,15 @@ and side sections, two plans; 60 hatched cuts), so it tests a new PRODUCT more t
   AI spend 1.2 USD (0.8-2.0); about 1 in 6 that the run stops or blocks before costing.
 - Whatever the result, it is reported as is. Any fix made after seeing it makes NI2 a tuning drawing from then on.
 
+### NI2 against R&D's costing, tested locally (16 Dec 2026; R&D's workbook and run 31's MBF attached by the owner, kept out of the repo)
+- Read correctly, R&D's file shows the engine about two-thirds BELOW R&D on the selling price, not 166 % above.
+- Cause 1 (fixed, 1.19): 17 of the 30 parts never reached the MBF (assembly headings named differently from their parts).
+  Run 31's sheet with those parts added and recalculated here: the engine's selling price rises by 28 % (35.04 -> 44.85 USD).
+- Cause 2 (open): finishing is 0 - no finishing code on any line of the crew draft (the October NI2 costing had 'cd', 'd', 'de'
+  on its assemblies). Likely on every crew costing since 15 Dec, DR1 included - to check.
+- Cause 3 (open): hardware is 0 - the 11 hardware lines carry no price.
+- Smaller: R&D's blanks and allowances (turned-leg blanks, +10 mm panels) on solid wood and veneer. Packing is within a few %.
+
 ### Blind test 1: NI2 result (run 31, 16 Dec 2026) - reported as is
 | | Predicted | Result |
 |---|---|---|
@@ -114,9 +123,8 @@ and side sections, two plans; 60 hatched cuts), so it tests a new PRODUCT more t
   while R&D adds its allowances (about +10 mm on panels, 75 mm blanks for turned legs) and builds the drawer and back from its own
   standard (no BJS construction standard in the engine yet).
 - "Price vs R&D +166 %" is not a real result: R&D's totals were misread from this sheet (its selling price came out below its own
-  material cost, labour 16 000, packing 2.64). Corrected the same day: I first also called the engine's packing (16.70 USD) an
-  error; it is not - R&D's own sheets cost packing at 17.4-17.6 USD and the October NI2 costing at 13.8-16.1 USD for this carton.
-  Fix: the summary is now found by its labels, and totals that cannot be a costing show no price difference (1.19).
+  material cost). Corrected the same day: I first also called the engine's packing an error; it is not - it is within a few
+  percent of R&D's. Fix: the summary is found by its labels, and totals that cannot be a costing show no price difference (1.19).
 - Reading of the question "is it overfitted?": on one unseen drawing of the same drafting style the drawing reading held up better
   than predicted, so it is not tuned to DR1 alone. Still open: a different drafter; which member runs through a joint when the
   drawing does not say (wrong 3 times here); and the costing chain (packing) - drawing accuracy is not price accuracy.

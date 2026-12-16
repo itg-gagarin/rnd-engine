@@ -410,3 +410,19 @@ class AWholeCrewRun(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class EveryPartReachesTheCostingSheet(unittest.TestCase):
+    """NI2 run 31 (16 Dec 2026): the AI's assembly headings were named differently from their parts' asm ('carcass / front frame'
+    over parts with asm 'carcass'); the MBF writer grouped by the heading's name and 17 of 30 parts were never costed."""
+    def test_parts_are_written_under_their_heading_even_when_the_names_differ(self):
+        from ladder import mbf
+        parts = [dict(id='A1', role='assembly', name='carcass / front frame', asm='carcass', T=0, W=0, L=0, qty=1, mat='asm'),
+                 dict(id='P1', role='stile', name='front stile', asm='carcass', T=18, W=61, L=185, qty=2, mat='M'),
+                 dict(id='A2', role='assembly', name='posts and feet', asm='legs', T=0, W=0, L=0, qty=1, mat='asm'),
+                 dict(id='P2', role='leg', name='post', asm='legs', T=66, W=66, L=221, qty=4, mat='M'),
+                 dict(id='P3', role='block', name='block without a heading', asm='loose', T=15, W=15, L=40, qty=2, mat='MX')]
+        b = dict(parts=parts, veneer=[], hardware=[], veneer_codes=dict(face=0, back=0, edge=0), size=dict(W=610, D=457, H=610), product='t')
+        C = eval(mbf.spec_source(b).split('\nC = ')[1].split('\nV = ')[0])
+        self.assertEqual([t[0] for t in C if t and t[0] != 'asm'], ['front stile', 'post', 'block without a heading'])
+        self.assertEqual([t[1] for t in C if t and t[0] == 'asm'], ['carcass / front frame', 'posts and feet'])

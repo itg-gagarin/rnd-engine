@@ -88,7 +88,7 @@ def finish_per_member(bom, buyer, Finding):
     if not F or len(F.get('seen_on', [])) < ST.get('habits', 'min_products'): return []
     P = bom['parts']; out = []
     for a in [p for p in P if p['role'] == 'assembly' and p.get('fin')]:
-        kids = [p for p in P if p['role'] != 'assembly' and p.get('asm') == a['name'] and p.get('qty')]
+        kids = [p for p in P if p['role'] != 'assembly' and p.get('asm') == (a.get('asm') or a['name']) and p.get('qty')]   # the heading's asm, as in mbf.spec_source
         if not kids or any(k['role'] in SKIN for k in kids): continue
         for k in kids:
             if k['mat'] in ('M', 'MX'): k['fin_member'] = a['fin'] if k.get('visible') else (k.get('fin') or 'd')

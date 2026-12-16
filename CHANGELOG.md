@@ -1,8 +1,10 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
-## 1.19, 16 Dec 2026: comparing with R&D's costing
-- **R&D's totals are found by their labels**: a manual costing laid out on other rows than the engine's form no longer gives wrong totals (NI2: R&D's selling price had been read as 13.16 USD, below its own material cost, so "Price vs R&D" showed +166 %).
+## 1.19, 16 Dec 2026: comparing with R&D's costing, and parts missing from AI costings
+- **Every part now reaches the costing sheet**: when the AI named an assembly heading differently from its parts (e.g. "carcass / front frame" over parts of "carcass"), those parts were left out of the MBF without a word. NI2 lost 17 of its 30 parts this way: the case frame, back, lower shelf, posts and feet. The costing now stops with a clear message if any part would be left out.
+- **R&D's own revision of the form is read**: its summary sits on other rows, its DM line leaves out hardware and packing, and some lines are spelled differently (MARGINT, Agen com).
+- **R&D's totals are found by their labels**: a manual costing laid out on other rows than the engine's form no longer gives wrong totals (NI2: R&D's selling price had been read below its own material cost, so "Price vs R&D" showed +166 %; it is in fact the engine that is far below R&D).
 - **A manual costing whose totals cannot be read shows no price difference**, with a message saying so, instead of a wrong percentage. The parts comparison is unaffected.
 - The per-line costs of a manual costing are read from the sheet chosen for it, not from the workbook's first sheet.
 

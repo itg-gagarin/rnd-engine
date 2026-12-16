@@ -156,3 +156,23 @@ class ManualSheetLayoutTest(unittest.TestCase):
         self.assertFalse(MR.plausible(dict(dm=17.04, selling=13.16))); self.assertTrue(MR.plausible(dict(dm=17.0, selling=40.0)))
         c = CMP.write(d, json.load(open(os.path.join(OUT, 'bom_final.json'))), os.path.join(OUT, 'MBF_costing.xlsx'), man, title='test')
         self.assertIsNone(c['totals']['selling']['diff_pct']); self.assertIn('could not be read', c['warning'])
+
+
+class RndRevisionOfTheFormTest(unittest.TestCase):
+    """R&D's other revision of the MBF (NI2-01041, 16 Dec 2026), made up here with round numbers: the summary three rows lower,
+    a DM line without hardware and packing, 'MARGINT', 'Agen com', no PRICE / ADDED COST lines, sheet 'Sheet1'."""
+    def test_its_totals_are_read_and_the_direct_material_is_whole(self):
+        import tempfile, openpyxl
+        from ladder.run_product import read_totals
+        from ladder import mbf_read as MR
+        wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Sheet1'
+        rows = {267: ('Wood', 0), 268: ('Wood', 0.01), 271: ('MDF', 3), 275: ('VENEER', 2), 276: ('FINISHING', 13), 277: ('HARDWARE', 20),
+                278: ('PACKING', 17), 279: ('1 US $ = ', 16000), 280: ('NET HPP atau DM tanpa hw dan packing', 30), 286: ('FOH', 10),
+                287: ('DLC', 18), 288: ('MARGINT', 13), 289: ('TOTAL PRICE', 136), 290: ('Agen com', 0), 291: ('SELLING PRICE', 136)}
+        for r, (label, v) in rows.items(): ws[f'P{r}'] = label; ws[f'W{r}'] = v
+        p = os.path.join(tempfile.mkdtemp(), 'rnd.xlsx'); wb.save(p)
+        t = read_totals(p, 'Sheet1')
+        self.assertEqual((t['dm'], t['selling'], t['price'], t['added']), (67.0, 136.0, 136.0, None))   # 30 + hardware 20 + packing 17
+        self.assertTrue(MR.plausible(t))
+        s = {x['key']: x['usd'] for x in STU.costing(p, 'Sheet1')['summary']}
+        self.assertEqual((s['packing'], s['margin'], s['dm'], s['defect']), (17, 13, 67.0, None))      # no line read from a template row

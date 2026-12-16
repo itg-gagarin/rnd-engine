@@ -481,9 +481,12 @@ def read_totals(xlsx, sheet='Tgl - Ket'):
     # a number, or None: a cell error ("#VALUE!", "#N/A") or text is never passed on as a price (owner, 10 Dec 2026:
     # one such value broke every list on the platform); the cell errors themselves are recorded by the costing stage
     num = lambda v: round(v, 4) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-    from .mbf_read import summary_cells                  # found by label: R&D's sheets are not always the template's rows
-    cells = summary_cells(ws)
-    return {k: num(ws[cells[TOT_KEY[k]][0]].value) for k in TOT}
+    from . import mbf_read as MR                         # found by label: R&D's sheets are not always the template's rows
+    cells = MR.summary_cells(ws)
+    out = {k: num(MR.value(ws, cells, TOT_KEY[k])) for k in TOT}
+    out['dm'] = num(MR.direct_material(ws, cells))
+    if out['price'] is None: out['price'] = num(MR.value(ws, cells, 'total_price'))   # R&D's revision: no PRICE line before added cost
+    return out
 
 
 def summary_md(S):

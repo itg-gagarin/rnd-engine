@@ -81,8 +81,12 @@ def spec_source(b):
     groups = {}
     for p in b['parts']:
         groups.setdefault(p.get('asm'), []).append(p)
-    order = [p['name'] for p in b['parts'] if p['role'] == 'assembly'] + [None]
-    for a in order:
+    # an assembly's parts carry its 'asm'; the heading row's name can differ from it (NI2 run 31, 16 Dec 2026: heading
+    # 'carcass / front frame' over parts with asm 'carcass'): grouping by the heading's name left 17 of 30 parts out of the
+    # costing. The heading's own asm is the key; any group still not written follows at the end, so no part is ever dropped.
+    order = [p.get('asm') or p['name'] for p in b['parts'] if p['role'] == 'assembly']
+    order += [a for a in groups if a not in order and a is not None] + [None]
+    for a in dict.fromkeys(order):
         ps = groups.get(a, [])
         for p in ps:
             if p['role'] == 'assembly':
@@ -96,6 +100,10 @@ def spec_source(b):
             t = t + ('OFFCUT' if p.get('offcut') else '',)
             C.append(t + (p['fin_member'],) if p.get('fin_member') else t)
         C.append(None)
+    written = sum(1 for t in C if t and t[0] != 'asm')
+    expected = sum(1 for p in b['parts'] if p['role'] != 'assembly' and p['qty'])
+    if written != expected:                                 # a check, so a part can never again disappear from a costing unseen
+        raise ValueError(f'{expected - written} part lines were not written to the MBF (assembly names do not match); nothing was costed.')
     C, V, HW, fitted = fit(C, [tuple(v) for v in b['veneer']], [tuple(h) for h in b['hardware']],
                            ADDED_ROWS if b.get('hw_block', 'hardware') == 'added' else HW_ROWS)
     pk = b.get('packing', {})

@@ -3,11 +3,12 @@
 import { requireUser } from '../../auth.js';
 import { handle, json, readJson } from '../../http.js';
 import { SCHEMA, currentSettings, listProposals, saveSettings } from '../../tuning.js';
+import { RULES_CATALOG } from '../../rules_catalog.js';
 
 export const GET = handle(async (request) => {
   await requireUser(request, 'tuning.edit');
   const cur = await currentSettings();
-  return json({ schema: SCHEMA, values: cur.values, source: cur.source, proposals: await listProposals() });
+  return json({ schema: SCHEMA, values: cur.values, source: cur.source, proposals: await listProposals(), rules: RULES_CATALOG });
 });
 
 export const PUT = handle(async (request) => {

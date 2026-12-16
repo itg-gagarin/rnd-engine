@@ -15,3 +15,12 @@ class SchemaTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RulesCatalogTest(unittest.TestCase):
+    """The platform's rule review list (server/rules_catalog.ts, S5) must match the engine's rules and the rulebook."""
+    def test_platform_rules_catalog_is_current(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools', 'platform'))
+        import export_rules as X
+        with open(X.OUT, encoding='utf-8') as f:
+            self.assertEqual(f.read(), X.text(), 'run: python tools/platform/export_rules.py')

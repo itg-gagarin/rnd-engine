@@ -1,0 +1,75 @@
+"""Write server/rules_catalog.ts for the Engine settings page's rule review (S5, owner 16 Dec 2026: "remove the rules that are
+not useful and only make the engine overfitted or underfitted"). Run after changing ladder/checks.py, ladder/rnd_layout.py
+or standards/rulebook_v1.json:  python tools/platform/export_rules.py   (engine/tests/test_settings_schema.py checks it is current)
+
+Two lists:
+  engine  the rules in code that can change a number (setf / FIX findings), with what they do (their own texts), their tier
+          from the rulebook's engine_gate, and whether they act now: tier 1 = applied to every product; tier 2 = only with a
+          buyer or collection table (none is used now, so they only flag); tier 3 = flag only. Each can be switched off.
+  book    the rulebook's R&D conventions with their evidence: share of R&D sheets where the rule held (overall, and for the
+          buyer where it held least) and how many buyers were seen; a recommendation is derived from that evidence only."""
+import json, os, re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ENGINE = os.path.normpath(os.path.join(HERE, '..', '..'))
+OUT = os.path.normpath(os.path.join(ENGINE, '..', 'server', 'rules_catalog.ts'))
+SOURCES = ['ladder/checks.py', 'ladder/rnd_layout.py']
+# rules whose description is built at run time: what they do, and the rulebook rules they rest on
+DESCRIBED = {'A14': (['add molding wraps round the posts'], []),
+             'A15': (['remove a part R&D builds from panels / rails (N25)', 'merge a part into a similar one (N24)'], ['N24', 'N25']),
+             'B7': (['veneer rows regenerated: board + 20, face / backer sides by R&D practice (V01)'], []),
+             'P1': (['carton = W + 95, D + 95, H - knock-down feet + 120'], []),
+             'N22': (['small fixing klos 15 x 15', 'klos 350 x 4 and corner blocks at the base: flag only (tier 3, the gate keeps them out)'], [])}
+BUYER_ONLY = {'STD': 'collection standard table', 'L1': 'buyer layout habit', 'L2': 'buyer layout habit', 'L3': 'buyer layout habit', 'L5': 'buyer finishing habit'}
+
+
+def engine_rules(gate):
+    found = {}
+    for src in SOURCES:
+        text = open(os.path.join(ENGINE, src), encoding='utf-8').read()
+        for code, what in re.findall(r"setf\(p, '([A-Z]+\d*)', f?'([^']+)'", text):
+            found.setdefault(code, set()).add(what)
+        for code in re.findall(r"Finding\('([A-Z]+\d*)', 'FIX'", text):
+            found.setdefault(code, set())
+    out = []
+    for code in sorted(found):
+        tier = gate.get(code, 1)
+        what = sorted(set(DESCRIBED[code][0]) if code in DESCRIBED and code == 'N22' else found[code] | set(DESCRIBED.get(code, ([], []))[0]))
+        basis = sorted({c for w in what for c in re.findall(r'\bN\d{1,2}\b', w)} | set(DESCRIBED.get(code, ([], []))[1]))
+        weak = [b for b in basis if gate.get(b, 1) >= 2]
+        applied = tier == 1 and code not in BUYER_ONLY
+        acts = ('only with a ' + BUYER_ONLY[code] + ' (none is used now): flags only') if code in BUYER_ONLY else \
+               'applied to every product' if tier == 1 else 'buyer / collection specific: flags only (no buyer tables now)' if tier == 2 else 'flag only'
+        rec = (f"review: applied to every product, but it rests on {', '.join(weak)}, which the rulebook rates buyer-specific (tier {max(gate[b] for b in weak)})"
+               if applied and weak else 'in use: general (tier 1)' if applied else 'not applied now')
+        out.append(dict(code=code, tier=tier, acts=acts, changes_numbers=applied, what=what[:8], basis=basis, recommendation=rec))
+    return out
+
+
+def recommend(r):
+    t, ov, wb, nb = r.get('tier'), r.get('overall'), r.get('worst_buyer'), r.get('n_buyers')
+    if r.get('kind') == 'lookup' or ov is None: return 'buyer-specific value: not used without buyer tables'
+    if t == 3: return 'flag only (seen on one buyer, or held on under half of the sheets)'
+    if t == 2: return f"buyer-specific: flags only now (held on {round(ov * 100)} % of sheets, {round((wb or 0) * 100)} % for the weakest buyer)"
+    if (wb or 0) < 0.5: return f"review: applied everywhere but held for only {round((wb or 0) * 100)} % of one buyer's sheets ({round(ov * 100)} % overall)"
+    return f"keep: held on {round(ov * 100)} % of sheets, {round(wb * 100)} % for the weakest buyer, {nb} buyers"
+
+
+def book_rules(book):
+    return [dict(code=r['code'], cat=r.get('cat'), tier=r.get('tier'), kind=r.get('kind'), text=r['text'], why=r.get('why'),
+                 overall=r.get('overall'), worst_buyer=r.get('worst_buyer'), n_buyers=r.get('n_buyers'), recommendation=recommend(r))
+            for r in book['rules']]
+
+
+def text():
+    book = json.load(open(os.path.join(ENGINE, 'standards', 'rulebook_v1.json'), encoding='utf-8'))
+    data = dict(version=book.get('version'), basis=book.get('basis'), tiers=book.get('tiers'),
+                engine=engine_rules(book.get('engine_gate') or {}), book=book_rules(book))
+    return ('// GENERATED by engine/tools/platform/export_rules.py from ladder/checks.py, ladder/rnd_layout.py and\n'
+            '// standards/rulebook_v1.json - do not edit by hand. The Engine settings page\'s rule review (S5).\n'
+            'export const RULES_CATALOG = ' + json.dumps(data, indent=1, ensure_ascii=False) + ' as const;\n')
+
+
+if __name__ == '__main__':
+    open(OUT, 'w', encoding='utf-8').write(text())
+    print('wrote', OUT)

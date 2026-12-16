@@ -1,6 +1,12 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.24, 16 Dec 2026: Rule review
+- **Engine settings > Rule review** lists the 10 rules that change numbers on every product, with what each does and a recommendation, and an **In use** box per rule. Untick one to switch it off: it then only flags what it would have changed (saved at once, regression check after).
+- **A15 (remove or merge parts) is marked "review"**: it is applied to every product, but the rulebook rates the R&D practice it rests on (N24, N25) as seen on one buyer only. Nothing is switched off until the owner decides.
+- The same page shows the rulebook's evidence for every R&D convention: how often it held on R&D's sheets, overall and for the weakest buyer. Seven conventions used everywhere failed for at least one buyer (S03 carton, S07 / S09 / S13 / S14 drawer box, D1 / D2 sizes): "review" in the list.
+- The 11 rules that depend on a buyer or collection table only flag now (no buyer tables are used).
+
 ## 1.23, 16 Dec 2026: Engine settings saved as you change them
 - **Engine settings has its own side menu** with five groups (AI agents & budget, Reading the drawing, Costing, Rules, Quality checks), a search box and a "Saved changes" history. Rows are compact: name, what it does, its safe range, and the value.
 - **A change is saved at once** (no "Propose change"): numbers and text when you leave the field or press Enter, on/off and choices immediately. A value outside its safe range is refused with the reason. A "changed" tag marks values that differ from the engine's default.

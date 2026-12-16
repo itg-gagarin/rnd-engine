@@ -3,7 +3,7 @@
 // number or text when you leave the field, an on/off or a choice at once). Every save is checked against the safe range,
 // logged (who, what, why) and followed by the regression check on the stored products, whose result shows here.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Cpu, Calculator, Loader2, Ruler, ScrollText, Search, ShieldCheck } from 'lucide-react';
+import { Check, Cpu, Calculator, ListChecks, Loader2, Ruler, ScrollText, Search, ShieldCheck } from 'lucide-react';
 import { api } from '../api';
 import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
@@ -12,7 +12,10 @@ import { Input } from '@/components/ui/input';
 interface Spec { type: 'number' | 'boolean' | 'text'; default: unknown; min: number | null; max: number | null; meaning: string }
 interface Save { id: number; changes: Record<string, { old: unknown; new: unknown }>; reason: string; status: string; pr_url: string | null; created_at: string; by: string;
   regress_status: 'queued' | 'running' | 'done' | 'failed' | null; regress_result: { differences?: number | null; report?: string[]; note?: string; error?: string } | null; regress_at: string | null }
-interface Data { schema: Record<string, Record<string, Spec>>; values: Record<string, Record<string, unknown>>; source: string; proposals: Save[] }
+interface EngineRule { code: string; tier: number; acts: string; changes_numbers: boolean; what: string[]; basis: string[]; recommendation: string }
+interface BookRule { code: string; cat: string; tier: number; kind: string; text: string; why: string | null; overall: number | null; worst_buyer: number | null; n_buyers: number | null; recommendation: string }
+interface Data { schema: Record<string, Record<string, Spec>>; values: Record<string, Record<string, unknown>>; source: string; proposals: Save[];
+  rules: { version: string; engine: EngineRule[]; book: BookRule[] } }
 
 // the engine's sections, combined into five groups (S4)
 const GROUPS = [
@@ -61,15 +64,16 @@ export function Tuning() {
 
   const rows = useMemo(() => {
     if (!d) return [];
-    const g = GROUPS.find((x) => x.key === group)!;
-    const secs = q ? Object.keys(d.schema) : g.sections.filter((s) => d.schema[s]);
+    const g = GROUPS.find((x) => x.key === group);
+    if (!g && !q) return [];                                  // Rule review and Saved changes are views of their own
+    const secs = q || !g ? Object.keys(d.schema) : g.sections.filter((s) => d.schema[s]);
     return secs.map((s) => ({ s, keys: Object.entries(d.schema[s]).filter(([k, spec]) => !q || `${s} ${k} ${spec.meaning}`.toLowerCase().includes(q.toLowerCase())) }))
       .filter((x) => x.keys.length);
   }, [d, group, q]);
 
   if (!d) return <section>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
   const last = d.proposals.find((p) => p.status === 'applied');
-  const g = GROUPS.find((x) => x.key === group)!;
+  const g = GROUPS.find((x) => x.key === group) || GROUPS[0];
 
   return (
     <div className="grid gap-4">
@@ -95,13 +99,17 @@ export function Tuning() {
                 <span className={cn('text-xs', !q && group === x.key ? 'text-white/70' : 'text-muted-foreground')}>{x.sections.reduce((n, s) => n + Object.keys(d.schema[s] || {}).length, 0)}</span>
               </button>
             ))}
+            <button data-shell onClick={() => { setGroup('review' as any); setQ(''); }} aria-current={group === ('review' as any) ? 'page' : undefined}
+              className={cn('mt-1 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm', group === ('review' as any) ? 'bg-ink text-white' : 'text-foreground hover:bg-secondary')}>
+              <ListChecks className="size-4" /><span className="flex-1">Rule review</span><span className="text-xs opacity-70">{d.rules.engine.filter((r) => r.changes_numbers).length}</span></button>
             <button data-shell onClick={() => { setGroup('history' as any); setQ(''); }} aria-current={group === ('history' as any) ? 'page' : undefined}
               className={cn('mt-1 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm', group === ('history' as any) ? 'bg-ink text-white' : 'text-foreground hover:bg-secondary')}>
               <Check className="size-4" /><span className="flex-1">Saved changes</span><span className="text-xs opacity-70">{d.proposals.length}</span></button>
           </nav>
         </Card>
 
-        {group === ('history' as any) && !q ? <History saves={d.proposals} /> : (
+        {group === ('review' as any) && !q ? <RuleReview d={d} save={(v) => save('ladder.rules_off', d.schema.ladder.rules_off, v)} state={state['ladder.rules_off']} />
+          : group === ('history' as any) && !q ? <History saves={d.proposals} /> : (
           <Card className="p-0">
             <div className="border-b border-border px-5 py-4"><h3 className="!m-0 text-[17px] font-semibold">{q ? `Settings matching "${q}"` : g.title}</h3>
               {!q && <p className="!m-0 text-sm text-muted-foreground">{g.sub}. Each change is saved at once and used from the next costing.</p>}</div>
@@ -165,5 +173,58 @@ function History({ saves }: { saves: Save[] }) {
         </details>
       ))}
     </Card>
+  );
+}
+
+/** S5 (owner, 16 Dec 2026): which rules change numbers, on what evidence, and a switch per rule (engine setting ladder.rules_off). */
+function RuleReview({ d, save, state }: { d: Data; save: (v: string) => void; state?: string }) {
+  const [onlyReview, setOnlyReview] = useState(false);
+  const saved = String(d.values.ladder.rules_off || 'none');
+  const [mine, setMine] = useState<string | null>(null);           // shown at once; the saved value takes over after the reload
+  useEffect(() => { setMine(null); }, [saved]);
+  const off = new Set((mine ?? saved).split(/[,;\s]+/).map((x) => x.trim().toUpperCase()).filter((x) => x && x !== 'NONE'));
+  const toggle = (code: string, use: boolean) => {
+    const next = new Set(off); if (use) next.delete(code); else next.add(code);
+    const v = [...next].sort().join(', ') || 'none';
+    setMine(v); save(v);
+  };
+  const applied = d.rules.engine.filter((r) => r.changes_numbers);
+  const idle = d.rules.engine.filter((r) => !r.changes_numbers);
+  const book = d.rules.book.filter((r) => !onlyReview || r.recommendation.startsWith('review'));
+  const pct = (v: number | null) => (v == null ? '-' : `${Math.round(v * 100)} %`);
+  return (
+    <div className="grid gap-4">
+      <Card className="p-0">
+        <div className="border-b border-border px-5 py-4"><h3 className="!m-0 text-[17px] font-semibold">Rules that change numbers</h3>
+          <p className="!m-0 text-sm text-muted-foreground">These apply to every product (one general standard: no buyer tables). Untick one to switch it off: it then only flags what it would have changed. Saved at once; the regression check follows.
+            {state === 'saving' ? ' Saving…' : state === 'saved' ? ' Saved.' : state ? ` ${state}` : ''}</p></div>
+        {applied.map((r) => (
+          <div key={r.code} className={cn('grid gap-2 border-b border-border/70 px-5 py-3 last:border-0 sm:grid-cols-[70px_minmax(0,1fr)_120px] sm:items-start', off.has(r.code) && 'opacity-60')}>
+            <b className="font-mono">{r.code}</b>
+            <div className="min-w-0 text-sm"><ul className="!m-0 !pl-4">{r.what.map((w) => <li key={w}>{w}</li>)}</ul>
+              <div className={cn('mt-1 text-xs', r.recommendation.startsWith('review') ? 'font-semibold text-[#8a6417]' : 'text-muted-foreground')}>{r.recommendation}</div></div>
+            <label className="flex items-center justify-end gap-2 !text-sm"><input type="checkbox" checked={!off.has(r.code)} onChange={(e) => toggle(r.code, e.target.checked)} />{off.has(r.code) ? 'Off' : 'In use'}</label>
+          </div>
+        ))}
+        <details className="px-5 py-3 text-sm"><summary className="cursor-pointer text-muted-foreground">{idle.length} rules that only flag now (buyer or collection specific)</summary>
+          <div className="mt-2 grid gap-1">{idle.map((r) => <div key={r.code} className="text-xs"><b className="font-mono">{r.code}</b> · {r.acts}{r.what.length ? ` · ${r.what.slice(0, 3).join('; ')}` : ''}</div>)}</div></details>
+      </Card>
+      <Card className="p-0">
+        <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-4"><div className="min-w-0 flex-1"><h3 className="!m-0 text-[17px] font-semibold">R&amp;D conventions in the rulebook ({d.rules.version})</h3>
+          <p className="!m-0 text-sm text-muted-foreground">Evidence from R&amp;D's own costing sheets: how often each convention held, overall and for the buyer where it held least. The engine checks against these; a "review" one is used everywhere but failed for at least one buyer.</p></div>
+          <label className="flex items-center gap-2 !text-sm"><input type="checkbox" checked={onlyReview} onChange={(e) => setOnlyReview(e.target.checked)} />Only the ones to review</label></div>
+        <div className="max-h-[560px] overflow-auto">
+          <table className="w-full text-sm"><thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground"><tr>
+            <th className="px-5 py-2">Rule</th><th className="py-2">What R&amp;D does</th><th className="py-2 text-right">Held</th><th className="py-2 text-right">Weakest buyer</th><th className="py-2 text-right">Buyers</th><th className="px-5 py-2">Recommendation</th></tr></thead>
+            <tbody>{book.map((r) => (
+              <tr key={r.code} className="border-t border-border/70 align-top">
+                <td className="px-5 py-2 font-mono font-semibold">{r.code}<div className="font-sans text-[11px] font-normal text-muted-foreground">tier {r.tier}</div></td>
+                <td className="py-2 pr-3">{r.text}</td>
+                <td className="whitespace-nowrap py-2 text-right font-mono">{pct(r.overall)}</td><td className="whitespace-nowrap py-2 text-right font-mono">{pct(r.worst_buyer)}</td><td className="py-2 text-right font-mono">{r.n_buyers ?? '-'}</td>
+                <td className={cn('px-5 py-2 text-xs', r.recommendation.startsWith('review') ? 'font-semibold text-[#8a6417]' : 'text-muted-foreground')}>{r.recommendation}</td>
+              </tr>))}</tbody></table>
+        </div>
+      </Card>
+    </div>
   );
 }

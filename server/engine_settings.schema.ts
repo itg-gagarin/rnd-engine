@@ -7,6 +7,13 @@ const schema = {
       "min": 1,
       "max": 10,
       "meaning": "How many times a rung is re-run while rules still find fixes."
+    },
+    "rules_off": {
+      "type": "text",
+      "default": "none",
+      "min": null,
+      "max": null,
+      "meaning": "Rules switched off by the owner (S5, 16 Dec 2026): codes separated by commas, e.g. \"S07, B9\"; \"none\" = every rule in use. A switched-off rule never changes a number: what it would have changed is listed as a flag."
     }
   },
   "checks": {

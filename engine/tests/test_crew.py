@@ -487,3 +487,23 @@ class PricesForACosting(unittest.TestCase):
         priced, unpriced = PR.price_hardware(bom, path)
         self.assertEqual([h[2] for h in bom['hardware']], [26250, 3500, None, 1500])      # the longest matching name wins (not 'bolt')
         self.assertEqual(unpriced, ['Plat connector']); self.assertIn('price list: hanger bolt', bom['hardware'][1][3])
+
+
+class RulesSwitchedOffByTheOwner(unittest.TestCase):
+    """S5 (16 Dec 2026): a rule the owner switches off (engine setting ladder.rules_off) never changes a number; it is a flag."""
+    def test_a_switched_off_rule_only_flags_by_its_code_or_the_rule_it_names(self):
+        from ladder import rulebook as RB
+        from ladder.checks import Finding
+        was = ST.S['ladder']['rules_off']
+        try:
+            ST.S['ladder']['rules_off'] = 'none'
+            f = Finding('B4', 'FIX', 'post: mat M -> MX', 'P1', {'mat': 'MX'}, 'visible solid = mahogany, hidden = mixwood', 'Medium')
+            self.assertEqual(RB.gate(f, {}).sev, 'FIX')
+            ST.S['ladder']['rules_off'] = 'b4; N16'
+            g = RB.gate(f, {})
+            self.assertEqual((g.sev, g.change), ('FLAG', {})); self.assertIn('B4 switched off', g.msg)
+            named = Finding('A12', 'FIX', 'side', 'P2', {'L': 1}, 'side = one full skin per side (N16)', 'High')
+            self.assertEqual(RB.gate(named, {'std': {'member_W': 1}}).sev, 'FLAG')               # by the rulebook rule it names
+            self.assertEqual(RB.gate(Finding('P1', 'FIX', 'carton', '(sheet)', {'carton': 1}, 'Tier 1 carton', 'High'), {}).sev, 'FIX')
+        finally:
+            ST.S['ladder']['rules_off'] = was

@@ -20,6 +20,7 @@ DEFAULT_PATH = os.path.join(HERE, '..', 'standards', 'engine_settings.json')
 SPEC = {
     'ladder': {
         'max_passes_per_rung': (4, 1, 10, 'How many times a rung is re-run while rules still find fixes.'),
+        'rules_off': ('none', None, None, 'Rules switched off by the owner (S5, 16 Dec 2026): codes separated by commas, e.g. "S07, B9"; "none" = every rule in use. A switched-off rule never changes a number: what it would have changed is listed as a flag.'),
     },
     'checks': {
         'drawer_box_confirm_tol_mm': (5, 0, 50, 'A drawn drawer-box size that differs from "face minus offset" by more than this is flagged.'),

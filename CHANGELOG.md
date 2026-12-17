@@ -1,6 +1,10 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.27, 17 Dec 2026: live cost summary; the AI breaks down everything drawn
+- **Changing labour, overhead, margin or defect % updates the USD values at once** (shown in green), with the same formulas as the MBF form: the other lines and the selling price move too. "Save and cost again" keeps them.
+- **The AI now breaks down every drawn assembly into parts**, whatever its material: a base or stand becomes legs, aprons and rails with their sizes, as R&D does. When a note says a part is metal, it still lists the members and asks R&D whether they are made in wood or bought in. Only loose bought-in items (a stone or glass top, a mirror) stay as one hardware line. Shelf pins are added for adjustable shelves. A new costing is needed to see this.
+
 ## 1.26, 17 Dec 2026: a frame round a view no longer shifts the redraw
 - When a drawing has a frame drawn round a view (the 4-door console's front view), the engine now places the product inside the frame, not on it. Before, the console's front view was drawn about 100 mm off, which made parts look missing and lowered "vs drawing". A new costing is needed to see the effect.
 

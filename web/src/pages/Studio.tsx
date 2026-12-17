@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { STATUS_TEXT } from './Run';
+import { previewSummary } from '../costPreview';
 
 type Level = 'high' | 'medium' | 'low' | 'not checked';
 interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string;
@@ -126,6 +127,10 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   if (!d) return <section style={{ padding: '2rem' }}>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
   const { run, outputs, product } = d;
   const totals = run.summary?.stages?.['5 cost']?.totals;
+  // the % typed in the cost summary, as fractions; the USD lines follow them at once (preview of the form's own formulas)
+  const typed = Object.fromEntries(Object.entries(factorEdits).filter(([, v]) => v !== undefined && v.trim() !== '').map(([k, v]) => [k, Number(v) / 100]));
+  const typedBad = Object.values(typed).some((v) => !Number.isFinite(v) || v < 0 || v > 0.6) ? 'Each % must be a number from 0 to 60.' : '';
+  const preview = cost && !cost.error && Object.keys(typed).length && !typedBad ? previewSummary(cost.summary, typed) : null;
   const out = (n: string) => outputs.find((o) => o.file_name === n);
   const dl = (n: string) => { const f = out(n); if (f) downloadFile(f).catch((e) => setError(e.message)); };
   const parts = (bd?.parts || []).filter((p) => p.role !== 'assembly');
@@ -341,6 +346,8 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                 <h5><span>Cost summary</span><span>USD</span></h5>
                 <table className="sum"><tbody>
                   {cost.summary.filter((s) => s.usd || ['dm', 'selling'].includes(s.key) || (canEdit && FACTOR[s.key])).map((s) => {
+                    const shown = preview && preview[s.key] != null ? preview[s.key] : s.usd;
+                    const moved = preview && preview[s.key] != null && s.usd != null && Math.abs(preview[s.key] - s.usd) > 0.005;
                     const fk = FACTOR[s.key];
                     const pct = s.factor != null ? Math.round(s.factor * 1000) / 10 : 0;
                     return (
@@ -350,10 +357,12 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                             <input aria-label={`${s.label} %`} className="mini w-[52px]" inputMode="decimal"
                               value={factorEdits[fk] ?? String(pct)} onChange={(e) => setFactorEdits({ ...factorEdits, [fk]: e.target.value === String(pct) ? undefined : e.target.value })} />
                             <span className="muted text-xs">%</span></span>)
-                          : s.factor ? <span className="muted"> {pct}%</span> : null}</td><td>{usd(s.usd)}</td>
+                          : s.factor ? <span className="muted"> {pct}%</span> : null}</td><td className={moved ? 'font-semibold text-[#5d8169]' : ''}>{usd(shown)}</td>
                       </tr>);
                   })}
                 </tbody></table>
+                {preview && <p className="muted mt-1 text-xs">Green values follow the % you typed. "Save and cost again" keeps them in the costing and the download.</p>}
+                {typedBad && <p className="mt-1 text-xs text-red-700">{typedBad}</p>}
               </div>
             )}
             {cost && !cost.error && (

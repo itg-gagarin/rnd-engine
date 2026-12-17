@@ -112,6 +112,26 @@ class Checks(unittest.TestCase):
         self.assertLessEqual(G.Gateway().params(G.load_prompt('reader'), 'claude-opus-5-5', 'medium', 'q', [])['max_tokens'], G.MAX_TOKENS_NON_STREAMING)
 
 
+class ViewOriginTest(unittest.TestCase):
+    """the 4-door console (17 Dec 2026): a frame drawn round the front view put the product's zero corner on the frame"""
+    def _rect(self, x0, y0, x1, y1):
+        return [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+
+    def test_the_product_inside_a_frame_is_found(self):
+        segs = self._rect(-100, -20, 1150, 700)                          # the frame round the view
+        segs += self._rect(0, 0, 1000, 600) + self._rect(2, 2, 998, 598)  # the product's outline, two faces
+        segs += [((500, 0), (500, 600))]
+        g = dict(id='G1', box=[-100, -20, 1150, 700], w=1250, h=720, seg_idx=list(range(len(segs))))
+        views, _ = AG.make_views([dict(group='G1', name='front', axes=['X', 'Z'], sign=[1, 1])], dict(W=1000, D=400, H=600), dict(groups=[g]), segs)
+        self.assertEqual(views['front']['origin'][0], 0)
+
+    def test_a_knob_beyond_the_product_never_moves_the_origin(self):
+        segs = self._rect(0, 0, 1000, 600) + [((1000, 280), (1030, 280)), ((1030, 280), (1030, 320)), ((1030, 320), (1000, 320))]
+        g = dict(id='G1', box=[0, 0, 1030, 600], w=1030, h=600, seg_idx=list(range(len(segs))))
+        views, _ = AG.make_views([dict(group='G1', name='front', axes=['X', 'Z'], sign=[1, 1])], dict(W=1000, D=400, H=600), dict(groups=[g]), segs)
+        self.assertEqual(views['front']['origin'][0], 0)
+
+
 @unittest.skipUnless(HAVE_DWG, 'LibreDWG not installed')
 class OnTheSyntheticDrawing(unittest.TestCase):
     def test_step1_finds_the_four_views_where_the_person_put_them(self):

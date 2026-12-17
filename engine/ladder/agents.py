@@ -109,6 +109,35 @@ def _edge_lines(ent_g, segs, coord, axis):
     return tot
 
 
+FRAME_GAIN = 2.0   # a product span inside the group wins over the edge pick when both its ends are drawn this much more
+FRAME_EDGE = 0.5   # ... and each end carries drawn length of at least this share of the view's extent across
+
+
+def _framed(g, segs, k, sg, want, lo, hi, pick):
+    """The product inside a frame drawn round the view (a 4-door console, 17 Dec 2026: the front view's frame stood 112 mm
+    left of the product, so every part was drawn off). Both ends of the product are drawn edges: the span of the product's
+    size whose two ends carry the most drawn length (the shorter end counts) wins over the edge pick when it carries
+    FRAME_GAIN times more. Returns the zero-corner coordinate."""
+    run = {}                                             # drawn length along each coordinate (0.1 mm bins), lines across this axis
+    for i in g['seg_idx']:
+        a, b = segs[i]
+        if abs(a[k] - b[k]) < 0.5:
+            z = round((a[k] + b[k]) / 2, 1); run[z] = run.get(z, 0.0) + abs(a[1 - k] - b[1 - k])
+    zs = sorted(run)
+    import bisect
+    def edge(z):                                         # as _edge_lines: lines within 1 mm of z
+        return sum(run[zs[j]] for j in range(bisect.bisect_left(zs, z - 1.0), bisect.bisect_right(zs, z + 1.0)))
+    other = want if sg > 0 else -want
+    both = lambda z: min(edge(z), edge(z + other))
+    cand = [z for z in zs if (lo - 0.5 <= z <= hi - want + 0.5 if sg > 0 else lo + want - 0.5 <= z <= hi + 0.5)]
+    if not cand: return pick
+    best = max(cand, key=both)
+    across = (g['box'][3] - g['box'][1]) if k == 0 else (g['box'][2] - g['box'][0])
+    # only a clear frame: the product's two ends are full drawn edges (at least half the view's extent across each), and FRAME_GAIN
+    # times more than at the edge pick; a few millimetres of glide or a knob below the product never move the origin
+    return best if both(best) >= FRAME_EDGE * across and both(best) > FRAME_GAIN * both(pick) + 1e-9 else pick
+
+
 def make_views(plan_views, size, ent, segs):
     """views dict for the redraw (origin, box, axes, sign) from the planner's choice and the measured groups. The origin is the
     product's zero corner: the group edge on the product side, or, when the group is wider than the product (a knob, a
@@ -128,6 +157,7 @@ def make_views(plan_views, size, ent, segs):
             if want and (hi - lo) > want + 2:          # the group is larger than the product along this axis
                 far_end = hi - want if sg > 0 else lo + want
                 if _edge_lines(g, segs, far_end, k) > _edge_lines(g, segs, near_end, k): near_end = far_end
+                near_end = _framed(g, segs, k, sg, want, lo, hi, near_end)
             origin.append(round(near_end, 2))
         pad = 0.1 * max(g['w'], g['h'], 50)
         name = pv['name'] if pv['name'] not in views else f"{pv['name']}_{pv['group']}"

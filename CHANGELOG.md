@@ -1,6 +1,9 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.26, 17 Dec 2026: a frame round a view no longer shifts the redraw
+- When a drawing has a frame drawn round a view (the 4-door console's front view), the engine now places the product inside the frame, not on it. Before, the console's front view was drawn about 100 mm off, which made parts look missing and lowered "vs drawing". A new costing is needed to see the effect.
+
 ## 1.25, 17 Dec 2026: drawings with joined views; tidier drop screen
 - **A drawing whose views are joined by a centre line or a floor line is now read view by view.** Before, such a sheet (the 4-door console) was read as one big view, so the agents could not separate front, plan and side; that costing scored 12 % against the drawing. DR1's front view and underside view are also separated now. A new costing is needed to see the effect.
 - **The drop screen no longer asks for a supplier** (it is set on the product's details); the costing name and the R&D sizing switch sit on one row.

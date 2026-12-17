@@ -1,6 +1,10 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.34, 17 Dec 2026: comparison runs open again; run time on the dashboard
+- **Opening a comparison run (for example run 41) no longer shows "This page could not be shown".** A comparison with R&D is stored as a run of its own, which is why run 41 exists next to costing run 40.
+- **The product dashboard's costings table shows how long each run took** ("Took").
+
 ## 1.33, 17 Dec 2026: no more missing price from a 0 price; drawn sizes kept; a model per agent
 - **A board priced 0 in the price list no longer breaks the costing.** The engine picks the nearest thickness that has a price, and a 0 in an uploaded list is treated as "no price" (the form's own price stays). Run 40 had no price because of this.
 - **Sizes the AI read from the drawing are kept:** R&D's buyer-specific drawer rules may only flag them. Drawers whose faces differ by a few mm are one drawer type, so a chest's 4 drawers are no longer costed as 1.

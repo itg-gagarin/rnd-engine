@@ -130,6 +130,8 @@ export async function productOverview(productId: number) {
   if (!p) throw new HttpError(404, 'This product does not exist or was deleted.');
   const runs = (await db().query(
     `SELECT r.id::int, r.kind, r.status, r.created_at, r.use_llm, r.source_run_id::int, r.blocked_reason, u.name AS started_by,
+            CASE WHEN r.started_at IS NOT NULL AND r.finished_at IS NOT NULL
+                 THEN round(extract(epoch FROM r.finished_at - r.started_at))::int END AS secs,
             ${jnum("r.summary->'stages'->'5 cost'->'totals'->'selling'")} AS selling,
             ${jnum("r.summary->'stages'->'5 cost'->'totals'->'dm'")} AS dm,
             ${jnum("r.summary->'vs_drawing'->'score'")} AS vs_drawing,

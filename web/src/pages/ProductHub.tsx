@@ -15,6 +15,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable } from '@/components/ui/data-table';
+import { fmtSecs } from '@/components/RunProgress';
 import { STATUS_TEXT } from './Run';
 import { Studio } from './Studio';
 import { Compare } from './Compare';
@@ -22,7 +23,7 @@ import { Product } from './Product';
 
 interface R {
   id: number; kind: 'cost' | 'compare'; status: string; created_at: string; use_llm: boolean; source_run_id: number | null; blocked_reason: string | null; started_by: string | null;
-  selling: number | null; dm: number | null; vs_drawing: number | null; lines_explained: number | null; ai_usd: number | null;
+  selling: number | null; dm: number | null; vs_drawing: number | null; lines_explained: number | null; ai_usd: number | null; secs?: number | null;
   breakdown: number | null; sizing: number | null; part: number | null; price_diff_pct: number | null;
 }
 interface O { product: { id: number; code: string; name: string }; runs: R[] }
@@ -106,6 +107,7 @@ function Dashboard({ costs, compares, latest, open, openCmp }: { costs: R[]; com
             { key: 'sell', header: 'Selling', align: 'right', sort: (r) => r.selling, text: () => '', cell: (r) => <span className="font-mono">{money(r.selling)}</span> },
             { key: 'vsd', header: 'vs drawing', align: 'right', sort: (r) => r.vs_drawing, text: () => '', cell: (r) => <span className="font-mono">{pct(r.vs_drawing)}</span> },
             { key: 'ai', header: 'AI spent', align: 'right', sort: (r) => r.ai_usd, text: () => '', cell: (r) => <span className="font-mono">{r.ai_usd != null ? money(r.ai_usd) : ''}</span> },
+            { key: 'took', header: 'Took', align: 'right', sort: (r) => r.secs ?? null, text: () => '', cell: (r) => <span className="font-mono">{r.secs != null ? fmtSecs(r.secs) : ''}</span> },
             { key: 'when', header: 'When', sort: (r) => r.created_at, text: (r) => r.started_by || '', cell: (r) => <span className="whitespace-nowrap text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}{r.started_by ? ` · ${r.started_by}` : ''}</span> },
           ]} />
       </Card>

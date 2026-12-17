@@ -67,3 +67,12 @@ class VeneerRows(unittest.TestCase):
         b = dict(veneer=[], parts=[part('P1', 'base_skin', 6, 437, 2074, [], 'BOTTOM', qty=2)])
         f = CH.r2_veneer(b, {})
         self.assertEqual(f[0].change['_bom']['veneer'], [['base_skin', 457, 2094, 2, 2]])
+
+
+class SwitchedOff(unittest.TestCase):
+    def test_with_rnd_sizing_off_only_the_veneer_species_applies(self):
+        b = dict(material_note='sungkai veneer', veneer_codes=dict(face=9, back=31, edge=9), carton=dict(L=800, W=500, H=700),
+                 parts=[part('P1', 'door', 15, 524, 641, [[0, 524, 0, 15, 213, 854]], 'DOOR')])
+        log, qs = GS.apply(b, rnd_sizing=False)
+        self.assertEqual((b['parts'][0]['W'], b['parts'][0]['L']), (524, 641)); self.assertEqual(len(b['parts']), 1)
+        self.assertEqual(b['veneer_codes']['face'], 56); self.assertEqual(qs, [])

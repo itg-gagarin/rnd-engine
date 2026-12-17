@@ -19,9 +19,21 @@ export interface PriceBook {
 }
 
 const FACES = ['A', 'B', 'C', 'D', 'E'];
-const CATEGORY: Record<string, 'Panel' | 'Veneer' | 'Kayu' | 'Finishing' | 'Hardware'> = {
-  panel: 'Panel', board: 'Panel', veneer: 'Veneer', kayu: 'Kayu', wood: 'Kayu', 'solid wood': 'Kayu', finishing: 'Finishing', hardware: 'Hardware',
+type Cat = 'Panel' | 'Veneer' | 'Kayu' | 'Finishing' | 'Hardware';
+// the category words accepted (lower case, spaces and '&' / '/' / '-' folded): the template's five plus the usual Indonesian
+// and English names purchasing uses (17 Dec 2026: an upload with other names lost 238 rows without saying which names)
+const CATEGORY: Record<string, Cat> = {
+  panel: 'Panel', panels: 'Panel', board: 'Panel', boards: 'Panel', sheet: 'Panel', papan: 'Panel', mdf: 'Panel', plywood: 'Panel', pb: 'Panel',
+  'particle board': 'Panel', lvl: 'Panel', multiplek: 'Panel',
+  veneer: 'Veneer', veneers: 'Veneer', venir: 'Veneer',
+  kayu: 'Kayu', 'kayu solid': 'Kayu', wood: 'Kayu', 'solid wood': 'Kayu', solid: 'Kayu', timber: 'Kayu', lumber: 'Kayu',
+  finishing: 'Finishing', cat: 'Finishing', paint: 'Finishing', coating: 'Finishing',
+  hardware: 'Hardware', hw: 'Hardware', fitting: 'Hardware', fittings: 'Hardware', aksesoris: 'Hardware', accessories: 'Hardware',
+  'hardware accessories': 'Hardware', 'hardware aksesoris': 'Hardware',
 };
+export function categoryOf(x: string): Cat | undefined {
+  return CATEGORY[String(x || '').toLowerCase().replace(/[&/_-]+/g, ' ').replace(/\s+/g, ' ').trim()];
+}
 
 /** a price as written in a sheet: 26755, 26,755, 26.755,00 or 4.5 -> number; '' -> null */
 export function priceNumber(x: string): number | null {
@@ -56,11 +68,15 @@ export function parsePriceList(bytes: Buffer, fileName: string, month: string, f
   const book: PriceBook = { name: fileName, month: `${month}-01`, costing_date: `${month}-01`, fx, items: {}, finishing: {}, hardware: {}, warnings: [] };
   const known = Object.fromEntries(Object.entries(MBF_PRICE_ITEMS).map(([c, l]) => [c, new Set(l.map((x) => x.toUpperCase().replace(/\s+/g, ' ').trim()))]));
   const unknown: string[] = [], bad: string[] = [];
+  const refused: Record<string, number> = {};          // category words not understood -> how many rows
   let skipped = 0;
   rows.slice(1).forEach((r, k) => {
-    const cat = CATEGORY[(r[ci] || '').toLowerCase().trim()];
+    const cat = categoryOf(r[ci] || '');
     const item = (r[ii] || '').trim();
-    if (!cat || !item) { if (r.some((x) => x)) bad.push(`row ${k + 2}`); return; }
+    if (!cat || !item) {
+      if (r.some((x) => x)) { bad.push(`row ${k + 2}`); const w = (r[ci] || '').trim() || (item ? '(empty category)' : '(no item name)'); refused[w] = (refused[w] || 0) + 1; }
+      return;
+    }
     const value = priceNumber(r[pi]);
     if (value == null) { skipped++; return; }
     const unit = ui >= 0 ? r[ui] || '' : '';
@@ -79,11 +95,14 @@ export function parsePriceList(bytes: Buffer, fileName: string, month: string, f
   for (const [sys, f] of Object.entries(book.finishing)) {
     if (f.some((v) => v == null)) { book.warnings.push(`finishing ${sys}: not every face A-E has a rate, so the form's own rates are kept`); delete book.finishing[sys]; }
   }
-  if (unknown.length) book.warnings.push(`${unknown.length} items are not in the MBF form and are not used: ${unknown.slice(0, 15).join('; ')}`);
-  if (bad.length) book.warnings.push(`${bad.length} rows could not be read (category must be Panel, Veneer, Kayu, Finishing or Hardware): ${bad.slice(0, 10).join(', ')}`);
+  if (unknown.length) book.warnings.push(`${unknown.length} items are not in the MBF form and are not used: ${unknown.slice(0, 8).join('; ')}${unknown.length > 8 ? ` and ${unknown.length - 8} more` : ''}`);
+  if (bad.length) {
+    const by = Object.entries(refused).sort((x, y) => y[1] - x[1]).map(([w, n]) => `"${w}" ${n}`).join(', ');
+    book.warnings.push(`${bad.length} rows not read. Categories not understood: ${by}. Use Panel, Veneer, Kayu, Finishing or Hardware (as in the template)`);
+  }
   const n = Object.keys(book.items).length + Object.keys(book.finishing).length + Object.keys(book.hardware).length;
   if (!n) throw new HttpError(400, 'No price was found in the file (each row needs a Category, an Item and a Price).');
   const meta = { month, fx: String(fx), items: String(Object.keys(book.items).length), finishing_systems: String(Object.keys(book.finishing).length),
-                 hardware: String(Object.keys(book.hardware).length), without_price: String(skipped), warnings: book.warnings.join(' | ').slice(0, 900) };
+                 hardware: String(Object.keys(book.hardware).length), without_price: String(skipped), warnings: book.warnings.join(' | ').slice(0, 2000) };
   return { book, meta };
 }

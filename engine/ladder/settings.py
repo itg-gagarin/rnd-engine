@@ -79,6 +79,7 @@ SPEC = {
     },
     'score': {
         'T_tol_mm': (0.5, 0, 10, 'Thickness counts as right within this.'),
+        'spare_max_mm': (25, 0, 60, 'Comparison: a size that is R&D\'s size minus 0 to this many mm (on both sides) counts as "differs by R&D\'s spare only", not as a reading error.'),
         'size_full_mm': (5, 0, 50, 'W / L count as right (1 point) within this.'),
         'size_half_pct': (0.10, 0, 1, 'W / L get half a point within this share of R&D\'s size.'),
         'qty_half_pct': (0.50, 0, 1, 'Quantity gets half a point within this share.'),

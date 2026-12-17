@@ -108,7 +108,9 @@ def to_xlsx(c, path, title=''):
     ws.append([])
     sc = c.get('score') or {}
     ws.append(['Accuracy vs R&D', 'Share']); ws.cell(ws.max_row, 1).font = bold
-    for k, label in (('identified', 'Breakdown: R&D lines the engine found'), ('size', 'Sizing: T, W, L agree'), ('mat', 'Material agrees'),
+    for k, label in (('identified', 'Breakdown: R&D lines the engine found'), ('size', 'Sizing: T, W, L agree'),
+                     ('size_as_drawn', 'Sizing as drawn (before R&D sizing): T, W, L agree'),
+                     ('size_off_by_spare_only', "Sizes that differ by R&D's spare only (R&D = drawn + 0 to 25 mm)"), ('mat', 'Material agrees'),
                      ('q', 'Quantity agrees'), ('part', 'Part agreement (all five fields)'), ('precision', 'Engine parts R&D also has')):
         if sc.get(k) is not None:
             ws.append([label, sc[k]]); ws.cell(ws.max_row, 2).number_format = '0%'

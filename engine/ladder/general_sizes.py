@@ -13,7 +13,7 @@ costing can later be compared against R&D's own sheet without the engine having 
   S15  every costing has pallet skids: 2 long = carton L, short = carton W, 15 thick. A draft without skids gets them; their
        width and how many short skids are not general, so R&D is asked to confirm.
 
-Nothing here runs on a person's parts file, or when R&D sizing is switched off."""
+Nothing here runs on a person's parts file. With R&D sizing off only the veneer species (read from the notes) applies."""
 import json, math, os, re
 
 from . import finish as FIN
@@ -112,13 +112,14 @@ def pallet(bom):
     return new, q
 
 
-def apply(bom, facts_text=''):
-    """All three on an AI draft. Returns (log lines, questions)."""
+def apply(bom, facts_text='', rnd_sizing=True):
+    """On an AI draft. The veneer species is read from the drawing's notes, so it applies either way; the panel spare and the
+    pallet are R&D's conventions, so only with R&D sizing on. Returns (log lines, questions)."""
     log, qs = [], []
-    for ch in panel_sizes(bom):
+    for ch in (panel_sizes(bom) if rnd_sizing else []):
         log.append(f"S01 {ch['name']}: {ch['was']['W']} x {ch['was']['L']} -> {ch['now'].get('W')} x {ch['now'].get('L')} ({ch['basis']} + spare)")
     v = veneer_species(bom, facts_text)
     if v: log.append(f"S02 face veneer: code {v['was']} -> {v['now']} ({v['species']}, named in the notes)")
-    new, q = pallet(bom)
+    new, q = pallet(bom) if rnd_sizing else ([], None)
     if new: log.append(f"S15 pallet skids added: {', '.join(f'{p['qty']} x {p['name']}' for p in new)}"); qs.append(q)
     return log, qs

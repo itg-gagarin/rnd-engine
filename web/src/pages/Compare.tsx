@@ -192,6 +192,17 @@ export function Compare({ cmpId }: { cmpId?: number } = {}) {
           <div className="text-[24px] font-bold">{pct(c.score.identified)} · {pct(c.score.part)}</div><div className="text-xs text-white/75">{c.score.n_rd} manual lines, {c.score.n_mine} engine parts</div></Card>
       </div>
 
+      <Card className="p-5">
+        <div className="text-[15px] font-semibold">Breakdown and sizes vs R&amp;D</div>
+        <div className="text-xs text-muted-foreground">One costing, scored two ways: the sizes it costed, and the sizes as drawn before R&amp;D's sizing conventions. If "as drawn" scores higher, R&amp;D sizing is hurting.</div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {([['identified', 'R&D lines found', 'the breakdown'], ['part', 'All five fields agree', 'material, T, W, L, qty'], ['size', 'Sizes agree, as costed', 'with R&D sizing when it is on'],
+             ['size_as_drawn', 'Sizes agree, as drawn', 'the drawing alone'], ['size_off_by_spare_only', "Differ by R&D's spare only", 'R&D = drawn + 0 to 25 mm']] as const).map(([k, l, sub]) => (
+            <div key={k} className="rounded-xl border p-3"><div className="text-xs text-muted-foreground">{l}</div>
+              <div className="text-[20px] font-bold">{c.score[k] != null ? pct(c.score[k]) : '-'}</div><div className="text-[11px] text-muted-foreground">{sub}</div></div>))}
+        </div>
+      </Card>
+
       <CollapsibleCard title="Where it went wrong, costliest first" description="Red = the field that differs. Cost = material + finishing USD of the line in each MBF." meta={`${c.biggest.length} differences`}>
         <DataTable rows={c.biggest} rowKey={(_, i) => i} initialSort={{ key: 'cost', dir: 'asc' }} filterPlaceholder="Filter parts" empty="No difference." cols={[
           { key: 'part', header: 'Part', sort: (p) => p.manual || p.engine, cell: (p) => <span className="font-medium">{p.manual || p.engine}</span> },

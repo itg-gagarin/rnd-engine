@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { db } from '../../server/db.js';
 import { parseSuppliers } from '../../server/masterdata.js';
-import { priceNumber } from '../../server/pricing.js';
+import { categoryOf, priceNumber } from '../../server/pricing.js';
 import { addUser, call, closeDb, cookieFor, resetDb, upload } from '../helpers.js';
 
 beforeEach(resetDb);
@@ -146,7 +146,9 @@ describe('standards and master data', () => {
     expect(up.status).toBe(201); expect(up.data.file.target_path).toBe('price_books/master.json');
     const row = (await call('GET', '/api/standards', { cookie: c })).data.uploads.find((x: any) => x.kind === 'price_list');
     expect(row.meta).toMatchObject({ month: '2026-12', fx: '16000', items: '3', finishing_systems: '1', hardware: '1', without_price: '1' });
-    expect(row.meta.warnings).toMatch(/not in the MBF form.*Not a form item/); expect(row.meta.warnings).toMatch(/ME: not every face/); expect(row.meta.warnings).toMatch(/1 rows could not be read/);
+    expect(row.meta.warnings).toMatch(/not in the MBF form.*Not a form item/); expect(row.meta.warnings).toMatch(/ME: not every face/); expect(row.meta.warnings).toMatch(/1 rows not read\. Categories not understood: "Chairs" 1/);
+    // purchasing's own category names are understood (17 Dec 2026: an upload lost 238 rows without saying which names)
+    expect(['HW', 'Aksesoris', 'kayu solid', 'Cat', 'Board', 'Hardware & Accessories'].map((x) => categoryOf(x))).toEqual(['Hardware', 'Hardware', 'Kayu', 'Finishing', 'Panel', 'Hardware']);
     const book = JSON.parse(Buffer.from((await call('GET', `/api/standards/${up.data.file.id}`, { cookie: c })).data.content_base64, 'base64').toString());
     expect(book).toMatchObject({ month: '2026-12-01', fx: 16000, finishing: { 'NC Stn 4-Stp High': [5, 4, 3, 2, 1] }, hardware: { 'drawer handle': { value: 26250 } } });
     expect(book.items['MDF Karet / Local CARB P2 NON FSC T= 6'].value).toBe(81000);

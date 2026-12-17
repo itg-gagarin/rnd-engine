@@ -117,5 +117,23 @@ def score(bom, theirs, override=None):
     agg['part'] = round(sum(sum(r['s'].values()) / 5 for r in rows) / n, 3)
     agg['precision'] = round(len(pair) / max(1, len(M)), 3)
     agg['n_rd'], agg['n_mine'] = n, len(M)
+    # the same pairs scored on the sizes AS DRAWN (each part's drawn box), from the same run (owner, 17 Dec 2026: 'R&D sizing
+    # on may be the overfitted one'): reading accuracy and R&D's sizing conventions are then seen apart, with no second run
+    from .run_product import drawn_size
+    byid = {p['id']: p for p in bom['parts']}
+    spare = ST.get('score', 'spare_max_mm')
+    dW = dL = expl = drawn_n = 0
+    for i, t in enumerate(theirs):
+        if i not in pair: continue
+        m = M[pair[i]]; d = drawn_size(byid.get(m['id'], {}))
+        if not d: continue
+        drawn_n += 1
+        dW += _dim(d['W'], t['v'][2]); dL += _dim(d['L'], t['v'][3])
+        r = rows[i]['s']
+        if r['W'] + r['L'] < 2 and all(0 <= t['v'][k] - d[f] <= spare for k, f in ((2, 'W'), (3, 'L'))): expl += 1
+    if drawn_n:
+        agg['W_as_drawn'], agg['L_as_drawn'] = round(dW / n, 3), round(dL / n, 3)
+        agg['size_as_drawn'] = round((agg['T'] + agg['W_as_drawn'] + agg['L_as_drawn']) / 3, 3)
+        agg['size_off_by_spare_only'] = round(expl / n, 3)       # costed size differs, but R&D = drawn + 0..spare mm on both sides
     used = {M[j]['name'] for j in pair.values()}
     return dict(agg=agg, rows=rows, extra=[m['name'] for m in M if m['name'] not in used])

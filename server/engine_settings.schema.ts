@@ -325,6 +325,13 @@ const schema = {
       "max": 10,
       "meaning": "Thickness counts as right within this."
     },
+    "spare_max_mm": {
+      "type": "number",
+      "default": 25,
+      "min": 0,
+      "max": 60,
+      "meaning": "Comparison: a size that is R&D's size minus 0 to this many mm (on both sides) counts as \"differs by R&D's spare only\", not as a reading error."
+    },
     "size_full_mm": {
       "type": "number",
       "default": 5,

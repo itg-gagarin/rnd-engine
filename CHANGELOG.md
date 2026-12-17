@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.30, 17 Dec 2026: R&D sizing judged by data; clearer price list upload
+- **Every comparison with R&D now scores sizes two ways from the same costing:** the sizes it costed and the sizes as drawn, plus how many lines differ only by R&D's spare. This shows on each product whether R&D sizing helps or hurts, with no second AI run.
+- **The veneer species read from the drawing's notes now applies with R&D sizing off too.** It is read from the drawing, so it is not one of R&D's sizing conventions.
+- **Price list upload:** it now says which category words it did not understand and how many rows each, and it accepts the usual names (HW, Aksesoris, Kayu solid, Cat, Board ...). The full list of warnings is shown, not cut off.
+
 ## 1.29, 17 Dec 2026: R&D's general sizing on AI costings
 - **AI costings now apply R&D's general conventions after reading the drawing as drawn**, when R&D sizing is on. Only conventions R&D uses for every buyer are applied:
   - every board panel and skin is cut at its drawn assembly size + 10 mm (a door: its drawn size + 10);

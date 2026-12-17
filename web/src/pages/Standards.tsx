@@ -68,7 +68,7 @@ function Prices({ d, edit, reload }: { d: L | null; edit: boolean; reload: () =>
         <CardContent className="grid gap-3 text-sm">
           {list ? <div className="rounded-xl bg-secondary p-3"><b>{list.file_name}</b> · {list.meta.month}<div className="text-xs text-muted-foreground">
               {list.meta.items} boards, veneer and wood · {list.meta.finishing_systems} finishing systems · {list.meta.hardware} hardware items · uploaded {new Date(list.created_at).toLocaleDateString()} by {list.uploaded_by}</div>
-              {list.meta.warnings && <div className="mt-1 text-xs text-amber-700">{list.meta.warnings}</div>}</div>
+              {list.meta.warnings && <ul className="mt-1 list-disc pl-4 text-xs text-amber-700">{String(list.meta.warnings).split(' | ').map((w: string, i: number) => <li key={i}>{w}</li>)}</ul>}</div>
             : <p className="!m-0 text-muted-foreground">None uploaded: costings use the MBF form's own prices, and hardware costs 0.</p>}
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild><a href="/price_list_template.csv" download><Download />Template (every item the form prices)</a></Button>

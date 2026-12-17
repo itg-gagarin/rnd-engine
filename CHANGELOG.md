@@ -1,6 +1,12 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.36, 17 Dec 2026: two sizing errors fixed; search the parts
+- **A panel inside its frame keeps its drawn size.** R&D's "+10 on a skin" rule was also stretching panels that sit inside a frame (a dust panel in the base frame) to the whole frame's size. Only panels on the outside are skins now.
+- **A veneered board is costed at the board under its veneer.** A skin drawn as board + veneer was costed at the next, thicker board; it now takes the board the drawing shows (never thicker than drawn).
+- **Search box above the parts list:** type any words (name, assembly, material, a size such as 341) to see only the matching parts.
+- **In the drawing, when two parts have the same outline (a front rail and the rail right behind it), hovering names the one you see.**
+
 ## 1.35, 17 Dec 2026: no missing price from an unknown finish
 - **A finish written in the drawing's own words no longer breaks the costing.** The engine uses one of the MBF form's finishing systems; when the drawing names something else, it uses the general default and asks R&D which system it is. Run 42 had no price because of this.
 

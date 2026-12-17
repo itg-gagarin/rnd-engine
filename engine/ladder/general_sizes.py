@@ -8,6 +8,7 @@ costing can later be compared against R&D's own sheet without the engine having 
   S01  a board skin or panel is cut at its assembly's size + 10 on both sides. The assembly's size is the drawn box of the
        copy the skin belongs to (its parts' drawn boxes that touch); a panel alone in its assembly (a door, a back panel) takes
        its own drawn size + 10. The drawn (net) size stays in the part's drawn box (geo), so "R&D sizing off" undoes it.
+       Only a panel on its assembly's outer face is a skin: one set inside the assembly (a dust panel) keeps its drawn size.
   S02  veneer = board + 20 (already in the rules ladder, B7). Here: the face veneer's SPECIES, from the drawing's notes
        (a note saying 'sungkai veneer' costs sungkai, not the form's default mahogany).
   S15  every costing has pallet skids: 2 long = carton L, short = carton W, 15 thick. A draft without skids gets them; their
@@ -23,6 +24,7 @@ GENERAL = os.path.join(HERE, '..', 'standards', 'general_standard.json')
 BOARDS = ('m', 'p')                       # MDF, particle board: the boards R&D skins and veneers
 PANEL_WORDS = ('skin', 'panel', 'door', 'pintu', 'drawer_face', 'face')
 CORE_WORDS = ('core', 'frame', 'penebal', 'strip', 'rail', 'stile', 'lis', 'klos')
+FACE_MM = 0.5                             # a skin's outer face IS its assembly's face (drawn to the same line)
 
 
 def _std():
@@ -59,6 +61,10 @@ def panel_sizes(bom):
         # the panel's two face directions (not its thickness): the assembly is measured along those only, so a drawer face
         # takes the drawer's width and height, never its depth
         thin = min(range(3), key=lambda k: g[2 * k + 1] - g[2 * k])
+        # a skin covers its assembly: it lies on one of the assembly's outer faces. A panel set INSIDE its assembly (a dust
+        # panel in the base frame's rebate, a bottom in a groove) is cut at its own drawn size, not at the frame's
+        # (run 45, 17 Dec 2026: a chest's dust panel inside the base frame was costed at the whole frame's size + 10)
+        if not (g[2 * thin] <= box[2 * thin] + FACE_MM or g[2 * thin + 1] >= box[2 * thin + 1] - FACE_MM): continue
         face = [k for k in range(3) if k != thin]
         own = sorted(g[2 * k + 1] - g[2 * k] for k in face)
         ext = sorted(box[2 * k + 1] - box[2 * k] for k in face)

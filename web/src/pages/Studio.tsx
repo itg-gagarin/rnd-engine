@@ -17,9 +17,10 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { STATUS_TEXT } from './Run';
 import { previewSummary } from '../costPreview';
+import { partMatches, partText } from '../partSearch';
 
 type Level = 'high' | 'medium' | 'low' | 'not checked';
-interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string;
+interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string; visible?: boolean | null;
   drawn: number[][]; support: number | null; confidence: Level | null; reasons: string[]; changes: { rule: string; field: string; old: unknown; new: unknown }[]; note: string;
   open?: string[]; dimensioned?: Record<string, string[]> }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
@@ -81,6 +82,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const [view, setView] = useState(0);
   const [sel, setSel] = useState<string | null>(null);
   const [filter, setFilter] = useState<Level | 'all'>('all');
+  const [find, setFind] = useState('');
   const [error, setError] = useState('');
   const [edits, setEdits] = useState<Record<string, Partial<Record<'T' | 'W' | 'L' | 'qty' | 'mat', string>>>>({});
   const [factorEdits, setFactorEdits] = useState<Partial<Record<'DLC' | 'FOH' | 'MARGIN' | 'DEFECT', string>>>({});   // % typed in the cost summary
@@ -144,9 +146,10 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const out = (n: string) => outputs.find((o) => o.file_name === n);
   const dl = (n: string) => { const f = out(n); if (f) downloadFile(f).catch((e) => setError(e.message)); };
   const parts = (bd?.parts || []).filter((p) => p.role !== 'assembly');
-  const shown = parts.filter((p) => filter === 'all' || p.confidence === filter);
+  const shown = parts.filter((p) => (filter === 'all' || p.confidence === filter) && partMatches(partText(p, matName(p.mat, cost?.species)), find));
   const asms = [...new Set(shown.map((p) => p.asm || 'Loose parts'))];
   const sp = bd?.parts.find((p) => p.id === sel) || null;
+  const seenPart = (pid: string) => !!bd?.parts.find((x) => x.id === pid)?.visible;     // plain function: this sits after an early return
   const lineCost = (pid: string) => { const l = partCost[pid]; return l ? (l.material_usd || 0) + (l.finishing_usd || 0) : null; };
   const step: 'queued' | 'running' | 'done' = run.status === 'queued' ? 'queued' : run.status === 'running' ? 'running' : 'done';
   const draft: Draft | undefined = run.summary?.draft;
@@ -295,6 +298,13 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                   ))}
                 </div>
               )}
+              {bd && (
+                <div className="mb-2 flex items-center gap-2">
+                  <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search parts: name, size, material…" className="h-8 text-xs" aria-label="Search parts" />
+                  {find && <span className="whitespace-nowrap text-xs text-muted-foreground">{shown.length} found</span>}
+                </div>
+              )}
+              {bd && find && !shown.length && <p className="empty">No part matches “{find}”.</p>}
               {asms.map((a) => {
                 const rows = shown.filter((p) => (p.asm || 'Loose parts') === a);
                 const sub = rows.reduce((n, p) => n + (lineCost(p.id) || 0), 0);
@@ -403,7 +413,8 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
               ) : <span className="muted" style={{ fontSize: 12.5 }}>No redraw: {run.until_stage < 4 ? 'the run did not include the drawing check (add the views file)' : 'no views file or drawing lines'}.</span>}
             </div>
             {rd?.views?.[view] ? <RedrawViewer view={rd.views[view]} levels={levels} selected={sel} onSelect={setSel} isolate={isolate}
-                info={(pid) => { const q = bd?.parts.find((x) => x.id === pid); return q ? `${q.name} · ${q.T} × ${q.W} × ${q.L}${q.qty > 1 ? ` ×${q.qty}` : ''}` : pid; }} />
+                info={(pid) => { const q = bd?.parts.find((x) => x.id === pid); return q ? `${q.name} · ${q.T} × ${q.W} × ${q.L}${q.qty > 1 ? ` ×${q.qty}` : ''}` : pid; }}
+                seen={seenPart} />
               : <div className="canvas" />}
           </section>
 

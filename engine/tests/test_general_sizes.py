@@ -33,6 +33,15 @@ class PanelSizes(unittest.TestCase):
         self.assertEqual((b['parts'][1]['W'], b['parts'][1]['L']), (400, 600))     # solid wood: not a board skin
 
 
+    def test_a_panel_inside_its_assembly_keeps_its_drawn_size(self):
+        # a dust panel in the base frame's rebate, 1.5 mm under the frame's top face: not a skin (run 45, 17 Dec 2026)
+        b = dict(parts=[part('P1', 'dust_panel', 2.5, 300, 700, [[50, 750, 50, 350, 14, 16.5]], 'BASE'),
+                        part('P2', 'base_front', 18, 50, 800, [[0, 800, 350, 400, 0, 18], [0, 800, 0, 50, 0, 18]], 'BASE', mat='MX'),
+                        part('P3', 'base_side', 18, 50, 300, [[0, 50, 50, 350, 0, 18], [750, 800, 50, 350, 0, 18]], 'BASE', mat='MX')])
+        self.assertEqual(GS.panel_sizes(b), [])
+        self.assertEqual((b['parts'][0]['W'], b['parts'][0]['L']), (300, 700))
+
+
 class VeneerSpecies(unittest.TestCase):
     def test_the_species_named_next_to_veneer_is_costed(self):
         b = dict(material_note='MDF panels with sungkai veneer (sengon backer), solid sungkai visible', veneer_codes=dict(face=9, back=31, edge=9))
@@ -117,6 +126,23 @@ class DrawerTypesAndLocks(unittest.TestCase):
         b = self.chest(); b['layout']['drawers'] = [dict(face_W=489.5, face_H=175, box_depth=350, n=3), dict(face_W=749.5, face_H=208.5, box_depth=350, n=4)]
         out = CH.r1_drawer(b, dict(rules=self.R))
         self.assertEqual([(x.code, x.sev) for x in out if x.code == 'N19'], [('N19', 'FLAG')])
+
+
+class VeneeredBoardThickness(unittest.TestCase):
+    def test_a_veneered_board_snaps_down_to_the_board_under_its_veneer(self):
+        # a veneered skin drawn 4 (board + veneer) is the 3 mm board under it, not the nearer 4.75 (run 45);
+        # a plain board still takes the nearest
+        from ladder import draft_check as DC
+        pb = os.path.join(os.path.dirname(__file__), '..', 'standards', 'price_books', 'april_2025.json')
+        st = DC.stocked(pb)['m']
+        if not (3 in st and 4.75 in st): self.skipTest('price book without MDF 3 and 4.75')
+        b = dict(size=dict(W=900, D=400, H=900), parts=[
+            dict(id='P1', name='panel samping (MDF 3 + veneer)', role='side_skin', T=4, W=380, L=850, qty=2, mat='m'),
+            dict(id='P2', name='shelf', role='shelf', T=4, W=400, L=900, qty=1, mat='m'),
+            dict(id='P3', name='drawer bottom', role='drawer_bottom', T=4.5, W=300, L=800, qty=1, mat='m')])
+        out, _ = DC.check(b, pb)
+        self.assertEqual([p['T'] for p in out['parts']], [3, 4.75, 3])     # a veneered 4.5: never the thicker 4.75
+        self.assertEqual(out['parts'][0]['T_drawn'], 4)
 
 
 class FinishingSystem(unittest.TestCase):

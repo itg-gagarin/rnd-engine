@@ -7,9 +7,9 @@ export interface RView { name: string; box: [number, number, number, number]; li
 type Level = 'high' | 'medium' | 'low' | 'not checked' | null;
 const COLOR: Record<string, string> = { high: '#3f8f5e', medium: '#d09a2c', low: '#c4473a', 'not checked': '#8b938e' };
 
-export function RedrawViewer({ view, levels, selected, onSelect, isolate, info }: {
+export function RedrawViewer({ view, levels, selected, onSelect, isolate, info, seen }: {
   view: RView; levels: Record<string, Level>; selected: string | null; onSelect: (id: string | null) => void; isolate?: boolean;
-  info?: (id: string) => string;
+  info?: (id: string) => string; seen?: (id: string) => boolean;
 }) {
   const [x0, y0, x1, y1] = view.box;
   const pad = 0.04 * Math.max(x1 - x0, y1 - y0);
@@ -22,7 +22,14 @@ export function RedrawViewer({ view, levels, selected, onSelect, isolate, info }
   useEffect(() => setVb(home), [home]);
 
   const path = useMemo(() => view.lines.map((l) => `M${l[0]} ${-l[1]}L${l[2]} ${-l[3]}`).join(''), [view]);
-  const parts = useMemo(() => [...view.parts].sort((a, b) => Math.abs((b.r[2] - b.r[0]) * (b.r[3] - b.r[1])) - Math.abs((a.r[2] - a.r[0]) * (a.r[3] - a.r[1]))), [view]);   // big first: small parts stay clickable on top
+  // big first: small parts stay clickable on top. Two parts of the same outline (a front rail and the back rail right behind
+  // it) are drawn hidden first, so hovering the outline names the part you actually see (owner, 17 Dec 2026)
+  const area = (p: RView['parts'][number]) => Math.abs((p.r[2] - p.r[0]) * (p.r[3] - p.r[1]));
+  const parts = useMemo(() => [...view.parts].sort((a, b) => {
+    const d = area(b) - area(a);
+    if (Math.abs(d) > 0.01 * Math.max(area(a), area(b))) return d;
+    return (seen?.(a.id) ? 1 : 0) - (seen?.(b.id) ? 1 : 0);
+  }), [view, seen]);
   const selRects = parts.filter((p) => p.id === selected);
   const toWorld = (cx: number, cy: number) => {
     const b = svg.current!.getBoundingClientRect();

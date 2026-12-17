@@ -7,7 +7,8 @@ the price book, so it adds no product, buyer or R&D information:
   - material: M / MX (solid) or a sheet board the price book stocks (m MDF, p particle board, l LVL); common names are mapped
     (MDF -> m, PB -> p, LVL -> l); anything else is not costed and becomes a question;
   - thickness of a sheet board: snapped to the nearest thickness the price book stocks for that board when within
-    draft_check.board_snap_mm (a drawn board includes its veneer), else the part is not costed;
+    draft_check.board_snap_mm, else the part is not costed; a veneered board snaps to the thickest stocked board at or under
+    the drawn size (the drawing includes the veneer, the board is never thicker than drawn);
   - size: numbers above 0, none larger than the product's (or its carton's) largest size plus draft_check.size_margin_mm;
   - quantity: a whole number from 1 to draft_check.max_qty;
   - veneer sides: [face, backer], each 0, 1 or 2, else the role's standard (the rulebook's veneer rule);
@@ -37,6 +38,13 @@ def stocked(price_book_path):
         v = it.get('value') if isinstance(it, dict) else it
         if m and fam and isinstance(v, (int, float)) and v > 0: out.setdefault(fam, set()).add(float(m.group(1)))
     return {k: sorted(v) for k, v in out.items()}
+
+
+def _veneered(p):
+    """a board part that carries veneer: a skin, a drawer face or door, veneer sides set, or 'veneer' in its name"""
+    from .checks import VENEER_RULE
+    r, n = str(p.get('role') or ''), str(p.get('name') or '').lower()
+    return bool(p.get('veneer')) or r in VENEER_RULE or r.endswith('_skin') or 'veneer' in n or 'vinir' in n
 
 
 def _num(x):
@@ -79,6 +87,11 @@ def check(bom, price_book_path, apply_rules=True):
         if not why and code in st and st[code]:
             t = dims['T']
             near = min(st[code], key=lambda x: abs(x - t))
+            # a veneered board is drawn with its veneer on, so the board is never thicker than drawn: take the thickest
+            # stocked board at or under the drawn size (run 45, 17 Dec 2026: a side skin drawn as board + veneer was costed
+            # at the next board up, the nearest, instead of the board the drawing names)
+            under = [x for x in st[code] if x <= t + 0.05]          # 0.05: rounding in the drawing only
+            if _veneered(p) and under and t - max(under) <= snap: near = max(under)
             if abs(near - t) > 1e-6:
                 if abs(near - t) <= snap:
                     fixed.append(dict(id=p['id'], name=p['name'], field='T', was=p['T'], now=near))

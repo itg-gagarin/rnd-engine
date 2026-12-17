@@ -196,15 +196,23 @@ def verify(board, geo, bom):
         pr, un = board.audit(p)
         wrong += pr; unsourced += [f"{p['id']} {p.get('name')} {k}={p.get(k)}" for k in un]
     unused = board.unused_pieces(parts)
-    n = (g['n'] if not g['stopped'] else 10 ** 6) + len(unsourced) + len(wrong) + len(unused)
-    return dict(n=n, geometry=g, unsourced=unsourced, wrong=wrong, unused=unused)
+    # pieces missing from the redraw (a part with fewer boxes than its quantity) count as problems; a measured piece no part
+    # uses is listed but no longer counted, so a fix that invents a part to use one up never scores better (17 Dec 2026)
+    short = []
+    for p in parts:
+        try: q = int(round(float(p.get('qty') or 0)))
+        except (TypeError, ValueError): q = 0
+        if p.get('geo') is not None and 0 < len(p.get('geo') or []) < q: short.append(f"{p['id']} {p.get('name')}: {len(p['geo'])} of {q} pieces drawn")
+    n = (g['n'] if not g['stopped'] else 10 ** 6) + len(unsourced) + len(wrong) + len(short)
+    return dict(n=n, geometry=g, unsourced=unsourced, wrong=wrong, unused=unused, short=short)
 
 
 def _issue_text(v, limit=40):
     rows = [f"unexplained {it['kind']} in {it['view']} at {json.dumps(it['at'])}" for it in v['geometry'].get('items', [])[:limit]]
     rows += [f'size with no source: {x}' for x in v['unsourced'][:limit]]
     rows += [f'wrong source: {x}' for x in v['wrong'][:limit]]
-    rows += [f'measured piece no part uses: {sid}' for sid in v['unused'][:limit]]
+    rows += [f'pieces missing from the redraw: {x}' for x in v.get('short', [])[:limit]]
+    rows += [f'measured piece no part uses (a question unless it is a member): {sid}' for sid in v['unused'][:limit]]
     return '\n'.join(rows)
 
 

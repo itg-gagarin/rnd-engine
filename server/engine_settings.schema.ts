@@ -564,10 +564,10 @@ const schema = {
     },
     "crew_inspect_rounds": {
       "type": "number",
-      "default": 0,
+      "default": 1,
       "min": 0,
       "max": 5,
-      "meaning": "Crew: inspector rounds after the builder (0 = off: on NS 3 DRAWER it added 2 parts the team does not count and fixed none, 11 Dec 2026); a round whose fixes are all undone ends the loop."
+      "meaning": "Crew: inspector rounds after the builder: it works through what code found wrong (drawn lines no part explains, missing pieces, unsourced sizes) and a change is kept only when the check improves; a round whose fixes are all undone ends the loop. 1 since 17 Dec 2026 (owner: resolve, do not only doubt); it was 0 after NS 3 DRAWER, where it added 2 parts the team does not count."
     },
     "model_builder": {
       "type": "text",
@@ -666,6 +666,22 @@ const schema = {
       "min": 0,
       "max": 5,
       "meaning": "Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves."
+    }
+  },
+  "confidence": {
+    "high_support": {
+      "type": "number",
+      "default": 0.95,
+      "min": 0.5,
+      "max": 1,
+      "meaning": "Confidence \"high\" needs at least this share of the part's outline on drawn lines, in each counted view (strict since 17 Dec 2026)."
+    },
+    "high_views": {
+      "type": "number",
+      "default": 2,
+      "min": 1,
+      "max": 3,
+      "meaning": "Confidence \"high\" needs the outline on drawn lines in at least this many views (2: the third size is confirmed by a second view)."
     }
   },
   "finishing": {

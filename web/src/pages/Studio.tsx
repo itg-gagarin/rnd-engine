@@ -24,9 +24,19 @@ interface BPart { id: string; asm: string | null; name: string; role: string; T:
   open?: string[]; dimensioned?: Record<string, string[]> }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
 interface CLine { kind: string; name: string; asm?: string | null; material_usd: number | null; finishing_usd: number | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
+// material codes as words (owner, 17 Dec 2026: 'just write the material: mixwood, mahony, sengon or PB'); a solid wood code
+// takes the species the costing priced it as (M is the product's main wood: mahogany on most, sungkai on the console)
+const BOARD: Record<string, string> = { m: 'MDF', m1: 'MDF', p: 'PB', p1: 'PB', l: 'LVL sengon', y: 'Plywood', asm: '' };
+const SOLID: Record<string, string> = { M: 'Mahony', MX: 'Mixwood', s: 'Sungkai' };
+function matName(code: string | null | undefined, species?: Record<string, { name: string | null }>): string {
+  if (!code) return '';
+  const sp = species?.[code]?.name;
+  if (sp) return sp.replace(/\b(NON\s+)?FSC\b/gi, '').trim().toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+  return BOARD[code] ?? SOLID[code] ?? code;
+}
 const FACTOR: Record<string, 'DLC' | 'FOH' | 'MARGIN' | 'DEFECT'> = { dlc: 'DLC', foh: 'FOH', margin: 'MARGIN', defect: 'DEFECT' };   // cost-summary lines a person may change
 interface HwLine { row: number; name: string; qty: number | null; price_idr: number | null; total_idr: number | null; usd: number | null; note?: string | null }
-interface Costing { lines: CLine[]; hardware?: HwLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
+interface Costing { species?: Record<string, { name: string | null }>; lines: CLine[]; hardware?: HwLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
 interface Step { step: string; status: string; at: string; info?: Record<string, unknown> }
 interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; progress: Step[] | null; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
   outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string; rnd_sizing?: boolean; supplier?: string | null }; llm_calls: LlmCall[] }
@@ -303,7 +313,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                           <span className={`dot ${lvKey(p.confidence)}`} title={p.confidence || ''} />
                           <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}{p.open?.length ? <span className="ml-1.5 rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length}</span> : null}</span>
                           <span className="c">{c != null ? usd(c) : ''}</span>
-                          <span className="sub">{p.T} × {p.W} × {p.L} · {p.mat}</span>
+                          <span className="sub">{p.T} × {p.W} × {p.L} · {matName(p.mat, cost?.species)}</span>
                         </button>
                       );
                     })}
@@ -422,7 +432,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                   <div className="kv">
                     <span>T × W × L</span><span>{sp.T} × {sp.W} × {sp.L}</span>
                     <span>Quantity</span><span>{sp.qty}</span>
-                    <span>Material</span><span>{sp.mat}{partCost[sp.id]?.wood ? ` (solid ${partCost[sp.id].wood})` : ''}</span>
+                    <span>Material</span><span>{matName(sp.mat, cost?.species)} <span className="muted">({sp.mat})</span></span>
                     {partCost[sp.id] && <><span>Line cost</span><span><b>{usd((partCost[sp.id].material_usd || 0) + (partCost[sp.id].finishing_usd || 0), 3)} USD</b></span></>}
                     {partCost[sp.id] && <><span>Material cost</span><span>{usd(partCost[sp.id].material_usd, 3)}{partCost[sp.id].volume_m3 ? ` (${partCost[sp.id].volume_m3} m³)` : ''}</span>
                       <span>Finishing{partCost[sp.id].fin_code ? ` (${partCost[sp.id].fin_code})` : ''}</span><span>{usd(partCost[sp.id].finishing_usd, 3)}</span></>}
@@ -497,7 +507,8 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
       {!active && parts.length > 0 && (
         <Card className="gap-0 p-5">
           <div className="mb-3 flex flex-wrap items-baseline gap-2"><b className="text-base">Parts breakdown</b>
-            <span className="text-sm text-muted-foreground">all {parts.length} parts in one table, grouped by assembly: click a group header to fold it, click a part to show it in the drawing</span></div>
+            <span className="text-sm text-muted-foreground">all {parts.length} parts in one table, grouped by assembly: click a group header to fold it, click a part to show it in the drawing</span>
+            <span className="w-full text-xs text-muted-foreground">Confidence: <b>high</b> = on drawn lines in two views, every piece drawn, every size sourced, nothing open for R&amp;D · <b>medium</b> = the drawing shows it but one of those checks fails (hover for which) · <b>low</b> = barely or not on the drawing</span></div>
           <DataTable rows={parts} rowKey={(p) => p.id} pageSize={50} maxHeight={620} filterPlaceholder="Filter part, assembly or material"
             groupBy={{ key: (p) => p.asm || 'Loose parts', label: (g, rows) => <>{g}<span className="font-normal normal-case">· {usd(rows.reduce((n, p) => n + (lineCost(p.id) || 0), 0))} USD</span></> }}
             onRowClick={(p) => { setSel(p.id); document.querySelector('.wb')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
@@ -505,13 +516,13 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
               { key: 'id', header: 'ID', sort: (p) => p.id, cell: (p) => <span className="font-mono text-xs text-muted-foreground">{p.id}</span> },
               { key: 'name', header: 'Part', sort: (p) => p.name, text: (p) => `${p.name} ${p.asm || ''}`, cell: (p) => <span className="font-medium">{p.name}</span> },
               { key: 'conf', header: 'Confidence', sort: (p) => ['high', 'medium', 'low', 'not checked'].indexOf(p.confidence || 'not checked'), text: (p) => p.confidence || '',
-                cell: (p) => <span className="inline-flex items-center gap-1.5 text-xs"><i className={`sw ${lvKey(p.confidence)}`} />{p.confidence || '-'}
+                cell: (p) => <span className="inline-flex items-center gap-1.5 text-xs" title={(p.reasons || []).join('\n')}><i className={`sw ${lvKey(p.confidence)}`} />{p.confidence || '-'}
                   {p.open?.length ? <span className="rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length} open</span> : null}</span> },
               { key: 'T', header: 'T', align: 'right', sort: (p) => p.T, text: () => '', cell: (p) => <span className="font-mono">{p.T}</span> },
               { key: 'W', header: 'W', align: 'right', sort: (p) => p.W, text: () => '', cell: (p) => <span className="font-mono">{p.W}</span> },
               { key: 'L', header: 'L', align: 'right', sort: (p) => p.L, text: () => '', cell: (p) => <span className="font-mono">{p.L}</span> },
               { key: 'qty', header: 'Qty', align: 'right', sort: (p) => p.qty, text: () => '', cell: (p) => <span className="font-mono">{p.qty}</span> },
-              { key: 'mat', header: 'Material', sort: (p) => p.mat, cell: (p) => <span className="font-mono">{p.mat}{partCost[p.id]?.wood && partCost[p.id].wood !== p.mat ? <span className="text-muted-foreground"> {partCost[p.id].wood}</span> : null}</span> },
+              { key: 'mat', header: 'Material', sort: (p) => matName(p.mat, cost?.species), text: (p) => `${matName(p.mat, cost?.species)} ${p.mat}`, cell: (p) => <span title={`code ${p.mat}`}>{matName(p.mat, cost?.species)}</span> },
               { key: 'cost', header: 'Line cost (USD)', align: 'right', sort: (p) => lineCost(p.id), text: () => '', cell: (p) => <span className="font-mono">{lineCost(p.id) != null ? usd(lineCost(p.id), 3) : '-'}</span> },
             ]} />
         </Card>

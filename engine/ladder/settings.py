@@ -118,7 +118,7 @@ SPEC = {
         'agents': (True, None, None, 'true = a run with a DWG but no parts file asks the agents (readers, planner, drafter, resolver; D-20) to draft the breakdown. Needs send_drawing_content.'),
         'flow': ('crew', None, None, 'After the draft: "revise" = the owner\'s flow (D-28): redraw and reconcile, then ONE revision by the drafter over every mismatch; "resolve" = one resolver question per mismatch (D-20); "crew" = the multi-agent crew (D-44): code measures the drawing, a tool-using builder and inspector write and fix the breakdown, every size cites its source.'),
         'crew_turns': (20, 2, 80, 'Crew (flow "crew"): most turns one agent (builder or inspector) may take; each turn is one AI call that may run several tools.'),
-        'crew_inspect_rounds': (0, 0, 5, 'Crew: inspector rounds after the builder (0 = off: on NS 3 DRAWER it added 2 parts the team does not count and fixed none, 11 Dec 2026); a round whose fixes are all undone ends the loop.'),
+        'crew_inspect_rounds': (1, 0, 5, 'Crew: inspector rounds after the builder: it works through what code found wrong (drawn lines no part explains, missing pieces, unsourced sizes) and a change is kept only when the check improves; a round whose fixes are all undone ends the loop. 1 since 17 Dec 2026 (owner: resolve, do not only doubt); it was 0 after NS 3 DRAWER, where it added 2 parts the team does not count.'),
         'model_builder': ('same', None, None, 'Model for the crew builder ("same" = llm.model).'),
         'model_inspector': ('same', None, None, 'Model for the crew inspector ("same" = llm.model).'),
         'revise_rounds': (1, 0, 3, 'Revision passes after the draft (each one AI call; a change is kept only when the drawing check improves).'),
@@ -133,6 +133,10 @@ SPEC = {
         'model_revision': ('same', None, None, 'Model for the revision pass ("same" = llm.model).'),
         'model_resolver': ('same', None, None, 'Model for the resolver (flow "resolve" only; "same" = llm.model).'),
         'resolve_rounds': (2, 0, 5, 'Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves.'),
+    },
+    'confidence': {
+        'high_support': (0.95, 0.5, 1, 'Confidence "high" needs at least this share of the part\'s outline on drawn lines, in each counted view (strict since 17 Dec 2026).'),
+        'high_views': (2, 1, 3, 'Confidence "high" needs the outline on drawn lines in at least this many views (2: the third size is confirmed by a second view).'),
     },
     'finishing': {
         'system': ('NC Stn 4-Stp High', None, None, 'Finishing system costed when the drawing names none (rulebook F04v: the most common system, 5 of 6 buyers). An AI costing asks R&D to confirm it.'),

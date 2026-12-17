@@ -4,16 +4,16 @@
   redraw.json     per view: the drawing's lines and the engine's parts, in drawing coordinates, for an interactive check
   costing.json    line costs and the price summary, read from the recalculated MBF (the same numbers as the download)
 
-Confidence is a summary of evidence the engine already has, not a new accuracy claim (revised with the owner, 10 Dec 2026):
-  - support: the share of the part's outline that lies on drawing lines (best view), from stage 4 (R1); for a round or
-    turned part, the share of the four sides of its box that the drawing reaches
-  - dimensioned: a written dimension on the drawing equals the part's drawn length or width, across that span
-  high      a written dimension states its size, or drawn (support >= 0.6)
-  medium    support 0.3 - 0.6
-  low       support below 0.3 (the stage-4 R1 threshold), or no position on the drawing
+Confidence (strict since 17 Dec 2026, owner: 'high should mean 100 %, not around 80 %; make it strict so it shows what we lack'):
+  high      every check passes: the part's outline lies on drawn lines (>= confidence.high_support, 95 %) in at least
+            confidence.high_views views (2: the third size is confirmed, not guessed), every copy is drawn (boxes = quantity),
+            every size cites a source on the drawing (no 'none'), and nothing about the part is open for R&D
+  medium    the drawing shows it (>= 60 % of its outline in a view, or a written dimension states its size) but one of the
+            high checks fails: the reasons list which
+  low       less than reconcile.part_support_flag_below (30 %) of its outline on the drawing, or no position on it
   not checked  the run stopped before the drawing check (stages 3-4)
-Open flags on the part (rules that could not settle it, questions for R&D) no longer lower the level: they are listed
-separately (open), so "the drawing shows it" and "R&D must confirm something" read apart."""
+Before 17 Dec 2026 'high' needed only 60 % in one view or one written dimension: parts R&D said do not exist read high.
+The open questions are still listed apart (open)."""
 import json, math, os
 
 from . import settings as ST
@@ -50,10 +50,25 @@ def confidence(p, support, flags, checked):
         what = 'of the sides of its box are reached by drawn lines (round part)' if round_part else 'of its outline lies on drawing lines'
         reasons.append(f'{round(100 * best)}% {what}' +
                        (' (' + ', '.join(f'{v} {round(100 * s)}%' for v, s in (support.get('support') or {}).items()) + ')' if support.get('support') else ''))
-        level = 'high' if best >= HIGH_SUPPORT else ('medium' if best >= low else 'low')
+        level = 'medium' if best >= low else 'low'          # 'high' only after every strict check below
     if dims:
         reasons.append('a written dimension states its size: ' + '; '.join(f"{v} {', '.join(d)}" for v, d in list(dims.items())[:3]))
-        level = 'high'
+        if level == 'low': level = 'medium'
+    if level == 'medium':                                  # high only when every check passes; the ones that fail are listed
+        hs, hv = ST.get('confidence', 'high_support'), int(ST.get('confidence', 'high_views'))
+        views_ok = [v for v, s in ((support or {}).get('support') or {}).items() if s >= hs]
+        miss = []
+        if len(views_ok) < hv: miss.append(f'on drawn lines in {len(views_ok)} view(s), {hv} needed at {round(100 * hs)}%')
+        n = p.get('qty') or 0
+        try: n = int(round(float(n)))
+        except (TypeError, ValueError): n = 0
+        if p.get('geo') is not None and len(p.get('geo') or []) < n: miss.append(f"{len(p.get('geo') or [])} of {n} pieces drawn")
+        src = p.get('src') if isinstance(p.get('src'), dict) else {}
+        unsourced = [k for k in ('T', 'W', 'L') if str(src.get(k, '')).lower() == 'none']
+        if unsourced: miss.append('no source on the drawing for ' + ', '.join(unsourced))
+        if own: miss.append(f'{len(own)} open question(s) for R&D')
+        if not miss: level = 'high'
+        else: reasons.append('not high: ' + '; '.join(miss))
     ev = p.get('evidence')
     if ev: reasons.append({'ML': 'size or material from the material list', 'G': 'measured on the drawing', 'GEN': 'generated from the key numbers',
                            'R': 'from a rule'}.get(ev, f'evidence: {ev}'))

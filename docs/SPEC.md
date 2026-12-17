@@ -50,6 +50,19 @@ The platform screens are in section 7.2. Outputs per run (in `engine/products/<n
 - [x] `ladder.regress` lists every part and price difference a trial setting causes, without overwriting anything (T-05).
 - [ ] First blind product run on a colleague's computer from these docs alone (owner to do).
 
+## 5b. Accuracy aim for an AI costing (owner, 17 Dec 2026)
+The aim is to understand the drawing first, then measure it, then let the AI resolve what it missed. Three levels, each measured on every run:
+
+| Level | What it measures | Measured by | Target |
+|---|---|---|---|
+| 1. Understand the drawing | views separated and placed; every drawn member is a part; every piece of every part is placed | "vs drawing": drawn lines explained, parts on drawn lines, pieces drawn (all three) | 95 % each |
+| 2. Resolve, do not doubt | what level 1 finds missing is worked by the inspector (add, extend, place copies, measure) before anything is asked | the inspector log: problems before and after | every item worked; questions only for what the drawing cannot settle |
+| 3. Agree with R&D | R&D's lines found, and all five fields (material, T, W, L, qty) agree | Compare with R&D, sizes as costed and as drawn | 95 % on products nobody has opened (blind) |
+
+- Confidence is strict: "high" means on drawn lines in two views, every piece drawn, every size sourced and nothing open (`ladder/studio.py`, top of file). A part that is not certain shows as medium, with the reason.
+- In-sample numbers (a product whose R&D sheet was opened) are never reported as level 3 (CLAUDE.md).
+- Done when: 3 blind products from at least 2 buyers each reach 95 % at levels 1 and 3.
+
 ## 6. Data
 No personal data. Inputs and outputs are files, not database tables (a database comes with the platform slice).
 

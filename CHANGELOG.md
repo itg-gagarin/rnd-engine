@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.31, 17 Dec 2026: strict confidence, the AI resolves what it missed, materials by name
+- **Confidence "high" now means certain:** the part is on drawn lines in two views, every piece is drawn, every size has a source on the drawing and nothing is open for R&D. Otherwise it is "medium", and hovering it says which check failed. This applies to new costings.
+- **After drafting, the AI inspector now runs once by default** and works through what the drawing check found: drawn lines no part explains, pieces missing from the redraw, sizes without a source. A change is kept only when the check improves. Each costing spends a little more on AI.
+- **The AI drafter (builder-7) learned from R&D's check of a dresser costing:** no part is invented to use up a hatched piece; legs and feet run to their hidden end; small cleats and blocks are read along every axis; copies are counted in every view.
+- **The parts breakdown names materials** (Mahoni, Mixwood, Sungkai, MDF, PB, LVL sengon) instead of codes.
+- The accuracy aim (95 % at each level) is written in the spec.
+
 ## 1.30, 17 Dec 2026: R&D sizing judged by data; clearer price list upload
 - **Every comparison with R&D now scores sizes two ways from the same costing:** the sizes it costed and the sizes as drawn, plus how many lines differ only by R&D's spare. This shows on each product whether R&D sizing helps or hurts, with no second AI run.
 - **The veneer species read from the drawing's notes now applies with R&D sizing off too.** It is read from the drawing, so it is not one of R&D's sizing conventions.

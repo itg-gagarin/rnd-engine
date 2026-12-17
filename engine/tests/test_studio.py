@@ -10,26 +10,33 @@ P = dict(id='P1', name='side panel', role='panel', T=18, W=400, L=600, qty=2, ma
 
 
 class ConfidenceTest(unittest.TestCase):
+    # strict since 17 Dec 2026 (owner: 'high should be 100 %, not around 80 %')
+    two = lambda self, b: dict(best=b, support={'front': b, 'side': b})
+
     def test_levels(self):
-        sup = lambda b: dict(best=b, support={'front': b})
-        self.assertEqual(STU.confidence(P, sup(0.95), [], True)[0], 'high')
-        self.assertEqual(STU.confidence(P, sup(0.45), [], True)[0], 'medium')
-        self.assertEqual(STU.confidence(P, sup(0.10), [], True)[0], 'low')
+        self.assertEqual(STU.confidence(P, self.two(0.97), [], True)[0], 'high')
+        self.assertEqual(STU.confidence(P, self.two(0.80), [], True)[0], 'medium')          # was high (>= 60 %)
+        self.assertEqual(STU.confidence(P, dict(best=1.0, support={'front': 1.0}), [], True)[0], 'medium')   # one view only
+        self.assertEqual(STU.confidence(P, self.two(0.45), [], True)[0], 'medium')
+        self.assertEqual(STU.confidence(P, self.two(0.10), [], True)[0], 'low')
         self.assertEqual(STU.confidence(P, None, [], True)[0], 'low')                       # no position on the drawing
-        self.assertEqual(STU.confidence(P, sup(0.95), [], False)[0], 'not checked')
-        self.assertEqual(STU.confidence(dict(P, role='assembly'), sup(1), [], True)[0], None)
-        self.assertEqual(STU.confidence(P, sup(0.95), [], True)[2], [])
+        self.assertEqual(STU.confidence(P, self.two(0.97), [], False)[0], 'not checked')
+        self.assertEqual(STU.confidence(dict(P, role='assembly'), self.two(1), [], True)[0], None)
+        self.assertEqual(STU.confidence(P, self.two(0.97), [], True)[2], [])
 
-    def test_an_open_flag_is_listed_apart_and_does_not_lower_the_level(self):
+    def test_high_needs_every_copy_every_source_and_nothing_open(self):
+        level, reasons, _ = STU.confidence(dict(P, qty=4, geo=[[0, 1, 0, 1, 0, 1]] * 3), self.two(1.0), [], True)
+        self.assertEqual(level, 'medium'); self.assertIn('3 of 4 pieces drawn', ' '.join(reasons))
+        level, reasons, _ = STU.confidence(dict(P, src=dict(T='S01', W='S01', L='none')), self.two(1.0), [], True)
+        self.assertEqual(level, 'medium'); self.assertIn('no source on the drawing for L', ' '.join(reasons))
         flags = [dict(sev='FLAG', part='side panel', msg='Tier 2 rule not covered by the buyer table'), dict(sev='FLAG', part='', msg='general')]
-        level, reasons, own = STU.confidence(P, dict(best=1.0, support={'front': 1.0}), flags, True)
-        self.assertEqual(level, 'high')
-        self.assertEqual(own, ['Tier 2 rule not covered by the buyer table'])
-        self.assertFalse(any('Tier 2' in r for r in reasons))
+        level, reasons, own = STU.confidence(P, self.two(1.0), flags, True)
+        self.assertEqual(level, 'medium'); self.assertEqual(own, ['Tier 2 rule not covered by the buyer table'])
+        self.assertIn('1 open question(s) for R&D', ' '.join(reasons))
 
-    def test_a_written_dimension_of_its_size_makes_it_high(self):
+    def test_a_written_dimension_alone_is_not_high(self):
         level, reasons, _ = STU.confidence(P, dict(best=0.2, support={'front': 0.2}, dimensioned={'side': ['600 up']}), [], True)
-        self.assertEqual(level, 'high')
+        self.assertEqual(level, 'medium')
         self.assertTrue(any('written dimension' in r and '600 up' in r for r in reasons))
 
     def test_a_round_part_says_so(self):
@@ -42,14 +49,14 @@ class ConfidenceTest(unittest.TestCase):
                  dict(sev='BLOCK', part=None, msg=None), 'not a dict']
         log = [dict(part=['P1'], rule='S04', field='W', old=1, new=2), 'not a dict']
         b = STU.breakdown(dict(parts=[P, dict(P, id='P2', name='top')]), [dict(id='P1', best=0.9, support={'front': 0.9})], flags, log, True)
-        self.assertEqual([p['confidence'] for p in b['parts']], ['high', 'low'])
+        self.assertEqual([p['confidence'] for p in b['parts']], ['medium', 'low'])
         self.assertEqual(b['parts'][0]['open'], [''])
         self.assertEqual(b['open_general'], [''])
 
     def test_breakdown_counts_and_changes(self):
         bom = dict(parts=[dict(P, id='A1', role='assembly', name='ASM'), P, dict(P, id='P2', name='top')])
         b = STU.breakdown(bom, [dict(id='P1', best=0.9, support={'front': 0.9})], [], [dict(part='side panel', rule='S01', field='W', old=400, new=410)], True)
-        self.assertEqual(b['counts'], {'high': 1, 'low': 1})
+        self.assertEqual(b['counts'], {'medium': 1, 'low': 1})            # one view at 90 %: not high (strict, 17 Dec 2026)
         self.assertEqual(b['parts'][1]['changes'], [dict(rule='S01', code=None, field='W', old=400, new=410)])
 
 

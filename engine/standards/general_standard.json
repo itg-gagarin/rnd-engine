@@ -61,5 +61,15 @@
     ]
    ]
   }
+ },
+ "general_sizes": {
+  "_about": "R&D's general sizing applied in code to an AI draft (read as drawn) when R&D sizing is on (D-52, 17 Dec 2026). Only rules the rulebook rates Tier 1 across buyers: S01 board skin = assembly size + spare (6 buyers, 91 %), S15 skids 15 thick, long = carton L, short = carton W (6 buyers, 100 %). The skid width (100 in 5 of 6 buyers) and the short-skid spacing (one buyer table) are not general: every costing asks R&D to confirm them.",
+  "panel_spare_mm": 10,
+  "skid": {
+   "T": 15,
+   "W": 100,
+   "mat": "m",
+   "short_spacing_mm": 400
+  }
  }
 }

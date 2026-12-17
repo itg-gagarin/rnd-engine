@@ -370,8 +370,11 @@ def r2_veneer(b, ctx):
     for p in parts(b):
         if p.get('veneer_total'):
             g, m = p['veneer_total']; rows.append([p['name'], p['W'] + 20, p['L'] + 20, g, m]); continue
-        if (p['role'] in VENEER_RULE or p.get('veneer')) and p['mat'] in ('m', 'p') and p['qty']:
-            g, m = p.get('veneer') or VENEER_RULE[p['role']]
+        # a board skin by another role name (an AI draft's 'base_skin', 'divider_skin') is veneered like the other skins
+        # (17 Dec 2026: the console's bottom skins had no veneer row because the role was not in the table)
+        rule = VENEER_RULE.get(p['role']) or (VENEER_RULE['side_skin'] if str(p['role']).endswith('_skin') else None)
+        if (rule or p.get('veneer')) and p['mat'] in ('m', 'p') and p['qty']:
+            g, m = p.get('veneer') or rule
             rows.append([p['name'], p['W'] + 20, p['L'] + 20, round(g * p['qty']), round(m * p['qty'])])
     rows += [list(x) for x in b.get('veneer_extra', [])]
     norm = lambda rs: [[round(float(x), 1) if isinstance(x, (int, float)) else x for x in r] for r in rs]

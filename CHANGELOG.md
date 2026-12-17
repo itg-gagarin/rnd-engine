@@ -1,6 +1,14 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.29, 17 Dec 2026: R&D's general sizing on AI costings
+- **AI costings now apply R&D's general conventions after reading the drawing as drawn**, when R&D sizing is on. Only conventions R&D uses for every buyer are applied:
+  - every board panel and skin is cut at its drawn assembly size + 10 mm (a door: its drawn size + 10);
+  - the face veneer is the species the drawing's notes name (sungkai or mahogany), and every board skin is veneered;
+  - every costing gets pallet skids from the carton size, and R&D is asked to confirm their width and how many short ones.
+- Each change is listed on the run ("5e R&D general sizes"). Switching R&D sizing off gives the drawn sizes back.
+- R&D's own construction habits (which strip runs through, extra klos blocks) are not copied: the engine follows the drawing there.
+
 ## 1.28, 17 Dec 2026: complete redraws, a stricter "vs drawing", tidier product dashboard
 - **Every copy of a part is drawn on the redraw.** Back feet, back stiles and the other side of a frame are now placed by mirroring a drawn copy, and only where the drawing shows them. Before, DR1's plan showed 2 of its 4 feet.
 - **"vs drawing" now drops when parts or pieces are missing from the redraw.** It averages three checks: drawn lines explained, parts on drawn lines, and pieces drawn. The costing page lists the parts with pieces missing. Scores from before today are not comparable.

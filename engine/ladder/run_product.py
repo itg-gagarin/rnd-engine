@@ -283,6 +283,14 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         S['questions'] = (S.get('questions') or []) + fq
         done('5d finishing (code)', assemblies=sum(1 for p in bom['parts'] if p.get('role') == 'assembly' and p.get('fin')),
              members=sum(1 for p in bom['parts'] if p.get('fin_member')), questions=len(fq))
+        if J.get('rnd_sizing', True) is not False:       # D-52 (17 Dec 2026): R&D's general (Tier 1) conventions on the as-drawn draft
+            from . import general_sizes as GS
+            ack = bom.get('notes_ack') or {}                # how the AI applied each note: names the species it read
+            facts = ' '.join(str(v) for v in (ack.values() if isinstance(ack, dict) else [a.get('text') for a in ack if isinstance(a, dict)]))
+            glog, gq = GS.apply(bom, facts)
+            S['general_sizes'] = glog
+            S['questions'] = (S.get('questions') or []) + gq
+            done('5e R&D general sizes (code)', changes=len(glog))
     rungs = [0, 1, 2]
     if not inv and allow_no_dwg:
         rungs = [1, 2]

@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.28, 17 Dec 2026: complete redraws, a stricter "vs drawing", tidier product dashboard
+- **Every copy of a part is drawn on the redraw.** Back feet, back stiles and the other side of a frame are now placed by mirroring a drawn copy, and only where the drawing shows them. Before, DR1's plan showed 2 of its 4 feet.
+- **"vs drawing" now drops when parts or pieces are missing from the redraw.** It averages three checks: drawn lines explained, parts on drawn lines, and pieces drawn. The costing page lists the parts with pieces missing. Scores from before today are not comparable.
+- **The product dashboard's tables sit in their own cards** with a heading ("Costings", "Comparisons with R&D").
+
 ## 1.27, 17 Dec 2026: live cost summary; the AI breaks down everything drawn
 - **Changing labour, overhead, margin or defect % updates the USD values at once** (shown in green), with the same formulas as the MBF form: the other lines and the selling price move too. "Save and cost again" keeps them.
 - **The AI now breaks down every drawn assembly into parts**, whatever its material: a base or stand becomes legs, aprons and rails with their sizes, as R&D does. When a note says a part is metal, it still lists the members and asks R&D whether they are made in wood or bought in. Only loose bought-in items (a stone or glass top, a mirror) stay as one hardware line. Shelf pins are added for adjustable shelves. A new costing is needed to see this.

@@ -231,6 +231,33 @@ class EveryCopyIsPlaced(unittest.TestCase):
         self.assertEqual(fill_instances(b, parts, dict(W=600)), 0)                             # nothing more to place
 
 
+    def test_a_mirror_copy_touching_another_part_is_still_placed(self):
+        # the console (17 Dec 2026): the fourth side stile overlapped the back panel's box by a few mm and was never placed
+        from ladder.crew.team import fill_instances
+        b = small_board()
+        parts = [dict(id='P1', role='stile', T=6, W=45, L=540, qty=2, geo=[[6, 12, 412, 457, 259, 799]]),
+                 dict(id='P2', role='back_panel', T=13, W=623, L=590, qty=1, geo=[[8, 594, 443, 456, 205, 828]])]
+        self.assertEqual(fill_instances(b, parts, dict(W=600, D=457, H=900)), 1)
+        self.assertEqual(parts[0]['geo'][1], [588, 594, 412, 457, 259, 799])
+
+    def test_back_copies_are_placed_only_where_a_view_showing_depth_draws_them(self):
+        # DR1 run 35 (17 Dec 2026): the plan and side views showed 2 of 4 feet
+        from ladder.crew.board import Board
+        from ladder.crew.team import fill_instances
+        rect = lambda x0, y0, x1, y1: [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+        segs = rect(0, 0, 40, 100) + rect(560, 0, 600, 100) + rect(1000, 0, 1040, 100) + rect(1417, 0, 1457, 100)   # feet: front, side
+        ent = dict(texts=[], dims=[], groups=[dict(id='G1', box=[0, 0, 600, 100], w=600, h=100, seg_idx=list(range(8)), dims=[], texts=[]),
+                                             dict(id='G2', box=[1000, 0, 1457, 100], w=457, h=100, seg_idx=list(range(8, 16)), dims=[], texts=[])])
+        views = {'front': dict(axes=['X', 'Z'], origin=[0, 0], sign=[1, 1], box=[-60, -60, 660, 660], group='G1'),
+                 'side': dict(axes=['Y', 'Z'], origin=[1000, 0], sign=[1, 1], box=[940, -60, 1517, 660], group='G2')}
+        b = Board(ent, segs, views, dict(W=600, D=457, H=600), hatch_list=[])
+        feet = dict(id='P1', role='foot', T=40, W=40, L=100, qty=4, geo=[[0, 40, 0, 40, 0, 100]])
+        face = dict(id='P2', role='drawer_face', T=20, W=100, L=300, qty=3, geo=[[0, 300, 0, 20, 200, 300]])
+        fill_instances(b, [feet, face], dict(W=600, D=457, H=600))
+        self.assertEqual(sorted(tuple(g[:4]) for g in feet['geo']), [(0, 40, 0, 40), (0, 40, 417, 457), (560, 600, 0, 40), (560, 600, 417, 457)])
+        self.assertEqual(len(face['geo']), 2)          # the left / right copy; a face at the back is not drawn, so it is not placed
+
+
 class CostingAnAsDrawnBreakdown(unittest.TestCase):
     def test_an_assembly_heading_without_a_size_is_written_blank_not_zero(self):
         # live DR1 run 23 (15 Dec 2026): headings with sizes 0 were priced by the form: 40 #N/A cells

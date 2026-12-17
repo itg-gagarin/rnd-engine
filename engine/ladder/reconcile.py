@@ -14,7 +14,7 @@ import os, sys, math
 from collections import defaultdict
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'dwg'))
-from .redraw import rects, AX
+from .redraw import rects, AX, project, in_view
 
 
 def load_segs(json_path_noext):
@@ -44,6 +44,28 @@ def _support(L, c, t0, t1, tol, step=None):
     if not len(near): return 0.0, len(ts)
     ok = ((ts[:, None] >= near[:, 1] - tol) & (ts[:, None] <= near[:, 2] + tol)).any(1)
     return ok.mean(), len(ts)
+
+
+def supporter(views, segs, size, tol=None, axis=None):
+    """A function box -> how well the drawing shows that box: the best share, over the views that show it, of its four
+    edges covered by drawn lines (the same measure as a part's support in run()). The lines of each view are read once.
+    axis: only the views that show this axis (a back copy must be checked where depth shows: in a front view it would
+    land on the front copy's lines)."""
+    if axis: views = {vn: v for vn, v in views.items() if axis in v['axes']}
+    tol = ST.get('reconcile', 'line_tol_mm', tol)
+    lines = {vn: hv(segs, view_product_box(v, size)) for vn, v in views.items()}
+
+    def support(b):
+        best = 0.0
+        for vn, v in views.items():
+            if not in_view(b, v): continue
+            H, V = lines[vn]; x0, y0, x1, y1 = project(b, v)
+            tot = okw = 0
+            for L, c, t0, t1 in ((H, y0, x0, x1), (H, y1, x0, x1), (V, x0, y0, y1), (V, x1, y0, y1)):
+                f, n = _support(L, c, t0, t1, tol); tot += n; okw += f * n
+            best = max(best, okw / tot if tot else 0)
+        return best
+    return support
 
 
 def is_round(p):

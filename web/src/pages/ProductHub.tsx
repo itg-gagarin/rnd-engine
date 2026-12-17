@@ -96,7 +96,9 @@ function Dashboard({ costs, compares, latest, open, openCmp }: { costs: R[]; com
         <Stat label="vs R&D" value={pct(cmp?.part)} sub={cmp ? `price ${cmp.price_diff_pct != null ? `${cmp.price_diff_pct > 0 ? '+' : ''}${cmp.price_diff_pct} %` : 'not readable'} · comparison ${cmp.id}` : 'no R&D sheet compared yet'} />
         <Stat accent label="Factory selling price" value={money(latest?.selling)} sub={`USD per piece · AI spent ${money(ai)} in ${costs.length} costing${costs.length === 1 ? '' : 's'}`} />
       </div>
-      <Card className="p-0">
+      <Card className="p-5">
+        <div className="mb-3"><div className="text-[15px] font-semibold">Costings</div>
+          <div className="text-xs text-muted-foreground">Every costing of this product; open one to see its breakdown and redraw.</div></div>
         <DataTable rows={costs} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={420} onRowClick={(r) => open(r.id)} filterPlaceholder="Filter costings"
           empty="No costing yet." cols={[
             { key: 'run', header: 'Costing', sort: (r) => r.id, text: (r) => `Run ${r.id}`, cell: (r) => <b>Run {r.id}</b> },
@@ -107,7 +109,9 @@ function Dashboard({ costs, compares, latest, open, openCmp }: { costs: R[]; com
             { key: 'when', header: 'When', sort: (r) => r.created_at, text: (r) => r.started_by || '', cell: (r) => <span className="whitespace-nowrap text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}{r.started_by ? ` · ${r.started_by}` : ''}</span> },
           ]} />
       </Card>
-      {!!compares.length && <Card className="p-0">
+      {!!compares.length && <Card className="p-5">
+        <div className="mb-3"><div className="text-[15px] font-semibold">Comparisons with R&amp;D</div>
+          <div className="text-xs text-muted-foreground">Each one compares a costing with R&amp;D's own workbook.</div></div>
         <DataTable rows={compares} rowKey={(r) => r.id} initialSort={{ key: 'run', dir: 'desc' }} maxHeight={300} onRowClick={(r) => openCmp(r.id)} empty="" cols={[
           { key: 'run', header: 'Comparison with R&D', sort: (r) => r.id, text: (r) => `Comparison ${r.id}`, cell: (r) => <b>Comparison {r.id} <span className="font-normal text-muted-foreground">of run {r.source_run_id}</span></b> },
           { key: 'part', header: 'Parts match', align: 'right', sort: (r) => r.part, text: () => '', cell: (r) => <span className="font-mono">{pct(r.part)}</span> },

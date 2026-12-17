@@ -142,7 +142,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const draft: Draft | undefined = run.summary?.draft;
   const questions: string[] = run.summary?.questions || [];
   const canAccept = me.permissions.includes('products.edit');
-  const vsD = run.summary?.vs_drawing as { score: number; lines_explained: number; parts_backed: number; parts: number } | undefined;
+  const vsD = run.summary?.vs_drawing as { score: number; lines_explained: number; parts_backed: number; parts: number; copies_drawn?: number; copies_missing?: string[] } | undefined;
   const rnd = compares.filter((k) => k.part_score != null).sort((a, b) => b.id - a.id)[0];
   const aiRun = run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers;
   const canEdit = me.permissions.includes('products.edit') && ['done', 'blocked'].includes(run.status);
@@ -209,7 +209,8 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
           <Card className="p-5">
             <div className="text-[13px] text-muted-foreground">vs drawing</div>
             <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
-            <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `average of: parts on drawn lines ${vsD.parts_backed} % · share of all drawn lines the parts explain ${vsD.lines_explained} %` : 'not checked'}</div>
+            <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `average of: parts on drawn lines ${vsD.parts_backed} % · share of all drawn lines the parts explain ${vsD.lines_explained} %${vsD.copies_drawn != null ? ` · pieces drawn ${vsD.copies_drawn} %` : ''}` : 'not checked'}</div>
+            {!!vsD?.copies_missing?.length && <div className="text-xs text-amber-700" title={vsD.copies_missing.join('\n')}>Not on the redraw: {vsD.copies_missing.slice(0, 3).join(' · ')}{vsD.copies_missing.length > 3 ? ` +${vsD.copies_missing.length - 3} more` : ''}</div>}
           </Card>
           <Card className="p-5">
             <div className="text-[13px] text-muted-foreground">vs R&amp;D</div>

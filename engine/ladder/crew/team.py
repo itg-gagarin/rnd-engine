@@ -92,13 +92,26 @@ def snap_to_pieces(board, parts):
 def fill_instances(board, parts, size):
     """A part with qty n needs n boxes, one per piece, or the redraw shows one drawer of seven and "vs drawing" counts the rest as
     unexplained (DR1 run 29, 15 Dec 2026: the builder gave one box per row). Missing boxes come from measured pieces with the same
-    sizes that no other part's box covers (the drawing's own copies: left / right rails, every drawer's sides); then, when the
-    product is symmetric about its width, from the mirror image of a box already placed. Returns how many boxes were added."""
-    W = float((size or {}).get('W') or 0)
+    sizes that no other part's box covers (the drawing's own copies: left / right rails, every drawer's sides); then from the
+    mirror image of a box already placed: across the width (left / right, as before), then front / back and both, which are kept
+    only where the drawing shows the box (DR1 run 35, 17 Dec 2026: the back feet and back stiles were never placed, so the plan
+    and side views showed 2 of 4 feet). A mirrored copy is refused only when it repeats a box already placed, not when it touches
+    another part's box (the builder's boxes overlap by a few mm: the console's fourth side stile was refused on the back panel).
+    Returns how many boxes were added."""
+    from ..reconcile import supporter
+    W = float((size or {}).get('W') or 0); D = float((size or {}).get('D') or 0)
     taken = [g for p in parts for g in (p.get('geo') or [])]
+    shows = None                                      # the drawing check, built on first use
+    accept = float(ST.get('measure', 'accept'))
 
     def overlaps(a, b):
         return all(min(a[2 * i + 1], b[2 * i + 1]) - max(a[2 * i], b[2 * i]) > 1 for i in range(3))
+
+    def same(a, b):                                   # the same box: it shares most of its volume with b
+        inter = vol = 1.0
+        for i in range(3):
+            inter *= max(0.0, min(a[2 * i + 1], b[2 * i + 1]) - max(a[2 * i], b[2 * i])); vol *= max(a[2 * i + 1] - a[2 * i], 1e-6)
+        return inter >= 0.5 * vol
     added = 0
     for p in parts:
         if p.get('role') == 'assembly' or not p.get('geo'): continue
@@ -111,11 +124,19 @@ def fill_instances(board, parts, size):
             b = pc['box']; g = [b['X'][0], b['X'][1], b['Y'][0], b['Y'][1], b['Z'][0], b['Z'][1]]
             if any(overlaps(g, t) for t in taken): continue
             geo.append(g); taken.append(g); added += 1
-        for g in list(geo):
-            if len(geo) >= n or not W: break
-            m = [W - g[1], W - g[0], g[2], g[3], g[4], g[5]]
-            if any(overlaps(m, t) for t in taken): continue
-            geo.append(m); taken.append(m); added += 1
+        mirrors = []
+        if W: mirrors.append((lambda g: [W - g[1], W - g[0], g[2], g[3], g[4], g[5]], False))
+        if D: mirrors.append((lambda g: [g[0], g[1], D - g[3], D - g[2], g[4], g[5]], True))
+        if W and D: mirrors.append((lambda g: [W - g[1], W - g[0], D - g[3], D - g[2], g[4], g[5]], True))
+        for flip, check in mirrors:
+            for g in list(geo):
+                if len(geo) >= n: break
+                m = flip(g)
+                if any(same(m, t) for t in taken): continue
+                if check:
+                    if shows is None: shows = supporter(board.views, board.segs, size, axis='Y')
+                    if shows(m) < accept: continue
+                geo.append(m); taken.append(m); added += 1
         p['geo'] = geo
     return added
 

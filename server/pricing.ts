@@ -78,7 +78,7 @@ export function parsePriceList(bytes: Buffer, fileName: string, month: string, f
       return;
     }
     const value = priceNumber(r[pi]);
-    if (value == null) { skipped++; return; }
+    if (value == null || value === 0) { skipped++; return; }        // 0 = no price: the form's own price stays (a 0 broke run 40's MBF)
     const unit = ui >= 0 ? r[ui] || '' : '';
     const src = `${fileName} row ${k + 2}`;
     if (cat === 'Hardware') book.hardware[item] = { value, unit: unit || 'IDR/pc', src };

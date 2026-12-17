@@ -462,7 +462,7 @@ const schema = {
       "default": "claude-opus-5-5",
       "min": null,
       "max": null,
-      "meaning": "Claude model used by the reviser (API model string)."
+      "meaning": "Default Claude model: every agent set to \"same\" uses it. Opus 5.5 costs about twice Sonnet 5.5 per token (standards/llm_prices.json)."
     },
     "max_tokens": {
       "type": "number",
@@ -581,14 +581,14 @@ const schema = {
       "default": "same",
       "min": null,
       "max": null,
-      "meaning": "Model for the crew builder (\"same\" = llm.model)."
+      "meaning": "Builder agent (crew flow, in use): names and assembles the measured pieces; the largest share of the AI cost. \"same\" = the default model."
     },
     "model_inspector": {
       "type": "text",
       "default": "same",
       "min": null,
       "max": null,
-      "meaning": "Model for the crew inspector (\"same\" = llm.model)."
+      "meaning": "Inspector agent (crew flow, in use): works what the drawing check finds missing. \"same\" = the default model."
     },
     "revise_rounds": {
       "type": "number",
@@ -637,35 +637,35 @@ const schema = {
       "default": "same",
       "min": null,
       "max": null,
-      "meaning": "Model for the reader agents: \"same\" = llm.model, or a model id such as claude-sonnet-5-5."
+      "meaning": "Reader agents (crew flow, in use): read the notes, material and hardware lists, one per sheet. \"same\" = the default model."
     },
     "model_planner": {
       "type": "text",
       "default": "same",
       "min": null,
       "max": null,
-      "meaning": "Model for the planner agent (\"same\" = llm.model)."
+      "meaning": "Planner agent (crew flow, in use): which group is which view, overall size, key numbers. A Sonnet planner misplaced views in the 10 Dec 2026 trial (D-29). \"same\" = the default model."
     },
     "model_drafter": {
       "type": "text",
       "default": "same",
       "min": null,
       "max": null,
-      "meaning": "Model for the drafter agent (\"same\" = llm.model)."
+      "meaning": "Drafter agent (old flows only, not used by the crew flow). \"same\" = the default model."
     },
     "model_revision": {
       "type": "text",
       "default": "same",
       "min": null,
       "max": null,
-      "meaning": "Model for the revision pass (\"same\" = llm.model)."
+      "meaning": "Revision pass (old flow \"revise\" only, not used by the crew flow). \"same\" = the default model."
     },
     "model_resolver": {
       "type": "text",
       "default": "same",
       "min": null,
       "max": null,
-      "meaning": "Model for the resolver (flow \"resolve\" only; \"same\" = llm.model)."
+      "meaning": "Resolver (old flow \"resolve\" only, not used by the crew flow). \"same\" = the default model."
     },
     "resolve_rounds": {
       "type": "number",

@@ -17,6 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_PATH = os.path.join(HERE, '..', 'standards', 'engine_settings.json')
 
 # (value, minimum, maximum, plain-language meaning). Values = engine v0.9 behaviour, so v1.0 with no file = v0.9.
+MODELS = ('claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5')   # the models an agent may use (priced in standards/llm_prices.json)
+
 SPEC = {
     'ladder': {
         'max_passes_per_rung': (4, 1, 10, 'How many times a rung is re-run while rules still find fixes.'),
@@ -103,7 +105,7 @@ SPEC = {
         'max_qty': (200, 1, 10000, 'An AI-drafted quantity above this is not costed (asked to R&D).'),
     },
     'llm': {
-        'model': ('claude-opus-5-5', None, None, 'Claude model used by the reviser (API model string).'),
+        'model': ('claude-opus-5-5', None, None, 'Default Claude model: every agent set to "same" uses it. Opus 5.5 costs about twice Sonnet 5.5 per token (standards/llm_prices.json).'),
         'max_tokens': (4000, 256, 32000, 'Longest answer the reviser may return.'),
         'timeout_s': (120, 10, 900, 'Seconds to wait for Claude before giving up.'),
         'auto_apply': (False, None, None, 'false = Claude\'s answers are saved as proposals for a person to accept. true = applied (still logged).'),
@@ -120,19 +122,19 @@ SPEC = {
         'crew_turns': (20, 2, 80, 'Crew (flow "crew"): most turns one agent (builder or inspector) may take; each turn is one AI call that may run several tools.'),
         'crew_inspect_rounds': (1, 0, 5, 'Crew: inspector rounds after the builder: it works through what code found wrong (drawn lines no part explains, missing pieces, unsourced sizes) and a change is kept only when the check improves; a round whose fixes are all undone ends the loop. 1 since 17 Dec 2026 (owner: resolve, do not only doubt); it was 0 after NS 3 DRAWER, where it added 2 parts the team does not count.'),
         'crew_inspect_turns': (8, 1, 40, 'Crew: tool turns the inspector may take in one round (each turn re-reads the conversation, so turns are what an agent costs; the builder has crew_turns). 8 since 17 Dec 2026: one DR1 costing with a 20-turn inspector cost about 3 USD.'),
-        'model_builder': ('same', None, None, 'Model for the crew builder ("same" = llm.model).'),
-        'model_inspector': ('same', None, None, 'Model for the crew inspector ("same" = llm.model).'),
+        'model_builder': ('same', None, None, 'Builder agent (crew flow, in use): names and assembles the measured pieces; the largest share of the AI cost. "same" = the default model.'),
+        'model_inspector': ('same', None, None, 'Inspector agent (crew flow, in use): works what the drawing check finds missing. "same" = the default model.'),
         'revise_rounds': (1, 0, 3, 'Revision passes after the draft (each one AI call; a change is kept only when the drawing check improves).'),
         'revise_max_items': (30, 1, 200, 'At most this many mismatches (longest first) go into one revision.'),
         'checklist_min_support': (0.6, 0, 1, 'A part the revision adds from the checklist (part types the patterns have) is kept only when drawn lines carry this share of its outline.'),
         'revise_pictures': (4, 0, 12, 'Pictures of the largest mismatches sent with the revision.'),
         'draft_mode': ('as_drawn', None, None, "What the AI drafter writes: 'as_drawn' (sizes, pieces and parts exactly as drawn; R&D's rules only in code afterwards) or 'costing' (R&D costing sizes with the rulebook's spares, before 11 Dec 2026)."),
         'reviser_on_drafts': (False, None, None, 'Ask the reviser after costing an AI draft (it only suggests; R&D reviews every costing anyway).'),
-        'model_reader': ('same', None, None, 'Model for the reader agents: "same" = llm.model, or a model id such as claude-sonnet-5-5.'),
-        'model_planner': ('same', None, None, 'Model for the planner agent ("same" = llm.model).'),
-        'model_drafter': ('same', None, None, 'Model for the drafter agent ("same" = llm.model).'),
-        'model_revision': ('same', None, None, 'Model for the revision pass ("same" = llm.model).'),
-        'model_resolver': ('same', None, None, 'Model for the resolver (flow "resolve" only; "same" = llm.model).'),
+        'model_reader': ('same', None, None, 'Reader agents (crew flow, in use): read the notes, material and hardware lists, one per sheet. "same" = the default model.'),
+        'model_planner': ('same', None, None, 'Planner agent (crew flow, in use): which group is which view, overall size, key numbers. A Sonnet planner misplaced views in the 10 Dec 2026 trial (D-29). "same" = the default model.'),
+        'model_drafter': ('same', None, None, 'Drafter agent (old flows only, not used by the crew flow). "same" = the default model.'),
+        'model_revision': ('same', None, None, 'Revision pass (old flow "revise" only, not used by the crew flow). "same" = the default model.'),
+        'model_resolver': ('same', None, None, 'Resolver (old flow "resolve" only, not used by the crew flow). "same" = the default model.'),
         'resolve_rounds': (2, 0, 5, 'Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves.'),
     },
     'confidence': {
@@ -174,6 +176,8 @@ def validate(data):
             elif isinstance(d, str):
                 if not isinstance(v, str) or not v.strip(): errs.append(f'"{sec}.{k}" must be text (got {v!r})')
                 elif (sec, k) == ('llm', 'draft_mode') and v not in ('as_drawn', 'costing'): errs.append('"llm.draft_mode" must be as_drawn or costing')
+                elif sec == 'llm' and (k == 'model' or k.startswith('model_')) and v not in MODELS + (() if k == 'model' else ('same',)):
+                    errs.append(f'"llm.{k}" must be one of {", ".join(MODELS + (() if k == "model" else ("same",)))}')
                 elif (sec, k) == ('llm', 'flow') and v not in ('revise', 'resolve', 'crew'): errs.append('"llm.flow" must be revise, resolve or crew')
             elif not isinstance(v, (int, float)) or isinstance(v, bool):
                 errs.append(f'"{sec}.{k}" must be a number (got {v!r})')

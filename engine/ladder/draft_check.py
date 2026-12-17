@@ -29,10 +29,13 @@ def stocked(price_book_path):
         items = json.load(open(price_book_path, encoding='utf-8')).get('items') or {}
     except (OSError, ValueError, TypeError):
         return out
-    for name in items:
+    for name, it in items.items():
         m = re.search(r'T=\s*([\d.]+)', name)
         fam = FAMILY.get(name.split()[0].upper()) if name.split() else None
-        if m and fam: out.setdefault(fam, set()).add(float(m.group(1)))
+        # only a board with a price: a 0 or empty price is 'No Price' in the form and breaks the row (run 40, 17 Dec 2026:
+        # MDF 4 listed at 0, the side skins kept 4 mm, 67 cells #VALUE! up to the selling price)
+        v = it.get('value') if isinstance(it, dict) else it
+        if m and fam and isinstance(v, (int, float)) and v > 0: out.setdefault(fam, set()).add(float(m.group(1)))
     return {k: sorted(v) for k, v in out.items()}
 
 

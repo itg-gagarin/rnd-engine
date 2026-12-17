@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.33, 17 Dec 2026: no more missing price from a 0 price; drawn sizes kept; a model per agent
+- **A board priced 0 in the price list no longer breaks the costing.** The engine picks the nearest thickness that has a price, and a 0 in an uploaded list is treated as "no price" (the form's own price stays). Run 40 had no price because of this.
+- **Sizes the AI read from the drawing are kept:** R&D's buyer-specific drawer rules may only flag them. Drawers whose faces differ by a few mm are one drawer type, so a chest's 4 drawers are no longer costed as 1.
+- **Engine settings > AI agents: choose the model of each agent** (reader, planner, builder, inspector) from a list: same as the default, Opus, Sonnet or Haiku. Each change applies from the next costing.
+
 ## 1.32, 17 Dec 2026: every AI cost visible; cheaper inspector; clearer formula errors
 - **The progress view shows the AI flow as it runs today:** Extract, Reader agents, Planner agent, Measure the drawing, Builder agent, Check & inspector agent, Finishing & R&D's rules, Costing. Each step shows its time and AI cost, and the AI total counts every call. Before, the builder and inspector (most of the cost) were not shown.
 - **The inspector may take at most 8 tool turns** (it had 20, like the builder). This lowers the cost of a costing; the setting is in Engine settings.

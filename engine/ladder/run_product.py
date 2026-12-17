@@ -290,7 +290,8 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         glog, gq = GS.apply(bom, facts, rnd_sizing=J.get('rnd_sizing', True) is not False)   # off: the veneer species only
         S['general_sizes'] = glog
         S['questions'] = (S.get('questions') or []) + gq
-        done('5e R&D general sizes (code)', changes=len(glog))
+        locked = GS.lock_drawn(bom)                       # sizes cited from the drawing: rules may only flag them from here
+        done('5e R&D general sizes (code)', changes=len(glog), locked_from_drawing=locked)
     rungs = [0, 1, 2]
     if not inv and allow_no_dwg:
         rungs = [1, 2]

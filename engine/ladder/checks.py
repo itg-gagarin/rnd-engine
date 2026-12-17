@@ -129,6 +129,18 @@ def r1_drawer(b, ctx):
     wide_at = R.get('drawer_wide_W', 650)
     keepT = lambda p, t: None if p.get('evidence') == 'ML' else t      # a listed thickness (material list) is never overwritten by a rule
     label = L.get('drawer_from') == 'label'
+    # drawers whose faces differ only by a few mm are one type (a chest's 4 faces 230.6 to 238.5 high: 17 Dec 2026, the
+    # rule took the first as a type with n 1 and cut every drawer board's quantity to one drawer's)
+    types = []
+    for d in L['drawers']:
+        t = next((t for t in types if abs(t['face_W'] - d['face_W']) <= 2 and abs(t['face_H'] - d['face_H']) <= R.get('drawer_same_type_mm', 10)), None)
+        if t: t['n'] = t.get('n', 1) + d.get('n', 1)
+        else: types.append(dict(d, n=d.get('n', 1)))
+    tagged = any('dw' in p for p in b['parts'])
+    if len(types) > 1 and not tagged:                # parts not tied to a drawer type: sizes per type cannot be told apart
+        out.append(Finding('N19', 'FLAG', f"{len(types)} drawer types but no drawer part says which type it is: the drawer rules only flag (quantities and sizes kept)", rule='N19', conf='Medium'))
+        return out
+    L = dict(L, drawers=types)
     for k, d in enumerate(L['drawers']):
         n = d.get('n', 1) if len(L['drawers']) > 1 else sum(x.get('n', 1) for x in L['drawers'])
         mine = lambda role: [p for p in parts(b, role) if p.get('dw', 0) == k]

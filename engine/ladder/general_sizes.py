@@ -123,3 +123,26 @@ def apply(bom, facts_text='', rnd_sizing=True):
     new, q = pallet(bom) if rnd_sizing else ([], None)
     if new: log.append(f"S15 pallet skids added: {', '.join(f'{p['qty']} x {p['name']}' for p in new)}"); qs.append(q)
     return log, qs
+
+
+def lock_drawn(bom):
+    """On an AI draft, a size the AI cited from the drawing (a measured piece, a dimension, a measurement or a text) and a
+    quantity whose every copy is drawn are locked: a convention rule may then only FLAG what it would change (A16), as with
+    R&D sizing off (17 Dec 2026: on a 4-drawer chest the nightstand drawer rules rewrote drawn drawer boxes that were
+    closer to R&D, and cut 8 boards to 2). Returns how many fields were locked."""
+    n = 0
+    for p in bom['parts']:
+        if p.get('role') == 'assembly': continue
+        src = p.get('src') if isinstance(p.get('src'), dict) else {}
+        if not isinstance(p.get("locked"), dict): p["locked"] = {}
+        lk = p["locked"]
+        for k in ('T', 'W', 'L'):
+            v = str(src.get(k) or '').strip()
+            if v and v.lower() != 'none' and not v.lower().startswith(('rule', 'carton')) and k not in lk:
+                lk[k] = f'drawn ({v})'; n += 1
+        try: q = int(round(float(p.get('qty') or 0)))
+        except (TypeError, ValueError): q = 0
+        if q and len(p.get('geo') or []) >= q and 'qty' not in lk:
+            lk['qty'] = f'{q} copies drawn'; n += 1
+        if not lk: p.pop('locked', None)
+    return n

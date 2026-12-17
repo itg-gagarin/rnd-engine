@@ -29,7 +29,9 @@ const SECTION: Record<string, string> = {
   llm: 'AI agents', register: 'Lining up the views', reconcile: 'Redraw and reconcile', measure: 'Measure the AI draft', snap: 'Snap to dimensions', conventions: 'Sections and X-boxes',
   hardware: 'Fasteners on the drawing', finishing: 'Finishing', draft_check: 'Draft check', checks: 'Checks', ladder: 'Rule passes', habits: 'Habits', score: 'Comparison scoring', gate: 'Merge gate',
 };
-const CHOICES: Record<string, string[]> = { 'llm.flow': ['crew', 'revise', 'resolve'], 'llm.draft_mode': ['as_drawn', 'costing'], 'llm.effort': ['low', 'medium', 'high', 'xhigh', 'max'], 'llm.simple_effort': ['low', 'medium', 'high', 'xhigh', 'max'] };
+const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+const AGENT_MODELS = Object.fromEntries(['reader', 'planner', 'builder', 'inspector', 'drafter', 'revision', 'resolver'].map((a) => [`llm.model_${a}`, ['same', ...MODELS]]));
+const CHOICES: Record<string, string[]> = { ...AGENT_MODELS, 'llm.model': MODELS, 'llm.flow': ['crew', 'revise', 'resolve'], 'llm.draft_mode': ['as_drawn', 'costing'], 'llm.effort': ['low', 'medium', 'high', 'xhigh', 'max'], 'llm.simple_effort': ['low', 'medium', 'high', 'xhigh', 'max'] };
 const human = (k: string) => k.replace(/_/g, ' ').replace(/\bmm\b/, '(mm)').replace(/\busd\b/, '(USD)').replace(/^./, (c) => c.toUpperCase());
 const plain = (t: string) => t.replace(/\s*\((?:[^()]*?[;,]\s*)?D-\d+[^()]*\)/g, '').replace(/[;,]?\s*\bD-\d+\b/g, '');
 const show = (v: unknown) => (typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));

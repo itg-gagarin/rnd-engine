@@ -87,3 +87,33 @@ class ErrorRoots(unittest.TestCase):
         ws['B45'] = 'panel pintu'; ws['R45'] = '#VALUE!'; ws['AC1'] = '#VALUE!'
         f = os.path.join(tempfile.mkdtemp(), 'm.xlsx'); wb.save(f)
         self.assertEqual(error_roots(f), ["row 45 'panel pintu' (#VALUE! in R45)"])
+
+
+class DrawerTypesAndLocks(unittest.TestCase):
+    """a 4-drawer chest (17 Dec 2026): faces a few mm apart are one drawer type; drawn sizes are kept on an AI draft"""
+    R = dict(drawer_front_minus=15, drawer_height_minus=10, drawer_side_minus_depth=10, drawer_bottom_minus=12, skin_plus=10,
+             drawer_face_T=15, hidden_core_board='m', drawer_corner_klos_per_drawer=8, drawer_klos150_per_drawer=4)
+
+    def chest(self):
+        faces = [231.17, 230.58, 238.51, 233.9]
+        return dict(size=dict(W=1016, D=457, H=1067), layout=dict(top_T=16, feet_H=75, drawers=[dict(face_W=1015, face_H=h, box_depth=350, n=1) for h in faces]),
+                    parts=[part('P30', 'drawer_front', 12.5, 150, 953, [[0, 1, 0, 1, 0, 1]] * 8, 'LACI', mat='l', qty=8)])
+
+    def test_near_identical_faces_are_one_type_and_keep_all_drawers(self):
+        from ladder import checks as CH
+        f = [x for x in CH.r1_drawer(self.chest(), dict(rules=self.R)) if x.code == 'N19' and x.sev == 'FIX']
+        self.assertEqual(f[0].change.get('qty', 8), 8)                          # 4 drawers x front and back: kept, not cut to one drawer's 2
+
+    def test_a_drawn_and_sourced_size_is_kept_and_the_rule_only_flags(self):
+        from ladder import checks as CH
+        b = self.chest(); b['parts'][0]['src'] = dict(T='S94', W='S94', L='D070')
+        self.assertGreater(GS.lock_drawn(b), 0)
+        out = CH.r1_drawer(b, dict(rules=self.R))
+        self.assertEqual([x.code for x in out if x.sev == 'FIX'], [])
+        self.assertTrue(any(x.code == 'A16' for x in out))
+
+    def test_different_drawer_types_without_a_type_on_the_parts_only_flag(self):
+        from ladder import checks as CH
+        b = self.chest(); b['layout']['drawers'] = [dict(face_W=489.5, face_H=175, box_depth=350, n=3), dict(face_W=749.5, face_H=208.5, box_depth=350, n=4)]
+        out = CH.r1_drawer(b, dict(rules=self.R))
+        self.assertEqual([(x.code, x.sev) for x in out if x.code == 'N19'], [('N19', 'FLAG')])

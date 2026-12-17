@@ -6,13 +6,14 @@ import { Bot, Check, Code2, Loader2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { CREW_FLOW, isCrew, keyOf, type Key } from './runSteps';
+export { keyOf, isCrew, CREW_FLOW } from './runSteps';
 
 export interface EngineStep { step: string; status: string; at: string; t?: number; secs?: number; info?: Record<string, unknown> }
 
 /** 75 s -> '1 min 15 s'; under 10 s keeps one decimal. */
 export const fmtSecs = (x: number | null | undefined) => (x == null ? '' : x < 10 ? `${x.toFixed(1)} s` : x < 60 ? `${Math.round(x)} s`
   : `${Math.floor(x / 60)} min ${String(Math.round(x % 60)).padStart(2, '0')} s`);
-type Key = 'extract' | 'readers' | 'planner' | 'drafter' | 'reconcile' | 'rebreakdown' | 'breakdown' | 'costing';
 type State = 'pending' | 'running' | 'done' | 'stopped' | 'failed' | 'skipped';
 
 const STEP: Record<Key, { label: string; sub: string; kind: 'agent' | 'code' }> = {
@@ -24,6 +25,11 @@ const STEP: Record<Key, { label: string; sub: string; kind: 'agent' | 'code' }> 
   rebreakdown: { label: 'Re-breakdown', sub: "the drafter revises with every mismatch (kept only if the drawing check improves), then R&D's rules", kind: 'agent' },
   breakdown: { label: 'Breakdown', sub: "R&D's rules on the parts file", kind: 'code' },
   costing: { label: 'Costing', sub: 'price book, MBF recalculated in LibreOffice', kind: 'code' },
+  // the crew flow (D-44, live since 15 Dec 2026)
+  measure: { label: 'Measure the drawing', sub: 'every cut piece, dimension and text, in product mm', kind: 'code' },
+  builder: { label: 'Builder agent', sub: 'names and assembles the measured pieces; every size cites the drawing', kind: 'agent' },
+  inspect: { label: 'Check & inspector agent', sub: 'redraw over the DWG; the inspector works what is missing (kept only if the check improves)', kind: 'agent' },
+  rules: { label: "Finishing & R&D's rules", sub: "finishing codes, R&D's general sizes, the rules ladder, redraw", kind: 'code' },
 };
 export const AGENT_FLOW: Key[] = ['extract', 'readers', 'planner', 'drafter', 'reconcile', 'rebreakdown', 'costing'];
 const PARTS_FLOW: Key[] = ['extract', 'readers', 'planner', 'drafter', 'breakdown', 'reconcile', 'costing'];
@@ -37,30 +43,21 @@ const WORDS: Record<Key, string[]> = {
   rebreakdown: ["Applying R&D's rules…", 'Adding the spares…', "Checking the buyer's habits…", 'One last look at the drawing…'],
   breakdown: ["Applying R&D's rules…", 'Adding the spares…', "Checking the buyer's habits…"],
   costing: ['Pricing the wood…', 'Recalculating the MBF…', 'Adding finishing and packing…', 'Rounding up the selling price…'],
+  measure: ['Measuring every hatched cut…', 'Reading lengths from the other views…', 'Lining up the views…'],
+  builder: ['Naming the measured pieces…', 'Measuring what was never cut…', 'Citing a source for every size…', 'Counting the copies…'],
+  inspect: ['Laying the parts over the drawing…', 'Working what no part explains…', 'Placing missing copies…', 'Keeping a fix only if it fits…'],
+  rules: ['Setting finishing codes…', "Adding R&D's spares…", 'Running the rules ladder…', 'Redrawing the breakdown…'],
 };
 
-export function keyOf(step: string, agent: boolean): Key | null {
-  if (step.startsWith('5a ')) return 'reconcile';                  // the owner's flow (D-28): redraw + reconcile the draft (code)
-  if (step.startsWith('5b ') || step.startsWith('5c ')) return 'rebreakdown';   // one revision by the drafter, then the draft check (code)
-  if (step.startsWith('0 read') || step.startsWith('1 extract')) return 'extract';
-  if (step.startsWith('2 readers') || (agent && step.startsWith('0b notes'))) return 'readers';
-  if (step.startsWith('3 planner')) return 'planner';
-  if (step.startsWith('4 drafter') || step.startsWith('4b measure')) return 'drafter';
-  if (step.startsWith('5 resolve') || step.startsWith('6 exceptions')) return 'reconcile';
-  if (step.startsWith('1-2')) return agent ? 'rebreakdown' : 'breakdown';
-  if (step.startsWith('3 redraw') || step.startsWith('4 reconcile') || step.startsWith('3-4')) return agent ? 'rebreakdown' : 'reconcile';
-  if (step.startsWith('5 cost') || step.startsWith('5 reviser')) return 'costing';
-  return null;
-}
 
-export function stepStates(events: EngineStep[], runStatus: string, agent: boolean) {
-  const flow = agent ? AGENT_FLOW : PARTS_FLOW;
+export function stepStates(events: EngineStep[], runStatus: string, agent: boolean, crew = false) {
+  const flow = agent ? (crew ? CREW_FLOW : AGENT_FLOW) : PARTS_FLOW;
   const st: Record<string, State> = Object.fromEntries(flow.map((k) => [k, 'pending']));
   const at: Record<string, string> = {};
   const secs: Record<string, number> = {};     // seconds each flow step took (engine steps that share a flow step add up)
   const since: Record<string, number> = {};    // when a running step started (epoch s), for a live timer
   for (const e of events) {
-    const k = keyOf(e.step, agent); if (!k) continue;
+    const k = keyOf(e.step, agent, crew); if (!k) continue;
     const s = e.status as State;
     if (s === 'stopped' || (s as string) === 'paused') st[k] = 'stopped';
     else if (s === 'running' && st[k] !== 'stopped') st[k] = 'running';
@@ -84,14 +81,16 @@ export function RunProgress({ events, runStatus, agent, startedAt, note, calls, 
   events: EngineStep[]; runStatus: string; agent: boolean; startedAt?: string | null; note?: string | null; pausing?: boolean;
   calls?: { stage: string; cost_usd: number | null }[];   // AI calls so far: each one is written the moment it finishes
 }) {
+  const crew = useMemo(() => agent && isCrew([...events.map((e) => e.step), ...(calls || []).map((c) => c.stage || '')]), [events, calls, agent]);
   const spend = useMemo(() => {
     const m: Record<string, number> = {};
-    for (const c of calls || []) { const k = keyOf(c.stage || '', agent); if (k) m[k] = (m[k] || 0) + (c.cost_usd || 0); }
+    for (const c of calls || []) { const k = keyOf(c.stage || '', agent, crew); if (k) m[k] = (m[k] || 0) + (c.cost_usd || 0); }
     return m;
-  }, [calls, agent]);
-  const spendTotal = Object.values(spend).reduce((n, x) => n + x, 0);
+  }, [calls, agent, crew]);
+  // the total counts EVERY AI call, matched to a step or not (17 Dec 2026: the builder and inspector were left out: 0.63 shown, ~3 spent)
+  const spendTotal = (calls || []).reduce((n, c) => n + (c.cost_usd || 0), 0);
   const active = runStatus === 'queued' || runStatus === 'running';
-  const { flow, st, at, secs, since } = useMemo(() => stepStates(events, runStatus, agent), [events, runStatus, agent]);
+  const { flow, st, at, secs, since } = useMemo(() => stepStates(events, runStatus, agent, crew), [events, runStatus, agent, crew]);
   const counted = flow.filter((k) => st[k] !== 'skipped');
   const doneN = counted.filter((k) => st[k] === 'done').length + 0.5 * counted.filter((k) => st[k] === 'running').length;
   const pct = runStatus === 'done' ? 100 : Math.round((100 * doneN) / Math.max(1, counted.length));

@@ -234,7 +234,7 @@ def inspect(board, geo, bom, v, gw, dwg_sha, rnd):
         return board.run_tool(name, inp)
 
     a = gw.agent('inspector', q, key_inputs=dict(dwg=dwg_sha, parts=_sha(bom['parts']), round=rnd), tools=READ_TOOLS + [finish], run_tool=run_tool,
-                 finish='submit_fixes', stage=f'5 inspector round {rnd} (crew)', max_turns=int(ST.get('llm', 'crew_turns')))
+                 finish='submit_fixes', stage=f'5 inspector round {rnd} (crew)', max_turns=int(ST.get('llm', 'crew_inspect_turns')))
     log = dict(round=rnd, status=a.status, note=a.note, proposed=0, kept=0, undone=0, questions=[], before=v['n'])
     if not a.ok: return bom, v, log
     log['questions'] = a.data.get('questions', [])

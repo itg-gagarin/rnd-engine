@@ -457,6 +457,8 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     errors_at = {t: (e.get('locations') or [])[:8] for t, e in (rc.get('error_summary') or {}).items()}
     if rc.get('total_errors'):                             # where the MBF went wrong, so a person (or the maintainer) can look
         where = '; '.join(f"{t} at {', '.join(map(str, locs))}" for t, locs in errors_at.items())
+        roots = error_roots(xl)                            # the first broken lines and prices: where the totals' errors come from
+        if roots: where = 'first: ' + '; '.join(roots[:6]) + ' | totals: ' + where
         flags.append(dict(code='M1', sev='FLAG', part='', rule='MBF recalculation', conf='High', change={},
                           msg=f"The MBF has {rc['total_errors']} formula errors ({where}): prices that depend on them are not reliable"))
     done('5 cost', recalc=rc.get('status'), formula_errors=rc.get('total_errors'), errors_at=errors_at, totals=totals, flags=len(flags), rule_changes=len(log_all))
@@ -496,6 +498,29 @@ def _pname(b, pid):
 
 TOT = dict(dm='W278', price='W283', added='W284', selling='W288', fx='W276')
 TOT_KEY = dict(dm='total_dm', price='price', added='added', selling='selling', fx='fx')   # the summary label each total is read from
+
+
+def error_roots(xlsx):
+    """Where an MBF's formula errors start (17 Dec 2026: the message listed AC1, AD1, AT3: the totals at the top of the form,
+    not the cause): errors on the part, veneer and hardware lines (rows 18-263, with the line's name) and in the price
+    sheets, in sheet order. [] when the file cannot be read."""
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(xlsx, data_only=True)
+    except Exception:
+        return []
+    bad = lambda v: isinstance(v, str) and v.startswith('#') and v[1:4] in ('VAL', 'N/A', 'REF', 'DIV', 'NAM', 'NUM')
+    out = []
+    if 'Tgl - Ket' in wb.sheetnames:
+        ws = wb['Tgl - Ket']
+        for r in range(18, 264):
+            cells = [c.coordinate for c in ws[r][:30] if bad(c.value)]
+            if cells: out.append(f"row {r} '{ws[f'B{r}'].value or ''}' ({ws[cells[0]].value} in {', '.join(cells[:3])})")
+    for name in ('Matrix Price', 'Master Harga', 'Database'):
+        if name in wb.sheetnames:
+            cells = [c for row in wb[name].iter_rows() for c in row if bad(c.value)]
+            if cells: out.append(f"{name} {', '.join(c.coordinate for c in cells[:4])} ({cells[0].value})")
+    return out
 
 
 def drawn_size(p):

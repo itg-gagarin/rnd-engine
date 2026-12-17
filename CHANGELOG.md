@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.32, 17 Dec 2026: every AI cost visible; cheaper inspector; clearer formula errors
+- **The progress view shows the AI flow as it runs today:** Extract, Reader agents, Planner agent, Measure the drawing, Builder agent, Check & inspector agent, Finishing & R&D's rules, Costing. Each step shows its time and AI cost, and the AI total counts every call. Before, the builder and inspector (most of the cost) were not shown.
+- **The inspector may take at most 8 tool turns** (it had 20, like the builder). This lowers the cost of a costing; the setting is in Engine settings.
+- **When the MBF has formula errors, the message names the first broken line or price cell,** not the totals at the top of the form.
+
 ## 1.31, 17 Dec 2026: strict confidence, the AI resolves what it missed, materials by name
 - **Confidence "high" now means certain:** the part is on drawn lines in two views, every piece is drawn, every size has a source on the drawing and nothing is open for R&D. Otherwise it is "medium", and hovering it says which check failed. This applies to new costings.
 - **After drafting, the AI inspector now runs once by default** and works through what the drawing check found: drawn lines no part explains, pieces missing from the redraw, sizes without a source. A change is kept only when the check improves. Each costing spends a little more on AI.

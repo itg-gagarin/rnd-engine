@@ -77,3 +77,13 @@ class SwitchedOff(unittest.TestCase):
         log, qs = GS.apply(b, rnd_sizing=False)
         self.assertEqual((b['parts'][0]['W'], b['parts'][0]['L']), (524, 641)); self.assertEqual(len(b['parts']), 1)
         self.assertEqual(b['veneer_codes']['face'], 56); self.assertEqual(qs, [])
+
+
+class ErrorRoots(unittest.TestCase):
+    def test_the_first_broken_line_is_named_not_the_totals(self):
+        import openpyxl, tempfile
+        from ladder.run_product import error_roots
+        wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Tgl - Ket'
+        ws['B45'] = 'panel pintu'; ws['R45'] = '#VALUE!'; ws['AC1'] = '#VALUE!'
+        f = os.path.join(tempfile.mkdtemp(), 'm.xlsx'); wb.save(f)
+        self.assertEqual(error_roots(f), ["row 45 'panel pintu' (#VALUE! in R45)"])

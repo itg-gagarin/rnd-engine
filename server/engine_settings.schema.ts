@@ -569,6 +569,13 @@ const schema = {
       "max": 5,
       "meaning": "Crew: inspector rounds after the builder: it works through what code found wrong (drawn lines no part explains, missing pieces, unsourced sizes) and a change is kept only when the check improves; a round whose fixes are all undone ends the loop. 1 since 17 Dec 2026 (owner: resolve, do not only doubt); it was 0 after NS 3 DRAWER, where it added 2 parts the team does not count."
     },
+    "crew_inspect_turns": {
+      "type": "number",
+      "default": 8,
+      "min": 1,
+      "max": 40,
+      "meaning": "Crew: tool turns the inspector may take in one round (each turn re-reads the conversation, so turns are what an agent costs; the builder has crew_turns). 8 since 17 Dec 2026: one DR1 costing with a 20-turn inspector cost about 3 USD."
+    },
     "model_builder": {
       "type": "text",
       "default": "same",

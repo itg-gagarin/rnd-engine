@@ -22,6 +22,18 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(sorted(round(x['box'][1]) for x in views), [0, 300])
         self.assertEqual(sum(1 for x in s if x.get('split_from')), 1)
 
+    def test_views_joined_by_shorter_lines_across_empty_paper_are_split(self):
+        """the 4-door console (17 Dec 2026): a centre line through the plan and front views and a floor line out to the side
+        view, both shorter than 90 % of the sheet, had made the whole sheet one group"""
+        segs = view(0, 0, 1000, 400, 60) + view(0, 500, 1000, 300) + view(1150, 0, 400, 400)
+        segs += [((500, -150), (500, 950)), ((0, 0), (1200, 0))]           # centre line; floor line out to the side view
+        g = E.groups_of(segs, cell=4)
+        self.assertEqual(len(g), 1)
+        s = E.split_merged(segs, g, cell=4)
+        views = sorted((round(x['box'][0]), round(x['box'][1])) for x in s if not x.get('split_from'))
+        self.assertEqual(views, [(0, 0), (0, 500), (1150, 0)])
+        self.assertEqual(sum(len(x['seg_idx']) for x in s), len(segs))      # no line is lost
+
     def test_a_single_view_is_never_cut_along_its_own_outline(self):
         segs = view(0, 0, 600, 400)
         g = E.groups_of(segs, cell=4)

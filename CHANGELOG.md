@@ -1,6 +1,10 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.25, 17 Dec 2026: drawings with joined views; tidier drop screen
+- **A drawing whose views are joined by a centre line or a floor line is now read view by view.** Before, such a sheet (the 4-door console) was read as one big view, so the agents could not separate front, plan and side; that costing scored 12 % against the drawing. DR1's front view and underside view are also separated now. A new costing is needed to see the effect.
+- **The drop screen no longer asks for a supplier** (it is set on the product's details); the costing name and the R&D sizing switch sit on one row.
+
 ## 1.24, 16 Dec 2026: Rule review
 - **Engine settings > Rule review** lists the 10 rules that change numbers on every product, with what each does and a recommendation, and an **In use** box per rule. Untick one to switch it off: it then only flags what it would have changed (saved at once, regression check after).
 - **A15 (remove or merge parts) is marked "review"**: it is applied to every product, but the rulebook rates the R&D practice it rests on (N24, N25) as seen on one buyer only. Nothing is switched off until the owner decides.

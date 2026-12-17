@@ -101,7 +101,6 @@ export function StudioHome({ me }: { me: Me }) {
   const [recent, setRecent] = useState<Recent[]>([]);
   const [spend, setSpend] = useState<Spend | null>(null);
   const [pv, setPv] = useState<Preview | null>(null);
-  const [sup, setSup] = useState('none');
   const [rndSizing, setRndSizing] = useState(true);   // the owner's switch: R&D's sizing rules, or the sizes as read from the drawing
   const [compares, setCompares] = useState<{ part_score: number | null; status: string }[]>([]);
   const dwgName = files.find((f) => f.kind === 'dwg')?.file.name;
@@ -137,7 +136,7 @@ export function StudioHome({ me }: { me: Me }) {
     try {
       const dwg = files.find((f) => f.kind === 'dwg')!;
       setBusy('Creating the costing…');
-      const { product } = await api<{ product: { id: number } }>('/studio/start', { method: 'POST', body: { file_name: dwg.file.name, buyer_table: 'none', price_book: 'none', supplier: sup, rnd_sizing: rndSizing } });
+      const { product } = await api<{ product: { id: number } }>('/studio/start', { method: 'POST', body: { file_name: dwg.file.name, buyer_table: 'none', price_book: 'none', rnd_sizing: rndSizing } });
       for (const f of files.filter((x) => x.kind !== 'skip')) {
         await uploadFile(product.id, f.kind, f.file, (share) => setBusy(`Uploading ${f.file.name} ${Math.round(share * 100)}%`));
       }
@@ -201,18 +200,13 @@ export function StudioHome({ me }: { me: Me }) {
                 </label>
                 {files.length > 0 && <p className={cn('!m-0 text-sm', p.ok ? 'text-muted-foreground' : 'text-destructive')}>{busy || p.text}</p>}
                 {pv && (
-                  <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-                    <div className="grid gap-1 text-xs text-muted-foreground sm:col-span-2">Named<span className="truncate text-sm font-medium text-foreground">{pv.name}</span>
-                      <span>One general costing standard; prices and the exchange rate from Master data.</span></div>
-                    <div className="grid min-w-0 gap-1 text-xs text-muted-foreground">Supplier
-                      <Select value={sup} onValueChange={setSup}><SelectTrigger className="w-full min-w-0 [&>span]:truncate"><SelectValue /></SelectTrigger>
-                        <SelectContent><SelectItem value="none">None</SelectItem>
-                          {(pv.suppliers || []).map((x) => <SelectItem key={x.code || x.name} value={x.code || x.name}>{x.code ? `${x.code} · ${x.name}` : x.name}</SelectItem>)}</SelectContent></Select>
-                      {!(pv.suppliers || []).length && <span>No supplier list yet: upload the supplier list on the Master data page.</span>}</div>
-                    <label className="!flex !cursor-pointer items-start gap-3 rounded-xl border border-border p-3 !text-sm !text-foreground">
+                  /* one row: the name the costing gets, and the sizing switch (owner 17 Dec 2026: no supplier on the drop screen) */
+                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3">
+                    <div className="grid min-w-0 flex-1 gap-0.5 text-xs text-muted-foreground">Costing name
+                      <span className="truncate text-sm font-medium text-foreground">{pv.name}</span></div>
+                    <label className="!flex shrink-0 !cursor-pointer items-center gap-3 !text-sm !text-foreground">
+                      <span className="text-right"><b>R&amp;D sizing rules</b><br /><span className="text-xs text-muted-foreground">{rndSizing ? "R&D's sizes" : 'sizes exactly as drawn'}</span></span>
                       <Switch checked={rndSizing} onChange={setRndSizing} />
-                      <span><b>R&amp;D sizing rules</b> {rndSizing ? 'on' : 'off'}<br /><span className="text-xs text-muted-foreground">{rndSizing
-                        ? "R&D's sizes" : 'sizes exactly as drawn'}</span></span>
                     </label>
                   </div>
                 )}

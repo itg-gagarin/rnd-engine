@@ -64,6 +64,14 @@ def groups_of(segs, cell=None):
 
 
 SPLIT_LONG = 0.9        # a line at least this share of the group's size may be a center line or a border
+BRIDGE_MIN = 0.05       # a line at least this share of the group's size may run between views (a centre or floor line) ...
+BRIDGE_GAP = 0.02       # ... when it crosses empty paper this long (share of the group's size, at least BRIDGE_GAP_MIN)
+BRIDGE_GAP_MIN = 40.0   # drawing units: views drawn at 1:1 in mm sit 50-200 apart; a view's own lines have neighbours closer than this
+BRIDGE_GROUP = 0.5      # only groups at least this share of the sheet's biggest group are looked at for lines between views
+                        # (several views joined are always the biggest; a broken-out leg detail has a real gap of its own)
+BRIDGE_NEAR = 10.0      # drawing units: another line this close to a point of the line means the point is inside a view
+SPLIT_PAD = 0.02        # a set-aside line goes back to the view whose box (padded by this share of the group's size) holds it
+SPLIT_DEPTH = 3         # the pieces of a split are looked at again
 SPLIT_MIN_LINES = 30    # a piece needs this many lines to count as a view
 SPLIT_MAX_PIECE = 0.75  # ... and the biggest piece must be at most this share of the group's size
 
@@ -73,25 +81,94 @@ def _box(segs, idx):
     return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
 
 
-def split_merged(segs, groups, cell=None):
-    """Split groups that are several views joined by a center line or a border (see the module notes)."""
+def _bridges(segs, idx, size):
+    """the long lines of a group that cross empty paper: somewhere along them, over BRIDGE_GAP of the group's size, no other
+    line comes within BRIDGE_NEAR (the gap between two views). A view's outline or hidden line always has a neighbour close by
+    (the other face of the same board), so it never qualifies (a 4-door console, 17 Dec 2026)."""
+    ln = lambda i: math.hypot(segs[i][1][0] - segs[i][0][0], segs[i][1][1] - segs[i][0][1])
+    cand = [i for i in idx if ln(i) >= BRIDGE_MIN * size]
+    if not cand: return []
+    r = BRIDGE_NEAR
+    grid = {}
+    def cells(i):                                       # the cells a segment passes through (sampled every r / 2)
+        (x0, y0), (x1, y1) = segs[i]; n = max(1, int(ln(i) / (r / 2)))
+        return {(int((x0 + (x1 - x0) * k / n) // r), int((y0 + (y1 - y0) * k / n) // r)) for k in range(n + 1)}
+    own = {}
+    for i in idx:
+        cs = cells(i)
+        if i in cand: own[i] = cs
+        for cxy in cs: grid[cxy] = grid.get(cxy, 0) + 1
+    gap = max(BRIDGE_GAP * size, BRIDGE_GAP_MIN)
+    out = []
+    for i in cand:
+        (x0, y0), (x1, y1) = segs[i]; n = max(1, int(ln(i) / (r / 2))); step = ln(i) / n
+        run = best = 0.0
+        for k in range(n + 1):
+            cx, cy = int((x0 + (x1 - x0) * k / n) // r), int((y0 + (y1 - y0) * k / n) // r)
+            busy = any(grid.get((cx + dx, cy + dy), 0) - (1 if (cx + dx, cy + dy) in own[i] else 0) > 0 for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+            run = 0.0 if busy else run + step
+            best = max(best, run)
+        if best >= gap: out.append(i)
+    return out
+
+
+def _split_once(segs, g, c, floor):
+    """one group -> (its pieces, the lines between views as one group), or None when it is one view"""
+    b = g['box']; size = max(b[2] - b[0], b[3] - b[1])
+    ln = lambda i: math.hypot(segs[i][1][0] - segs[i][0][0], segs[i][1][1] - segs[i][0][1])
+    long_ = set(i for i in g['seg_idx'] if ln(i) >= SPLIT_LONG * size)
+    gap = set(_bridges(segs, g['seg_idx'], size) if size >= floor else []) - long_
+    aside = sorted(long_ | gap)
+    taken = set(aside)
+    rest = [i for i in g['seg_idx'] if i not in taken]
+    if not aside or len(rest) < 2 * SPLIT_MIN_LINES: return None
+    sub = groups_of([segs[i] for i in rest], cell=c)
+    pieces = [dict(seg_idx=[rest[j] for j in s['seg_idx']]) for s in sub]
+    for q in pieces: q['box'] = _box(segs, q['seg_idx'])
+    views = [q for q in pieces if len(q['seg_idx']) >= SPLIT_MIN_LINES]
+    biggest = max((max(q['box'][2] - q['box'][0], q['box'][3] - q['box'][1]) for q in views), default=size)
+    if len(views) < 2 or biggest > SPLIT_MAX_PIECE * size: return None
+    pad = SPLIT_PAD * size
+    inside = lambda bx, q: q['box'][0] - pad <= bx[0] and q['box'][1] - pad <= bx[1] and bx[2] <= q['box'][2] + pad and bx[3] <= q['box'][3] + pad
+    area = lambda q: (q['box'][2] - q['box'][0]) * (q['box'][3] - q['box'][1])
+    for p in (sorted(pieces, key=area) if gap else []):                # a small piece inside a real view's box (a hinge, a knob) goes back into it;
+                                                      # a frame round a view has few lines and never takes the view in
+                                                      # (only after a split on lines across empty paper: the older split stays as it was)
+        home = next((q for q in sorted(pieces, key=area) if q is not p and len(q['seg_idx']) >= max(SPLIT_MIN_LINES, 4 * len(p['seg_idx'])) and area(q) > area(p)
+                     and inside(p['box'], q)), None)
+        if home: home['seg_idx'] += p['seg_idx']; p['seg_idx'] = []
+    pieces = [q for q in pieces if q['seg_idx']]
+    views = [q for q in pieces if len(q['seg_idx']) >= SPLIT_MIN_LINES]
+    bridges = []
+    for i in aside:                                   # a set-aside line inside one view's box is that view's own: it goes back
+        sb = _box(segs, [i])
+        home = next((q for q in sorted(views, key=area) if inside(sb, q)), None)
+        if home: home['seg_idx'].append(i)
+        else: bridges.append(i)
+    for q in pieces: q['seg_idx'].sort(); q['box'] = _box(segs, q['seg_idx'])
+    return pieces, ([dict(seg_idx=sorted(bridges), box=_box(segs, bridges), split_from=True)] if bridges else [])
+
+
+def split_merged(segs, groups, cell=None, depth=0, floor=None):
+    """Split groups that are several views joined by center lines, a floor line or a border (see the module notes). Set aside:
+    the lines at least 90 % of the group's size, and the long lines that cross empty paper between views. When the rest falls
+    apart into at least two real views, the biggest at most 75 % of the group, the group is split: a set-aside line inside one
+    view's box goes back to that view, the others are a group of their own, and the pieces are looked at again (the
+    4-door console, 17 Dec 2026: a centre line through three views and a floor line to the side view had made the
+    whole sheet one group)."""
     c = cell or _cell_size(segs)[0]
+    if floor is None:
+        floor = BRIDGE_GROUP * max((max(g['box'][2] - g['box'][0], g['box'][3] - g['box'][1]) for g in groups), default=0)
     out = []
     for g in groups:
-        b = g['box']; size = max(b[2] - b[0], b[3] - b[1])
-        ln = lambda i: math.hypot(segs[i][1][0] - segs[i][0][0], segs[i][1][1] - segs[i][0][1])
-        long_ = [i for i in g['seg_idx'] if ln(i) >= SPLIT_LONG * size]
-        rest = [i for i in g['seg_idx'] if ln(i) < SPLIT_LONG * size]
-        if not long_ or len(rest) < 2 * SPLIT_MIN_LINES:
+        size = max(g['box'][2] - g['box'][0], g['box'][3] - g['box'][1])
+        # a piece of a split is looked at again only when it is still big enough to hold several views
+        look = len(g['seg_idx']) >= 2 * SPLIT_MIN_LINES and (depth == 0 or (depth <= SPLIT_DEPTH and size >= floor))
+        r = _split_once(segs, g, c, floor) if look else None
+        if not r:
             out.append(g); continue
-        sub = groups_of([segs[i] for i in rest], cell=c)
-        pieces = [dict(seg_idx=[rest[j] for j in s['seg_idx']]) for s in sub]
-        for q in pieces: q['box'] = _box(segs, q['seg_idx'])
-        views = [q for q in pieces if len(q['seg_idx']) >= SPLIT_MIN_LINES]
-        biggest = max((max(q['box'][2] - q['box'][0], q['box'][3] - q['box'][1]) for q in views), default=size)
-        if len(views) < 2 or biggest > SPLIT_MAX_PIECE * size:
-            out.append(g); continue
-        out += pieces + [dict(seg_idx=sorted(long_), box=_box(segs, long_), split_from=True)]
+        pieces, bridges = r
+        out += split_merged(segs, pieces, c, depth + 1, floor) + bridges
     out.sort(key=lambda g: (-g['box'][3], g['box'][0]))
     return out
 

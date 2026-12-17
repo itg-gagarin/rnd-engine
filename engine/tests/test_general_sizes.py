@@ -117,3 +117,15 @@ class DrawerTypesAndLocks(unittest.TestCase):
         b = self.chest(); b['layout']['drawers'] = [dict(face_W=489.5, face_H=175, box_depth=350, n=3), dict(face_W=749.5, face_H=208.5, box_depth=350, n=4)]
         out = CH.r1_drawer(b, dict(rules=self.R))
         self.assertEqual([(x.code, x.sev) for x in out if x.code == 'N19'], [('N19', 'FLAG')])
+
+
+class FinishingSystem(unittest.TestCase):
+    def test_the_list_matches_the_form_and_free_text_falls_back_with_a_question(self):
+        import openpyxl
+        from ladder import finish as FIN
+        here = os.path.join(os.path.dirname(__file__), '..', 'templates', 'MBF_rev30-10-26.xlsx')
+        ws = openpyxl.load_workbook(here, data_only=True)['Database']
+        self.assertEqual(tuple(ws.cell(r, 5).value for r in range(5, 13)), FIN.SYSTEMS)
+        b = dict(finishing_system='Low step finish to match the case (N145)', parts=[])   # a chest, 17 Dec 2026: 72 #N/A cells
+        q = FIN.assign(b)
+        self.assertIn(b['finishing_system'], FIN.SYSTEMS); self.assertTrue(any('not a finishing system' in x for x in q))

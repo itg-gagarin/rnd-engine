@@ -22,6 +22,10 @@ BACK = ('back', 'belakang')
 BASE = ('base', 'dasar', 'bottom', 'dust')
 
 
+# the finishing systems the MBF form prices (rev 30-10-26, sheet Database E5:E12)
+SYSTEMS = ('ME', 'NC Solid High', 'NC Solid Low', 'NC Stn 3-Stp High', 'NC Stn 3-Stp Low', 'NC Stn 4-Stp High', 'NC Stn 4-Stp Low', 'Solid lead content')
+
+
 def _F():
     return {k: ST.get('finishing', k) for k in ('system', 'visible_code', 'inner_code', 'base_code')}
 
@@ -55,6 +59,13 @@ def assign(bom):
     if not bom.get('finishing_system'):
         bom['finishing_system'] = F['system']
         questions.append(f"No finishing system on the drawing: costed as '{F['system']}' (general default). R&D: confirm the buyer's system.")
+    elif bom['finishing_system'] not in SYSTEMS:      # the form prices only its own systems: any other text breaks every
+        said = bom['finishing_system']                # finishing line (#N/A) and the totals (17 Dec 2026: 'Low step finish ...')
+        near = next((x for x in SYSTEMS if x.lower() == str(said).strip().lower()), None)
+        bom['finishing_system'] = near or F['system']
+        if not near:
+            questions.append(f"The drawing's finish '{str(said)[:80]}' is not a finishing system of the MBF form ({', '.join(SYSTEMS)}): costed as "
+                             f"'{F['system']}' (general default). R&D: which system is it?")
     parts = bom.get('parts', [])
     for head in [p for p in parts if p.get('role') == 'assembly']:
         key = head.get('asm') or head.get('name')

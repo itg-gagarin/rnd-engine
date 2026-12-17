@@ -1,6 +1,9 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.35, 17 Dec 2026: no missing price from an unknown finish
+- **A finish written in the drawing's own words no longer breaks the costing.** The engine uses one of the MBF form's finishing systems; when the drawing names something else, it uses the general default and asks R&D which system it is. Run 42 had no price because of this.
+
 ## 1.34, 17 Dec 2026: comparison runs open again; run time on the dashboard
 - **Opening a comparison run (for example run 41) no longer shows "This page could not be shown".** A comparison with R&D is stored as a run of its own, which is why run 41 exists next to costing run 40.
 - **The product dashboard's costings table shows how long each run took** ("Took").

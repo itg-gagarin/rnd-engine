@@ -195,3 +195,118 @@ Sections 9 and 10 above stay as written (the gateway and the first multi-agent r
 crew: code measures the drawing's cut pieces, a tool-using builder agent writes the breakdown with a source for every size,
 code checks the sources and the spend (2.40 USD cap). Step-by-step before / after, settings, cost and measured accuracy:
 `docs/ARCHITECTURE_BEFORE_AFTER.md`. Measurements: `docs/APPROACH_90.md` sections 0c and 0d. Code: `engine/ladder/crew/`.
+
+
+## 12. Prove every size (proposed, 17 Dec 2026; tested offline on 4 drawings with this session as the AI, not in the platform)
+Owner's aim: the breakdown 1:1 with the drawing first (parts, sizes, quantities), then about 85 % against R&D. The crew (section
+11) cannot show 1:1: its "vs drawing" score measures coverage (lines explained, parts on lines), so a part on the wrong lines
+still scores, and a size the AI cited is not checked against the edges it should measure. This approach makes the drawing prove
+each size, and gives the AI only what the drawing does not prove.
+
+![Prove every size: flow](engine/img/prove_every_size_flow.png)
+
+```mermaid
+flowchart TD
+  A["DWG uploaded"] --> B["1. Extract (code, free)<br/>lines, hatches, texts, dimensions with their two end points"]
+  B --> C["2. Readers (AI, small)<br/>notes, material list, finish"]
+  B --> D["3. Planner (AI, small)<br/>which group is which view"]
+  C --> E
+  D --> E["4. Measure (code, free)<br/>cut pieces from hatches and outlines"]
+  E --> F["5. Builder (AI, main cost)<br/>groups pieces into parts, names, materials, quantities<br/>sizes only by pointing at a piece or a dimension"]
+  F --> G["6. Snap (code, free)<br/>move each assembly copy up to 12 mm onto the drawn lines<br/>never loses a proven size, never leaves the product"]
+  G --> H{"7. Prove every size (code, free)"}
+  H -->|"dimension lands on both edges<br/>or edges on a dimension's reference lines"| P1["proven: dimension"]
+  H -->|"edges on lines in 2 views,<br/>a line drawn edge to edge,<br/>or its own closed outline"| P2["proven: drawn"]
+  H -->|"a longer dimension covers it<br/>by a joint's width"| J["jointed? (work item)"]
+  H -->|"one view only / nothing"| W["weak or unproven (work item)"]
+  J --> I
+  W --> I["8. Inspector (AI, residue only)<br/>gets the work list with small line lists and crops;<br/>reads labels, joints, repeated drawers, second views"]
+  I -->|"settled with evidence"| P3["proven: read"]
+  I -->|"drawing does not say"| Q["question for R&D<br/>(never a guess)"]
+  P1 --> K
+  P2 --> K
+  P3 --> K
+  Q --> K["9. Score: share of sizes and quantities proven 1:1<br/>+ drawn lines no part explains (missing parts)"]
+  K --> L["10. Costing as drawn (code)<br/>optional: R&D general allowances, switch"]
+  L --> M["11. Compare with R&D (code, no AI)"]
+  classDef code fill:#e8f3ec,stroke:#3f8f5e;
+  classDef ai fill:#fdf3e1,stroke:#d09a2c;
+  classDef out fill:#f3f0fa,stroke:#6b5aa6;
+  class B,E,G,H,L,M code;
+  class C,D,F,I ai;
+  class P1,P2,P3,Q,K,J,W out;
+```
+
+### 12.1 What changes against the crew
+| | Crew today (section 11) | Prove every size |
+|---|---|---|
+| Who sets a size | the builder AI types it and cites a source | the builder points at a piece or a dimension; code computes the number |
+| How a size is checked | the cited source exists; "vs drawing" coverage | per size: a dimension's two end points land on the part's two edges (or its reference lines pass through them), or the edges are drawn in 2 views, or a line is drawn edge to edge, or the part's own outline is drawn closed |
+| Misplaced parts | look like wrong sizes; the inspector edits them | code moves each assembly copy up to 12 mm onto the lines (never losing a proven size, never leaving the product) |
+| Joints (dovetail, tenon, groove) | not seen: the visible part is costed | a longer dimension covering the part by a joint's width flags "jointed?" for the inspector |
+| What the inspector gets | the whole draft and all issues | only the sizes and quantities the code could not prove, with small line lists and crops |
+| What is left | medium / low confidence | a question for R&D, never a guess |
+| Score | vs drawing (coverage) | share of sizes and quantities proven 1:1, plus drawn lines no part explains (missing parts) |
+
+### 12.2 Results of the offline walkthrough (4 saved AI drafts, no API key, all in-sample)
+Share of part sizes settled 1:1 with the drawing (proven by code, or settled by reading with the evidence written down):
+
+| Drawing | Sizes | Old check (one view counted) | Code proof after snapping | + read by the AI | Left as questions | Quantities open |
+|---|---|---|---|---|---|---|
+| Console | 69 | 57 % strongly proven | 94 % | 97 % (2 fixes made by reading) | 2 | 0 |
+| NI2 | 90 | 72 % | 96 % | 98 % | 2 | 0 |
+| DR1 | 177 | 40 % | 84 % | 90 % | 18 | 8 of 19 parts short of copies (11 settled: repeated drawers, back feet) |
+| NI1 | 120 | 54 % | 72 % | 77 % | 19 (+9 with no view: the drawing has no view of the top from above) | 0 |
+
+Found on the way: two real AI size errors (a divider's vertical strips drawn full height instead of between the horizontal
+strips; side-panel strips drafted narrower than the side detail dimensions them), one side panel placed 9.5 mm too high (sizes
+right, placement wrong: code snapping fixes it), and the reason for R&D's red mark on a dresser's drawer sides: the box is
+dimensioned ("drawer box") but which board runs through the dovetail is not drawn, so it is a question, not a reading error.
+Where a longer dimension covered a part (5 cases on the console and NI2), R&D's length matched that dimension 4 times: the
+drawing states the cut length, so using it is still 1:1, not an R&D rule (medium confidence, 5 cases).
+
+Not proven yet: 100 % on every drawing. DR1 and NI1 keep 18-28 open sizes each, mostly hidden strips seen in one view only and a
+top with no view from above. Quantity cannot be proven by counting outlines (in a dense drawing a thin strip's size matches dozens
+of unrelated outlines); it needs reading (repeated drawers x per-drawer count).
+
+### 12.3 Advantages, disadvantages, trade-offs
+- Advantages: every drawing checks itself, so 1:1 is measured on any drawing, blind, without an R&D sheet; the AI cannot place a
+  wrong number silently (an unproven size is a visible work item); the free code steps fix most placement errors; the AI works on
+  the residue only, so the cost falls as the code gets better; the yardstick is model-neutral, so other models can be compared fairly.
+- Disadvantages: a proven size can still belong to a wrongly identified part, and a part missing altogether shows only as
+  unexplained lines; rules can be fooled (the closed-outline rule alone accepted a jointed drawer side, which the joint check now
+  catches); drawings without a view cap the score and R&D gets more questions; quantities still need reading; the proof is slow on
+  dense drawings in plain Python (minutes on DR1) until it is optimised.
+- Trade-offs: stricter proof means fewer silent errors but more questions for R&D; a larger snap reach fixes more misplacement
+  but can align to the wrong lines (layers of equal thickness repeat: the smallest fitting move wins); sizes as drawn agree 2-9
+  points less with R&D than with R&D's general allowances (D-60), which stays a switch; the thresholds (1 mm, 2 views, 12 mm,
+  30 mm joint) were set on these 4 drawings and must be confirmed on blind ones before they count.
+
+### 12.4 Setup used and proposed
+- Offline test: engine unchanged; saved AI drafts of the console, NI2, DR1 and NI1 with their DWGs; code in the session scratchpad
+  (proof, snap, joint check, line queries, crops); this session read the residue. Tolerances: 1 mm on a dimension end, 80 % of an
+  edge on a line, snap reach 12 mm in 0.5 mm steps then 1.5 mm per box, joint overhang up to 30 mm on the length only.
+- Proposed in the platform: steps 6, 7 and 9 as code (no AI) with tests, the proof shown per size on the Costing screen; the
+  inspector given the residue list; readers on Sonnet, planner, builder and inspector on Opus until a residue-only inspector on
+  Sonnet is measured; the run stops asking the AI once nothing is left to prove.
+
+### 12.5 What makes a costing expensive, and what makes it cheaper
+- Expensive: the builder's tool loop (many turns, each re-reading a large context of lines and pieces), Opus and high effort
+  (thinking tokens), inspector rounds over the whole draft, images, dense drawings (hundreds of dimensions), runs repeated to fix
+  one part.
+- Cheaper: everything the code proves costs nothing; the inspector reads only small line lists and crops for the residue items;
+  repeated assemblies (drawers) read once; prompt caching; Sonnet for readers; a turn cap per item; no AI at all when the proof
+  is complete. On the walked drawings the residue was 2-30 % of the sizes, so the inspector's work scales with that share.
+
+### 12.6 Other AI models (Gemini, DeepSeek, open models): options, not decided
+The new score makes a fair trial possible: the same tools and the same 4 drawings, scored by the share proven 1:1 and the cost.
+- Keep on Claude: the builder and the inspector (tool loops and judgement on joints and repeats; the gateway, caching and prompts
+  are built for it and measured on our drawings).
+- Candidates to trial: a strong image model (for example Gemini) for the planner (which group is which view) and for pictures in
+  the drawing; a cheap text model for the readers (notes, material list) and for wording questions.
+- Conditions before any trial (CLAUDE.md section 10, D-02): a new vendor needs the DX lead's approval and a decision record;
+  buyer drawings are confidential, so each vendor's data terms must be checked first, and a hosted service whose data terms do not
+  fit is used only as a self-hosted open model (which needs a GPU host: GitHub runners have none); a gateway adapter per vendor;
+  the key in GitHub secrets; its host allowed in the network. Prices and data terms need live verification at that time.
+- Expected effect: the model choice changes the cost of the residue, which this approach already makes small; the larger gain is
+  in the code steps (medium confidence).

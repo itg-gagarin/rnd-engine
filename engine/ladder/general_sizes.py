@@ -102,9 +102,9 @@ def pallet(bom):
     n_short = max(2, math.ceil(c['L'] / spacing))
     used = {p['id'] for p in bom['parts']}
     nid = lambda: next(f'K{i}' for i in range(1, 99) if f'K{i}' not in used and not used.add(f'K{i}'))
-    new = [dict(id=nid(), name='pallet skid panjang', role='skid_long', T=T, W=W, L=c['L'], qty=2, mat=mat, asm=None, visible=False,
+    new = [dict(id=nid(), name='pallet skid panjang', role='skid_long', T=T, W=W, L=c['L'], qty=2, mat=mat, asm=None, visible=False, no_geo=True,
                 src=dict(T='rule S15', W='rule S15v', L='carton L'), note='[code] rulebook S15: every costing ships on 2 long skids = carton L'),
-           dict(id=nid(), name='pallet skid pendek', role='skid_short', T=T, W=W, L=c['W'], qty=n_short, mat=mat, asm=None, visible=False,
+           dict(id=nid(), name='pallet skid pendek', role='skid_short', T=T, W=W, L=c['W'], qty=n_short, mat=mat, asm=None, visible=False, no_geo=True,
                 src=dict(T='rule S15', W='rule S15v', L='carton W'), note=f'[code] rulebook S15: short skids = carton W, one per {spacing} mm of carton L')]
     bom['parts'] += new
     q = (f"Pallet skids added by the general rule (S15): 2 long x {c['L']} and {n_short} short x {c['W']}, {T} x {W} board. "

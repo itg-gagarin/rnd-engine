@@ -50,6 +50,7 @@ class Pallet(unittest.TestCase):
         b = dict(carton=dict(L=2197, W=552, H=984), parts=[part('P1', 'side_skin', 6, 441, 641, [])])
         new, q = GS.pallet(b)
         self.assertEqual([(p['role'], p['T'], p['W'], p['L'], p['qty']) for p in new], [('skid_long', 15, 100, 2197, 2), ('skid_short', 15, 100, 552, 6)])
+        self.assertTrue(all(p['no_geo'] for p in new))                         # never drawn: left out of "vs drawing"
         self.assertIn('confirm', q)
         self.assertEqual(GS.pallet(b), ([], None))                              # a draft that has skids keeps its own
 

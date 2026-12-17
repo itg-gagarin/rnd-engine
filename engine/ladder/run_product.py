@@ -343,14 +343,16 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         # drawing lines the parts explain = a share of ALL drawn lines (each view weighted by its drawn length). Until 15 Dec 2026 it
         # was the plain average of the views, so a 12-line outline view counted as much as a 6,000-line section (DR1 run 23: 29 % vs 45 %)
         wl = [(v['explained'], v.get('drawing_len') or 0) for v in rec['views'].values() if v.get('explained') is not None]
-        boxed = [x for x in rec['parts'] if x.get('shape', 'box') == 'box']
+        # parts that are never on a drawing (pallet skids, a rule's or habit's klos marked no_geo) are not part of "vs drawing"
+        off_drawing = {p['id'] for p in b['parts'] if p.get('no_geo') or str(p.get('role') or '').startswith('skid')}
+        boxed = [x for x in rec['parts'] if x.get('shape', 'box') == 'box' and x['id'] not in off_drawing]
         # a part with no box at all is not drawn anywhere: it counts as not backed (before 17 Dec 2026 it was left out of the score)
         placed = {x['id'] for x in rec['parts']}
         boxed += [dict(id=p['id'], name=p['name'], best=0) for p in b['parts']
-                  if p.get('role') != 'assembly' and p.get('qty') and p['id'] not in placed]
+                  if p.get('role') != 'assembly' and p.get('qty') and p['id'] not in placed and p['id'] not in off_drawing]
         backed = [x for x in boxed if x['best'] >= ST.get('measure', 'accept')]
         # every copy drawn: a part with qty 4 and 2 boxes leaves 2 pieces off the redraw (DR1 run 35: 2 of 4 feet in the plan)
-        want = {p['id']: int(round(float(p['qty']))) for p in b['parts'] if p.get('role') != 'assembly' and p.get('qty')}
+        want = {p['id']: int(round(float(p['qty']))) for p in b['parts'] if p.get('role') != 'assembly' and p.get('qty') and p['id'] not in off_drawing}
         have = {p['id']: len(p.get('geo') or []) for p in b['parts']}
         short = [(p['name'], have.get(p['id'], 0), want[p['id']]) for p in b['parts'] if p['id'] in want and have.get(p['id'], 0) < want[p['id']]]
         if ex and boxed and placed:                        # placed: some part has a box (a parts file without any is not scored)

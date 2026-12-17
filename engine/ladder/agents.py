@@ -347,7 +347,8 @@ class Geometry:
     def check(self, bom):
         from . import ladder as LAD, reconcile as RC, hardware_detect as HD, conventions as CV, exceptions as EX
         from .checks import Finding
-        r = LAD.run(copy.deepcopy(bom), self.rules, self.std, self.inv, rungs=[0, 1, 2])
+        from .checks import DRAFT_RUNGS                  # the draft is checked as drawn: no product- or buyer-learnt rule first
+        r = LAD.run(copy.deepcopy(bom), self.rules, self.std, self.inv, rungs=[0, 1, 2], table=DRAFT_RUNGS)
         if r['stopped']:
             return dict(n=10 ** 6, keys=set(), items=[], stopped=r['stopped'], bom=r['bom'])
         b = r['bom']

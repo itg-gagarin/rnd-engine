@@ -60,6 +60,8 @@ The aim is to understand the drawing first, then measure it, then let the AI res
 | 3. Agree with R&D | R&D's lines found, and all five fields (material, T, W, L, qty) agree | Compare with R&D, sizes as costed and as drawn | 95 % on products nobody has opened (blind) |
 
 - Confidence is strict: "high" means on drawn lines in two views, every piece drawn, every size sourced and nothing open (`ladder/studio.py`, top of file). A part that is not certain shows as medium, with the reason.
+- The breakdown and its sizes come from the drawing only (D-60). No rule learnt from R&D's costings of particular products or buyers runs on an AI costing; the only additions are those every costing needs and that leave the breakdown as drawn (board thickness to one the price list stocks, veneer rows, finishing, packing). R&D's general allowances (+10 on skins, net cross strips, pallet skids) are added only when the "R&D sizing rules" switch is on (off for new costings).
+- The comparison with R&D is code only (`ladder/score.py`, `ladder/compare.py`): no AI call.
 - In-sample numbers (a product whose R&D sheet was opened) are never reported as level 3 (CLAUDE.md).
 - Done when: 3 blind products from at least 2 buyers each reach 95 % at levels 1 and 3.
 

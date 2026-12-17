@@ -396,5 +396,21 @@ def r2_veneer(b, ctx):
 
 
 RUNGS = {0: [r0_notes], 1: [r1_layout, r1_conventions, r1_counterweight, r1_drawer, r1_top, r1_klos, r1_collection, r1_packing], 2: [r2_material, r2_section, r2_veneer], 3: [r3_cost]}
+# An AI draft is the drawing's own breakdown at its drawn sizes (owner, 17 Dec 2026: 'make sure we generate a correct breakdown
+# and plain sizing from the drawing, no other things involved'). The rules learnt from R&D's costings of particular products
+# and buyers do not run on it at all - not even as flags: A11 (R&D layout), A12 / N16 / N17 (one carcass height, inner width
+# and depth), the counterweight cover, N19 / S11-S13 (drawer box and its klos), N18 (top skin and core), N22 (klos section),
+# the collection's member widths, B4 / B8 (visible mahogany / hidden mixwood, top core board) and B1 / B3 (spec boards).
+# What still runs is what every costing needs and does not change the breakdown: the notes check, packing (carton, skids),
+# the section written smaller-first, the veneer rows of the veneered boards, and a chosen buyer table's price structure.
+# A parts file a person writes still goes through every rule (RUNGS).
+def r3_cost_draft(b, ctx):
+    """An AI draft carries the general standard's price structure; a buyer table a person chose for the product still sets
+    its own. The house rules' fallbacks (one buyer's hardware prices, V-board, price factors) are not offered on a draft."""
+    S = ctx.get('std') or {}
+    return r3_cost_buyer(b, S) if S.get('price_factors') else []
+
+
+DRAFT_RUNGS = {0: [r0_notes], 1: [r1_packing], 2: [r2_section, r2_veneer], 3: [r3_cost_draft]}
 RUNG_NAME = {0: 'Read everything', 1: 'Parts and sizes', 2: 'Material', 3: 'Cost'}
 STAGES = {0: 'Read everything (notes, lists, pictures)', 1: 'Parts and sizes (rulebook)', 2: 'Material', 3: 'Redraw the breakdown', 4: 'Reconcile with the DWG', 5: 'Adjust and final costing'}

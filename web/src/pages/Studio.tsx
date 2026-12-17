@@ -233,7 +233,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
           <Card className="flex items-start gap-3 p-5">
             <Switch checked={product.rnd_sizing !== false} disabled={!canEdit || !!busy} onChange={setRnd} />
             <div className="min-w-0 text-sm"><b>R&amp;D sizing rules {product.rnd_sizing !== false ? 'on' : 'off'}</b>
-              <div className="text-xs text-muted-foreground">{(run.summary?.rnd_sizing !== false) !== (product.rnd_sizing !== false) ? <b className="text-foreground">Run again to apply</b> : product.rnd_sizing !== false ? "R&D's sizes" : 'drawn sizes'}</div></div>
+              <div className="text-xs text-muted-foreground">{(run.summary?.rnd_sizing !== false) !== (product.rnd_sizing !== false) ? <b className="text-foreground">Run again to apply</b> : product.rnd_sizing !== false ? "drawn + R&D's general allowances (+10 on skins, pallet)" : 'sizes exactly as drawn'}</div></div>
           </Card>
         </div>
       )}

@@ -30,16 +30,18 @@ def apply(b, f, pass_no, log):
         p['note'] = (p.get('note') or '') + f' | ladder {f.code}: {f.rule}'
 
 
-def run(bom, rules, std=None, inventory=None, max_per_rung=None, stop_on_block=True, use_rulebook=True, rungs=None):
+def run(bom, rules, std=None, inventory=None, max_per_rung=None, stop_on_block=True, use_rulebook=True, rungs=None, table=None):
+    """table: the checks per rung (default RUNGS; an AI draft runs DRAFT_RUNGS, checks.py)"""
+    T = table or RUNGS
     max_per_rung = ST.get('ladder', 'max_passes_per_rung', max_per_rung)
     b = copy.deepcopy(bom)
     ctx = dict(rules=rules, std=std, inventory=inventory)
     log, passes, open_items = [], [], []
     pass_no = 1
     passes.append(dict(pass_no=1, rung='input', fixes=0, snapshot=copy.deepcopy(b)))
-    for rung in sorted(rungs if rungs is not None else RUNGS):
+    for rung in sorted(rungs if rungs is not None else T):
         for it in range(max_per_rung):
-            found = [f for chk in RUNGS[rung] for f in chk(b, ctx)]
+            found = [f for chk in T.get(rung, []) for f in chk(b, ctx)]
             if use_rulebook: found = [RB.gate(f, ctx) for f in found]
             blocks = [f for f in found if f.sev == 'BLOCK']
             if blocks and stop_on_block:

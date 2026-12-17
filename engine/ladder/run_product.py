@@ -317,7 +317,9 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
 
     # ---------------- stages 1-2
     mark('1-2 parts and material')
-    r = LAD.run(bom, rules, std, inv, rungs=rungs)
+    from .checks import DRAFT_RUNGS
+    table = DRAFT_RUNGS if S.get('draft') else None      # an AI draft: no product- or buyer-learnt rule (checks.DRAFT_RUNGS)
+    r = LAD.run(bom, rules, std, inv, rungs=rungs, table=table)
     done('1-2 parts and material', passes=len(r['passes']), fixes=len(r['log']), flags=len(r['open']))
     if r['stopped']:
         S['blocked'] = f"{r['stopped']}: " + '; '.join(o['msg'][:120] for o in r['open'] if o['sev'] == 'BLOCK')[:900]
@@ -415,9 +417,9 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                 log_all.append(dict(pass_no='5', code='R5', rule='hardware layer: drawn bolt count', conf='Medium', part=h[0], field='qty', old=h[1], new=sug['bolts_total'], msg='drawn threaded fasteners'))
                 h[3] = f"{h[3]}; stage 4 hardware layer: {sug['bolts_total']} threaded fasteners drawn (was {h[1]})"; h[1] = sug['bolts_total']
     dual = []
-    if std and not rnd_sizing:
+    if std and not rnd_sizing and not S.get('draft'):
         flags.append(dict(code='L1', sev='FLAG', msg='R&D sizing rules are switched off: buyer layout habits were not applied (sizes as read from the drawing)', part='', change={}, rule='owner switch', conf='High'))
-    if std and rnd_sizing:
+    if std and rnd_sizing and not S.get('draft'):       # buyer layout habits: a person's parts file only, never an AI draft
         fl, dual = RL.apply(b, std, Finding)
         for f in fl:
             if f.sev == 'FIX':
@@ -425,7 +427,9 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                 old = next((d['drawn_cost'] for d in dual if d['part'] == _pname(b, f.part) and d['field'] == field), None)
                 log_all.append(dict(pass_no='5', code=f.code, rule=f.rule, conf=f.conf, part=_pname(b, f.part), field=field, old=old, new=f.change.get(field) if field else None, msg=f.msg))
             else: flags.append(vars(f))
-    r5 = LAD.run(b, rules, std, inv, rungs=[1, 3]); final = r5['bom']; log_all += r5['log']; flags += r5['open']
+    r5 = LAD.run(b, rules, std, inv, rungs=[1, 3], table=table); final = r5['bom']; log_all += r5['log']; flags += r5['open']
+    # rung 1 runs twice (stages 1-2 and 5): the same flag is shown once (17 Dec 2026: every message appeared twice on a part)
+    _seen = set(); flags = [f for f in flags if not ((f.get('code'), f.get('msg'), f.get('part')) in _seen or _seen.add((f.get('code'), f.get('msg'), f.get('part'))))]
     pk = J.get('packing_rows')
     if pk: final['packing'] = dict(final.get('packing', {}), set_rows=dict(carton_rate=J.get('carton_rate', 25000), rows=pk))
     elif std and std.get('packing_set') and not (final.get('packing') or {}).get('set_rows'):

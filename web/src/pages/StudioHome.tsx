@@ -101,7 +101,7 @@ export function StudioHome({ me }: { me: Me }) {
   const [recent, setRecent] = useState<Recent[]>([]);
   const [spend, setSpend] = useState<Spend | null>(null);
   const [pv, setPv] = useState<Preview | null>(null);
-  const [rndSizing, setRndSizing] = useState(true);   // the owner's switch: R&D's sizing rules, or the sizes as read from the drawing
+  const [rndSizing, setRndSizing] = useState(false);  // the owner's switch, off by default (17 Dec 2026): the sizes as read from the drawing; on adds R&D's general allowances
   const [compares, setCompares] = useState<{ part_score: number | null; status: string }[]>([]);
   const dwgName = files.find((f) => f.kind === 'dwg')?.file.name;
   useEffect(() => {          // the name and buyer the studio will use, shown before starting
@@ -205,7 +205,7 @@ export function StudioHome({ me }: { me: Me }) {
                     <div className="grid min-w-0 flex-1 gap-0.5 text-xs text-muted-foreground">Costing name
                       <span className="truncate text-sm font-medium text-foreground">{pv.name}</span></div>
                     <label className="!flex shrink-0 !cursor-pointer items-center gap-3 !text-sm !text-foreground">
-                      <span className="text-right"><b>R&amp;D sizing rules</b><br /><span className="text-xs text-muted-foreground">{rndSizing ? "R&D's sizes" : 'sizes exactly as drawn'}</span></span>
+                      <span className="text-right"><b>R&amp;D sizing rules</b><br /><span className="text-xs text-muted-foreground">{rndSizing ? "drawn + R&D's general allowances" : 'sizes exactly as drawn'}</span></span>
                       <Switch checked={rndSizing} onChange={setRndSizing} />
                     </label>
                   </div>

@@ -160,8 +160,9 @@ def build(board, read, pl, J, inv, examples, gw, dwg_sha):
          '\nNotes to acknowledge:\n' + '\n'.join(must) +
          '\n\nVIEWS: ' + board.tool_list_views() +
          f'\n\nMEASURED CUT PIECES ({len(pieces)}): ' + json.dumps(pieces, separators=(',', ':')) +
-         '\n\nNAMING PATTERNS (roles, names and materials the engine uses on other products; never their sizes): ' +
-         json.dumps(sorted({(p.get('role'), p.get('name'), p.get('mat')) for e in examples for p in e['bom'].get('parts', []) if p.get('role') != 'assembly'})[:120]) +
+         # names only: the material and every size come from THIS drawing (17 Dec 2026: no other product's material as a hint)
+         '\n\nNAMING PATTERNS (roles and names the engine uses on other products; never their materials or sizes): ' +
+         json.dumps(sorted({(p.get('role'), p.get('name')) for e in examples for p in e['bom'].get('parts', []) if p.get('role') != 'assembly'})[:120]) +
          '\nROLE NAMES: ' + ', '.join(AG.role_names(examples)) +
          '\n\nWrite the full parts breakdown of THIS PRODUCT as drawn, then call submit_breakdown.')
     finish = _finish_tool('submit_breakdown', 'Submit the whole parts breakdown (same shape as the engine\'s parts file, plus src and pieces per part). Wrong size sources are refused and sent back.', 'builder')

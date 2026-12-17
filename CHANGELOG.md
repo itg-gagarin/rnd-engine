@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.37, 17 Dec 2026: an AI costing is the drawing's own breakdown, nothing from other products
+- **No more "rule A12 / N18 / N19 wants ... kept the drawing size" messages.** Those rules were learnt from R&D's costings of other products and buyers (nightstands, BJS). They no longer run on an AI costing at all; a parts file a person writes still gets them.
+- **Each remaining message is shown once** (some were shown twice).
+- **New costings start with sizes exactly as drawn.** The "R&D sizing rules" switch now only adds R&D's general allowances used for every buyer (+10 on skins, net cross strips, pallet skids). Turn it on when you want the costing closer to R&D's cut sizes.
+- **The AI builder no longer sees other products' materials;** the material comes from this drawing's notes only.
+- **Compare with R&D uses no AI:** it is the same as before, plain code.
+
 ## 1.36, 17 Dec 2026: two sizing errors fixed; search the parts
 - **A panel inside its frame keeps its drawn size.** R&D's "+10 on a skin" rule was also stretching panels that sit inside a frame (a dust panel in the base frame) to the whole frame's size. Only panels on the outside are skins now.
 - **A veneered board is costed at the board under its veneer.** A skin drawn as board + veneer was costed at the next, thicker board; it now takes the board the drawing shows (never thicker than drawn).

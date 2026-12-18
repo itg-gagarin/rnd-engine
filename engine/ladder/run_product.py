@@ -80,7 +80,43 @@ def convert(dwg, work, log):
     from dtxt import get
     segs, _, _ = get(base)
     segs = [(tuple(a[:2]), tuple(b[:2])) for a, b in segs]
+    if len(segs) < MIN_DRAWN_LINES:          # stop before any AI spend: an empty drawing gives the agents nothing to read
+        raise RuntimeError(empty_drawing_reason(base + '.json', len(segs)))
     return inv, segs, base + '.json'
+
+
+MIN_DRAWN_LINES = 50
+
+
+def empty_drawing_reason(json_path, n_segs):
+    """why a converted drawing has (almost) no drawn lines, in words a person can act on (18 Dec 2026: a vanity drawing from
+    Autodesk Mechanical Desktop 2006 had all its views as drawing-view objects the reader cannot decode, and with the older
+    reader not even the objects section could be read)"""
+    import pickle
+    objs = []
+    try:
+        objs = pickle.load(open(json_path + '.pkl', 'rb'))[0]
+    except Exception:
+        pass
+    unknown = sum(1 for o in objs if o.get('entity') in ('UNKNOWN_ENT', 'PROXY_ENTITY') and o.get('entmode') == 2)
+    head = ''
+    try:
+        with open(json_path, encoding='utf-8', errors='replace') as f: head = f.read(8_000_000)
+    except OSError:
+        pass
+    app = next((a for a, k in (('Autodesk Mechanical Desktop / AutoCAD Mechanical drawing views', 'AcMechDwgViewMgmt'),
+                               ('AutoCAD Architecture / MEP objects', 'AecArchBase'), ('Civil 3D objects', 'AeccDb')) if k in head), None)
+    if not any(o.get('entity') for o in objs):
+        return ('Could not read the drawing: the DWG reader read only the file header, not its drawing objects (the file\'s '
+                'section table is outside the reader\'s limits: damaged, or saved by another CAD program). Open it in AutoCAD, '
+                'run AUDIT and fix the errors, save it as AutoCAD 2018 DWG and drop it again.')
+    if unknown and (app or unknown > 10 * max(1, n_segs)):
+        return (f'Could not read the drawing: its views are {unknown} {app or "special (proxy) objects"} that only that '
+                'Autodesk software can draw, so the engine sees no lines. In that software, turn the views into plain AutoCAD '
+                'lines (export to plain AutoCAD, or explode the drawing views), save as AutoCAD 2018 DWG and drop it again. '
+                'Nothing was sent to the AI.')
+    return (f'Could not read the drawing: only {n_segs} drawn lines were found in model space. If the views are in a layout '
+            '(paper space) or in an external reference, bind or copy them into model space, save as AutoCAD 2018 DWG and drop it again.')
 
 
 def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gateway=None, progress=None):

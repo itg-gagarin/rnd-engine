@@ -1,6 +1,9 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.39, 18 Dec 2026: a drawing the engine cannot read stops at once, with what to do
+- **A drawing with (almost) no readable lines now stops at the first step, before any AI is used,** with the reason and the fix: for example "its views are Autodesk Mechanical Desktop drawing views ... turn them into plain AutoCAD lines and drop it again", or "the reader read only the file header: AUDIT, save as 2018 DWG". Before, such a file reached the AI agents as an empty drawing.
+
 ## 1.38, 18 Dec 2026: "Proven 1:1": every size checked against the drawing
 - **A new figure on the Costing page, "Proven 1:1"** (under "vs drawing"): the share of part sizes the drawing itself proves: a written dimension on both edges, the edges drawn in two views, a line drawn edge to edge, or the part's own outline. Hover it for the sizes still to check.
 - **Each part in the list shows "check W one view" (for example) when a size is not proven,** and the part's detail says how each size is proven, with the dimension that proves it.

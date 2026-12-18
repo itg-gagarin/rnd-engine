@@ -86,6 +86,37 @@ Rule conflicts to settle before S4 and S5 (CLAUDE.md "This app"):
   The evidence is thin: four products with R&D sheets, three of them one buyer (BJS). A rule that looks useless on them may be
   needed for the next buyer, so S5 shows the evidence and the owner decides rule by rule.
 
+## PDF reader for R&D working-drawing sets (proposed 18 Dec 2026, waiting for the owner's approval)
+Why: R&D's own knock-down drawing sets (one sheet per component) cannot be read from the DWG (their views are Mechanical Desktop
+objects), but a vector PDF plotted from AutoCAD carries every sheet as lines and text, and each title block states the component:
+COMP. NAME, QTY / UNIT, MATERIAL, with the finished sizes in bold. Tested on the vanity (#01.194, local only): code read all 36
+component sheets in seconds, no AI: 30 parts, 63 pieces, names, quantities and materials exactly as written (D-67).
+
+| Slice | What a user will see | Done when |
+|---|---|---|
+| F1 PDF sheet reader (engine, code only) | nothing yet on screen; a parts file and a "PDF read" report (each part: page, name, qty, material, sizes, what was unclear) | the vanity PDF gives 30 parts / 63 pieces, every field as its title block, every size equal to the sheet's bold numbers; a sheet with missing fields, unclear sizes (not 2-3 distinct bold numbers), an unknown material or no text (scanned) is flagged, never guessed; tests on a synthetic PDF (no buyer data in the repo); regression 0 differences |
+| F2 Costing from a PDF (engine) | a PDF alone runs to the MBF: parts from F1, then the same draft check, finishing, general rules and pricing as an AI draft; no AI call | the vanity PDF gives an MBF with a price and no formula errors; every part reaches the MBF; stone and fittings handled as Q3 says |
+| F3 Drop a PDF on the platform | the drop screen takes a .pdf (alone, or with the .dwg); the Costing page lists the parts with "sheet N" as their source; the PDF pages show as pictures in the drawing pane | the vanity PDF dropped on the preview link costs with no AI spend; migration adds the file kind; tests pass |
+| F4 Check the bold sizes against the drawn lines (later) | each part shows "drawn on sheet N" or a mismatch | each sheet's scale is worked out from its dimension texts; on the vanity every bold size is found as a drawn length or flagged |
+| F5 R&D's PDF as the answer key (later) | on Compare with R&D, a PDF breakdown can be the reference instead of an Excel sheet | the vanity's buyer-drawing costing compared part by part with its PDF breakdown |
+
+Order: F1, F2, F3 (usable end to end), then F4 and F5. Each slice: tests first without any API spend, regression before and after.
+
+Risks and limits:
+- It depends on R&D's title-block form (FR/IG/ITG/IN/RNDV/022: COMP. NAME, QTY / UNIT, MATERIAL, bold finished sizes). Another
+  template needs adding; a sheet the reader cannot place is flagged.
+- It reads R&D's own decisions: right for costing R&D's drawings, not a test of reading a buyer drawing.
+- Bold sizes are taken as written until F4 checks them against the lines.
+- Scanned PDFs (pictures only) cannot be read by code; they stop with a clear message.
+- New library: pdfplumber (MIT, maintained; already used locally for the test). Real PDFs stay out of the public repository.
+
+Questions for the owner (the answers go into docs/SPEC.md):
+- Q1 Is QTY / UNIT on a component sheet the total for one product? (The vanity says yes: PANEL PINTU 2 for its 2 doors.)
+- Q2 When a sheet gives both a finished size and a premilling (cut) size (door 612 finish / 616 premilling), which one is costed?
+- Q3 Stone top, backsplash, sink and fittings: cost lines in the MBF (which block), or left out with a note?
+- Q4 Proposed default: when a DWG and a PDF are dropped together, the parts come from the PDF and the DWG gives the drawing pictures.
+- Q5 Is the title-block form above the same on every R&D drawing set, or are there others to support?
+
 ## Questions for the owner
 - Who reviews pull requests for this repository?
 - Approve slices 2 and 3 now, and ask R&D for the slice 4 samples?

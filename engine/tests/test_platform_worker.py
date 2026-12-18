@@ -224,6 +224,16 @@ class WorkerTest(unittest.TestCase):
                          'breakdown.json', 'redraw.json', 'costing.json'} <= names, names)   # + the Costing studio files
 
 
+    def test_pdfs_dropped_together_go_to_the_engine_as_one_drawing(self):
+        """D-68: a run with pdf_set writes every PDF, in order, and product.json lists them all"""
+        import tempfile
+        a, b = self.add_file('pdf', data=b'%PDF-1.4 a', name='page 1.pdf'), self.add_file('pdf', data=b'%PDF-1.4 b', name='page 2.pdf')
+        run = self.W.claim(self.c, self.queue(dict(pdf=b, pdf_set=[a, b])), 't')
+        folder = tempfile.mkdtemp()
+        job = json.load(open(self.W.build_folder(self.c, run, folder)))
+        self.assertEqual(job['pdf'], ['pdf/01_page 1.pdf', 'pdf/02_page 2.pdf'])
+        self.assertEqual(open(os.path.join(folder, job['pdf'][1]), 'rb').read(), b'%PDF-1.4 b')
+
     def test_real_engine_on_a_pdf_drawing_set(self):
         """D-67: a made-up working-drawing PDF alone runs to the MBF by code, with its page pictures kept"""
         import tempfile

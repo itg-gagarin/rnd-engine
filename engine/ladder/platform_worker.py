@@ -76,7 +76,17 @@ def build_folder(conn, run, folder):
                         (run['product_id'],)).fetchone()
     if pred:
         job['prediction'] = dict(zip(('identified', 'mat', 'size', 'part', 'price_pct'), (float(x) for x in pred[:5])))
-    for kind, fid in (run['input_files'] or {}).items():
+    inp = run['input_files'] or {}
+    if inp.get('pdf_set'):                    # D-68: several PDFs dropped together are one drawing, in file-name order
+        os.makedirs(os.path.join(folder, 'pdf'), exist_ok=True)
+        job['pdf'] = []
+        for k, fid in enumerate(inp['pdf_set']):
+            fname, data = fetch_file(conn, fid)
+            rel = os.path.join('pdf', f'{k + 1:02d}_' + (os.path.basename(fname) or 'page.pdf'))
+            with open(os.path.join(folder, rel), 'wb') as f: f.write(data)
+            job['pdf'].append(rel)
+    for kind, fid in inp.items():
+        if kind == 'pdf_set' or (kind == 'pdf' and inp.get('pdf_set')): continue
         fname, data = fetch_file(conn, fid)
         if kind == 'dwg':
             os.makedirs(os.path.join(folder, 'dwg'), exist_ok=True)

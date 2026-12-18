@@ -1,6 +1,14 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.43, 18 Dec 2026: mock-up and buyer drawings as PDF; the vanity DWG no longer stops at the planner
+- **A PDF that is a drawing (views, sections, dimensions: an R&D mock-up or a buyer drawing) is now costed like a DWG:** the engine makes it into a drawing at true size (the scale comes from its own dimensions), then the AI agents draft the breakdown, the parts are **redrawn over it**, every size is proven against it and the MBF is made. Labels written on dimensions ("441 Top panel") and the material list go to the AI as written. Tick "Use the AI agents" for these.
+- **Drop several PDFs together when one drawing is split over several files** (for example page 1, 2 and 3): they are read as one drawing, in file-name order.
+- **An R&D sheet-set PDF still costs with no AI,** and now shows a "vs drawing" score: the share of its component sheets read in full.
+- **The PDF page viewer zooms:** the - / % / + buttons, or Ctrl + mouse wheel; drag to move. Pages are kept sharper for this.
+- **A drawing whose dimensions are plain text (a Rhino export) no longer stops at the planner** when the AI cites the written number (the vanity stopped on its height 952).
+- Editing a part of a PDF costing and costing again now works.
+
 ## 1.42, 18 Dec 2026: cost R&D's working-drawing sets from their PDF
 - **Drop R&D's working-drawing set as a PDF** (plotted from AutoCAD, so its text is real text) on the home screen. Each component sheet's title block gives the part's name, quantity and material; its bold numbers give the finished sizes. The costing runs straight to the MBF **with no AI**, so it costs nothing in AI spend.
 - **The Costing page shows each part's own sheet:** pick a part and its PDF page appears in the drawing pane, with "From the PDF drawing set": sheet, page, which sizes agree with their dimension line, premilling (cut) size and sheet yield when written. The top card shows what was read (sheets, pieces, sizes checked, sheets unclear). **"PDF as read (.xlsx)"** lists every sheet for checking.

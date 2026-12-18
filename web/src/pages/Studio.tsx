@@ -1,6 +1,6 @@
 // Costing studio workbench for one run: parts with confidence and cost (left), the redraw over the drawing (centre),
 // the selected part (right). Downloads: the MBF costing (Excel), the redraw (DXF) and the redraw picture (PNG).
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type Me } from '../api';
 import { downloadFile, fetchBlob, type StoredFile } from '../files';
@@ -96,6 +96,9 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const [fileErr, setFileErr] = useState('');
   const [pdfPage, setPdfPage] = useState<number | null>(null);          // D-67: the PDF page shown in the drawing pane
   const [pdfImg, setPdfImg] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);                                   // PDF page zoom (1 = whole page)
+  const pane = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; l: number; t: number } | null>(null);
   const [compares, setCompares] = useState<{ id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[]>([]);
   const nav = useNavigate();
 
@@ -239,14 +242,16 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
         <div className="grid gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))_minmax(0,1.2fr)]">
           <Card className="p-5">
             {pdfS ? (<>
-              <div className="text-[13px] text-muted-foreground">Read from the PDF drawing set (code, no AI)</div>
-              <div className="text-[26px] font-bold tracking-tight">{pdfS.component_sheets} sheets</div>
+              <div className="text-[13px] text-muted-foreground">vs drawing · PDF sheets read in full (code, no AI)</div>
+              <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
               <div className="text-xs text-muted-foreground">{pdfSummaryLine(pdfS)}</div>
             </>) : <>
             <div className="text-[13px] text-muted-foreground">vs drawing</div>
             <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
             <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `average of: parts on drawn lines ${vsD.parts_backed} % · share of all drawn lines the parts explain ${vsD.lines_explained} %${vsD.copies_drawn != null ? ` · pieces drawn ${vsD.copies_drawn} %` : ''}` : 'not checked'}</div>
             </>}
+            {run.summary?.pdf_drawing && <div className="text-xs text-muted-foreground" title={(run.summary.pdf_drawing.pages || []).map((x: any) => `${x.file} p${x.page}: 1 mm = ${x.scale_pt_per_mm} pt (${x.scale_from}), ${x.dims} dimensions, ${x.hatched_sections} hatched sections`).join('\n')}>
+              Drawing made from {(run.summary.pdf_drawing.files || []).length} PDF{(run.summary.pdf_drawing.files || []).length === 1 ? '' : 's'}: {(run.summary.pdf_drawing.pages || []).reduce((n: number, x: any) => n + x.dims, 0)} dimensions read at true size</div>}
             {!!vsD?.copies_missing?.length && <div className="text-xs text-amber-700" title={vsD.copies_missing.join('\n')}>Not on the redraw: {vsD.copies_missing.slice(0, 3).join(' · ')}{vsD.copies_missing.length > 3 ? ` +${vsD.copies_missing.length - 3} more` : ''}</div>}
             {proofS?.pct != null && (
               <div className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground" title={(proofS.work || []).join('\n') || 'every size is proven by the drawing'}>
@@ -447,6 +452,11 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                     <option value="">choose a page</option>
                     {pdfPages.map((n) => { const q = bd?.parts.find((x) => x.pdf?.page === n); return <option key={n} value={n}>{n}{q ? ` · ${q.name}` : ''}</option>; })}
                   </select>
+                  <div className="seg" aria-label="Zoom">
+                    <button onClick={() => setZoom((z) => Math.max(1, Math.round((z / 1.5) * 10) / 10))} disabled={zoom <= 1} title="Zoom out">−</button>
+                    <button onClick={() => setZoom(1)} className={zoom === 1 ? 'on' : ''} title="Whole page">{Math.round(zoom * 100)} %</button>
+                    <button onClick={() => setZoom((z) => Math.min(8, Math.round(z * 1.5 * 10) / 10))} disabled={zoom >= 8} title="Zoom in">+</button>
+                  </div>
                   <span className="flex-1" />
                   {sel && <span className="max-w-[40%] truncate text-xs text-muted-foreground">Selected: <b className="text-foreground">{bd?.parts.find((x) => x.id === sel)?.name || sel}</b></span>}
                 </>
@@ -455,7 +465,16 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
             {rd?.views?.[view] ? <RedrawViewer view={rd.views[view]} levels={levels} selected={sel} onSelect={setSel} isolate={isolate}
                 info={(pid) => { const q = bd?.parts.find((x) => x.id === pid); return q ? `${q.name} · ${q.T} × ${q.W} × ${q.L}${q.qty > 1 ? ` ×${q.qty}` : ''}` : pid; }}
                 seen={seenPart} />
-              : pdfImg ? <div className="canvas grid place-items-center overflow-auto bg-white"><img src={pdfImg} alt={`PDF page ${pdfPage}`} className="max-h-full max-w-full object-contain" /></div>
+              : pdfImg ? (
+                <div ref={pane} className={cn('canvas overflow-auto bg-white', zoom > 1 ? 'cursor-grab' : 'grid place-items-center')}
+                  onWheel={(e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom((z) => Math.min(8, Math.max(1, Math.round(z * (e.deltaY < 0 ? 1.25 : 0.8) * 10) / 10))); }}
+                  onPointerDown={(e) => { if (zoom <= 1 || !pane.current) return; drag.current = { x: e.clientX, y: e.clientY, l: pane.current.scrollLeft, t: pane.current.scrollTop }; }}
+                  onPointerMove={(e) => { const d = drag.current; if (!d || !pane.current) return; pane.current.scrollLeft = d.l - (e.clientX - d.x); pane.current.scrollTop = d.t - (e.clientY - d.y); }}
+                  onPointerUp={() => { drag.current = null; }} onPointerLeave={() => { drag.current = null; }}
+                  title="Ctrl + wheel to zoom, drag to move">
+                  <img src={pdfImg} alt={`PDF page ${pdfPage}`} draggable={false} className="select-none object-contain"
+                    style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: 'none' } : { maxHeight: '100%', maxWidth: '100%' }} />
+                </div>)
               : <div className="canvas">{pdfPages.length ? <p className="muted p-4 text-sm">Pick a part, or a page above, to see its sheet.</p> : null}</div>}
           </section>
 

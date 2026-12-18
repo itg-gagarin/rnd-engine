@@ -90,6 +90,9 @@ Rule conflicts to settle before S4 and S5 (CLAUDE.md "This app"):
 Status: F1-F5 built and tested (engine tests on a made-up PDF set, platform tests, worker test). The questions below are
 answered by defaults until the owner decides: Q1 total per product (setting pdf.qty_is_total), Q2 finished size (pdf.size),
 Q3 stone and fittings not costed, asked as a question, Q4 PDF gives the parts when both are dropped, Q5 only this form.
+F6 (owner, 18 Dec 2026): a PDF that is a drawing (mock-up or buyer drawing) is made into a true-size drawing and costed like a DWG
+(AI breakdown, redraw over it, proof, costing; D-68). Done when: every number on a dimension line of the two mock-ups becomes a
+dimension at its value (done: 138 of 139 and 74 of 74, all 30 labels kept) and a platform run reaches the costing (owner's test).
 Results on the first real set (local only, numbers not in this public repository): every one of the 36 component and
 assembly sheets read exactly as written (checked by eye against the sheets), 81% of the distinct sizes agree with their
 own dimension line, the rest are on parts drawn shortened to fit the sheet or with arrows outside, which are listed, not

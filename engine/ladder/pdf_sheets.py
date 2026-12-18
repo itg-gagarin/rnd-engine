@@ -194,7 +194,8 @@ def _merge(segs, axis):
 def _dim_line(w, H, V):
     """the dimension line a number is written on: parallel to the text, just beside it, running past its middle. How far
     'beside' is grows with the text size (a sheet plotted at a large paper size has large text: 1:1 model plots)"""
-    a, b = 0.15 * max(w['size'], 10), 0.4 * max(w['size'], 10)
+    h = (w['x1'] - w['x0']) if w['vertical'] else w['size']      # a rotated text's height is its box across
+    a, b = 0.15 * max(h, 10), 0.4 * max(h, 10)
     if not w['vertical']:
         cx = (w['x0'] + w['x1']) / 2
         c = [s for s in H if w['bottom'] - a <= s[0] <= w['bottom'] + b and s[1] < cx < s[2] and s[2] - s[1] > (w['x1'] - w['x0'])]
@@ -365,7 +366,7 @@ def read(pdf_path, pictures_dir=None):
             os.makedirs(pictures_dir, exist_ok=True)
             for i, page in enumerate(pdf.pages):
                 try:
-                    im = page.to_image(resolution=80).original.convert('L')      # grey: a line drawing, a third of the size
+                    im = page.to_image(resolution=130).original.convert('L')     # grey: a line drawing; 130 dpi so the page can be zoomed
                     im.save(os.path.join(pictures_dir, f'page_{i + 1:02d}.png'), optimize=True)
                 except Exception:                  # a picture is for the screen only: a page that will not render is skipped
                     pass

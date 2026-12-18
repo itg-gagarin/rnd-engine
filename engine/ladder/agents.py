@@ -87,11 +87,18 @@ def read_sheets(ent, pngs, gw, dwg_sha):
 
 # ------------------------------------------------------------------ step 3: planner
 def check_number(value, kind, ref, ent):
-    """True when a number equals the dimension it cites (0.5 mm) or the group extent it cites (1 mm)."""
+    """True when a number equals the dimension it cites (0.5 mm) or the group extent it cites (1 mm). A dimension written as
+    plain text counts too (exploded dimensions: a Rhino export or a PDF, 18 Dec 2026: the vanity's H 952 cited text T243
+    '952' and was refused): the text's own number ('952', '952 mm', '37 1/2 [952]') must equal the value."""
     if not isinstance(value, (int, float)): return False
-    if kind == 'dimension':
+    if kind in ('dimension', 'text'):
         d = next((d for d in ent['dims'] if d['id'] == ref), None)
-        return bool(d) and abs(d['value'] - value) <= 0.5
+        if d: return abs(d['value'] - value) <= 0.5
+        t = next((t for t in ent.get('texts') or [] if t.get('id') == ref), None)
+        if t and t.get('at'):
+            from .proof import _numbers
+            return any(abs(n[2] - value) <= 0.5 for n in _numbers([t]))
+        return False
     if kind == 'extent':
         m = re.fullmatch(r'(G\d+)\.(w|h)', str(ref or ''))
         g = m and next((g for g in ent['groups'] if g['id'] == m.group(1)), None)

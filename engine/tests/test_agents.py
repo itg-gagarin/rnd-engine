@@ -32,6 +32,15 @@ class Checks(unittest.TestCase):
         self.assertFalse(AG.check_number(457, 'extent', 'G3.h', e))
         self.assertFalse(AG.check_number(610, 'extent', 'G9.w', e))
 
+    def test_a_dimension_written_as_text_counts_when_its_number_matches(self):
+        # an exploded dimension (Rhino export, PDF): the planner cites the text; its own number must equal the value
+        e = dict(dims=[], groups=[], texts=[dict(id='T1', text='800', at=[0, 0]), dict(id='T2', text='31 1/2 [800]', at=[5, 0]),
+                                             dict(id='T3', text='DRAWER 800 WIDE', at=[9, 0])])
+        self.assertTrue(AG.check_number(800, 'dimension', 'T1', e))
+        self.assertTrue(AG.check_number(800, 'dimension', 'T2', e))
+        self.assertFalse(AG.check_number(801, 'dimension', 'T1', e))
+        self.assertFalse(AG.check_number(800, 'dimension', 'T3', e))      # a note mentioning a number is not a dimension
+
     def test_the_product_on_the_drawing_is_never_its_own_pattern(self):
         picked = AG.pick_examples('NI1-06261-2 NIGHTSTAND (SYNTHETIC TEST)', 'nightstand', 'BJS')
         self.assertNotIn('NI1-06261', [e['code'] for e in picked])

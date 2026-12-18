@@ -59,6 +59,10 @@ export async function recost(actor: User, runId: number, body: Record<string, un
       if (!b) throw new HttpError(409, 'The draft parts file of this run is missing (cleared?): run it again.');
       parts = JSON.parse(b.toString('utf8'));
       views = await outputOf(c, runId, 'views_draft.json');
+    } else if (r.summary?.pdf && !r.input_files?.parts) {   // D-67: a costing read from a PDF sheet set: edit the parts read from it
+      const b = await outputOf(c, runId, 'parts_from_pdf.json');
+      if (!b) throw new HttpError(409, 'The parts read from the PDF are missing from this run (cleared?): run it again.');
+      parts = JSON.parse(b.toString('utf8'));
     } else {
       const fid = r.input_files?.parts;
       if (!fid) throw new HttpError(409, 'This run had no parts file to edit.');

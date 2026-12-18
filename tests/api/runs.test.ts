@@ -18,7 +18,7 @@ describe('runs', () => {
     const id = await product(c);
     let r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: {} });
     expect(r.status).toBe(409);
-    expect(r.data.error).toBe('Upload the drawing (DWG, or a working-drawing PDF) and the parts file (or key numbers) and the views file first.');
+    expect(r.data.error).toBe('Upload the drawing (DWG or PDF) and the parts file (or key numbers) and the views file first.');
     await upload(c, id, 'dwg', 'a.dwg', Buffer.alloc(10, 1));
     r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 0 } });
     expect(r.status).toBe(201);
@@ -26,14 +26,19 @@ describe('runs', () => {
     expect(r.data.run.dispatch_note).toMatch(/engine worker picks it up/);
   });
 
-  it('an R&D working-drawing PDF alone is a full costing, and never uses the AI (D-67)', async () => {
+  it('a PDF alone is a full costing; PDFs dropped together go to the engine as one drawing (D-67, D-68)', async () => {
     const c = cookieFor(await addUser('admin'));
     const id = await product(c);
     const f = (await upload(c, id, 'pdf', 'set.pdf', Buffer.from('%PDF-1.4 made-up'))).data.file.id;
-    const r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 5, use_llm: true } });
+    let r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 5, use_llm: true } });
     expect(r.status).toBe(201);
     expect(r.data.run.input_files).toEqual({ pdf: f });
-    expect(r.data.run.use_llm).toBe(false);
+    expect(r.data.run.use_llm).toBe(true);          // the engine uses the AI only if the PDF is a drawing, never for a sheet set
+    const g = (await upload(c, id, 'pdf', 'a page 2.pdf', Buffer.from('%PDF-1.4 made-up 2'))).data.file.id;
+    await call('POST', `/api/runs/${r.data.run.id}/cancel`, { cookie: c });
+    r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 5 } });
+    expect(r.status).toBe(201);
+    expect(r.data.run.input_files.pdf_set).toEqual([g, f]);   // by file name
   });
 
   it('records the exact files used; a later upload does not change an earlier run', async () => {

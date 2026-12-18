@@ -52,12 +52,13 @@ def _load(p, default=None):
 
 
 def convert(dwg, work, log):
-    """DWG -> LibreDWG JSON (+ text from the DXF) -> inventory, segments. Cached: reruns skip it while the DWG is unchanged."""
+    """DWG -> LibreDWG JSON (+ text from the DXF) -> inventory, segments. Cached: reruns skip it while the DWG is unchanged.
+    dwg None: the drawing file was written already (a PDF drawing made into the engine's format, D-68)."""
     from . import inventory as INV
     os.makedirs(work, exist_ok=True)
     base = os.path.join(work, 'drawing'); stamp = os.path.join(work, 'dwg.sha')
-    sha = _sha(dwg)
-    if not (os.path.exists(stamp) and open(stamp).read() == sha and os.path.exists(base + '.json.pkl')):
+    sha = _sha(dwg) if dwg else None
+    if dwg and not (os.path.exists(stamp) and open(stamp).read() == sha and os.path.exists(base + '.json.pkl')):
         import shutil
         shutil.copy(dwg, base + '.dwg')
         r = subprocess.run(['bash', os.path.join(ROOT, 'tools', 'dwg', 'dwgprep.sh'), base + '.dwg'], capture_output=True, text=True,
@@ -154,6 +155,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
              settings=dict(file=ST.S['_path'], changed=[f'{s}.{k}' for s in ST.SPEC for k in ST.SPEC[s] if ST.S[s][k] != ST.defaults()[s][k]]),
              buyer_table=J.get('buyer_table'), price_book=J.get('price_book'), in_sample=bool(J.get('in_sample')), stages={}, blocked=None, outputs=[])
     if J.get('prediction'): S['prediction'] = J['prediction']
+    if bom and bom.get('from_pdf'): S['pdf_parts'] = True      # an edited PDF costing: R&D's parts, no buyer or size rules (D-67)
 
     S['progress'] = []
 
@@ -202,10 +204,29 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
 
     # ---------------- stage 0: read everything
     inv, segs, dwg_json, dwg_sha = None, None, None, None
-    if J.get('dwg'):
+    # a PDF that is not an R&D sheet set (a mock-up or buyer drawing: views with dimensions, D-68 / plan F6) is made into the
+    # engine's drawing file at true size, then read, drafted by the AI, redrawn, proven and costed exactly as a DWG
+    pdfs = J.get('pdf') or []
+    pdfs = [pdfs] if isinstance(pdfs, str) else list(pdfs)
+    pdf_drawing = False
+    if pdfs and not J.get('dwg') and bom is None and ST.get('pdf', 'on'):
+        from . import pdf_drawing as PDD
+        if not PDD.is_sheet_set(_rel(base, pdfs[0])):
+            mark('0 PDF drawing to mm (code)')
+            try:
+                info = PDD.to_drawing([_rel(base, x) for x in pdfs], os.path.join(work, 'drawing'))
+            except ValueError as e:
+                S['blocked'] = str(e); return finish()
+            S['pdf_drawing'] = dict(info, files=[os.path.basename(x) for x in pdfs])
+            pdf_drawing = True
+            done('0 PDF drawing to mm (code)', pages=len(info['pages']), dimensions=sum(x['dims'] for x in info['pages']),
+                 numbers_on_a_line=sum(x['numbers_with_line'] for x in info['pages']), hatched_sections=sum(x['hatched_sections'] for x in info['pages']))
+    if J.get('dwg') or pdf_drawing:
         mark('0 read')
-        inv, segs, dwg_json = convert(_rel(base, J['dwg']), work, log)
-        dwg_sha = hashlib.sha256(open(_rel(base, J['dwg']), 'rb').read()).hexdigest()
+        inv, segs, dwg_json = convert(None if pdf_drawing else _rel(base, J['dwg']), work, log)
+        h = hashlib.sha256()
+        for x in ([_rel(base, y) for y in pdfs] if pdf_drawing else [_rel(base, J['dwg'])]): h.update(open(x, 'rb').read())
+        dwg_sha = h.hexdigest()
         try:                                       # what the engine read, for a person to check (drawing_read.xlsx / .png)
             from . import extract_report as XR
             XR.write(out, dwg_json, segs, inv)
@@ -219,11 +240,11 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
 
     # ---------------- an R&D working-drawing set as a vector PDF (D-67): the parts come from its component sheets, by code. No AI is
     # called for this costing: the title blocks state the name, quantity and material, the bold numbers the finished sizes.
-    if J.get('pdf') and bom is None and until > 0 and ST.get('pdf', 'on'):
+    if pdfs and not pdf_drawing and bom is None and until > 0 and ST.get('pdf', 'on'):
         from . import pdf_sheets as PDF
         mark('0p read the PDF sheets (code)')
         try:
-            pr = PDF.read(_rel(base, J['pdf']), pictures_dir=os.path.join(out, 'pdf_pages'))
+            pr = PDF.read(_rel(base, pdfs[0]), pictures_dir=os.path.join(out, 'pdf_pages'))
         except (PDF.PdfUnreadable, PDF.PdfNotASheetSet) as e:
             S['blocked'] = str(e); return finish()
         PDF.to_xlsx(pr, os.path.join(out, 'pdf_read.xlsx'))
@@ -231,7 +252,14 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                   open(os.path.join(out, 'pdf_read.json'), 'w'), indent=1, default=str)
         bom = pr['bom']
         S['product'] = S.get('product') or bom['product']
-        S['pdf'] = dict(pr['summary'], product=pr['product'], file=os.path.basename(J['pdf']))
+        S['pdf'] = dict(pr['summary'], product=pr['product'], file=os.path.basename(pdfs[0]))
+        # "vs drawing" for a sheet set (owner, 18 Dec 2026: 'need accuracy score too'): the share of component sheets read in full -
+        # name, quantity, material and three sizes, exactly as written. A material the MBF cannot cost is still read; a sheet whose
+        # sizes or quantity are unclear is not counted.
+        comps = [p for p in pr['bom']['parts'] if p['role'] != 'assembly']
+        full = [p for p in comps if not any(f.startswith(('sizes unclear', 'quantity', 'no material')) for f in p['pdf']['flags'])]
+        S['vs_drawing'] = dict(score=round(100 * len(full) / len(comps)) if comps else 0, by='pdf sheets', sheets_read=len(full), sheets=len(comps),
+                               sizes_confirmed_by_line=pr['summary']['sizes_drawn'], sizes_checked=pr['summary']['sizes_drawn'] + pr['summary']['sizes_not_checked'])
         from . import draft_check as DC                  # only values the MBF can cost (stocked boards, known materials); no size rule
         bom, dc = DC.check(bom, pb_path, apply_rules=False)
         bom['draft_checked'] = True
@@ -341,7 +369,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         S['blocked'] = 'no parts file and no key numbers: confirm the key numbers on the Product page (Claude suggestion in key_numbers_suggestion.json) or upload a parts file'
         return finish()
     if bom is None: raise SystemExit('product.json has no "bom" (parts file) and no "key_numbers": write one first (docs/engine/READER_GUIDE.md), or run with --until 0 to list the notes.')
-    if S.get('draft') or S.get('pdf'):                   # S1 (16 Dec 2026): an AI draft (or a PDF set) gets finishing it left out; unpriced hardware is asked
+    if S.get('draft') or S.get('pdf') or S.get('pdf_parts'):   # S1 (16 Dec 2026): an AI draft (or a PDF set) gets finishing it left out; unpriced hardware is asked
         from . import finish as FIN
         fq = FIN.assign(bom)
         S['questions'] = (S.get('questions') or []) + fq
@@ -358,14 +386,14 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         locked = GS.lock_drawn(bom)                       # sizes cited from the drawing: rules may only flag them from here
         done('5e R&D general sizes (code)', changes=len(glog), locked_from_drawing=locked)
     rungs = [0, 1, 2]
-    if not inv and S.get('pdf'): rungs = [1, 2]          # a PDF set alone: no DWG notes to read
+    if not inv and (S.get('pdf') or S.get('pdf_parts')): rungs = [1, 2]          # a PDF set alone: no DWG notes to read
     elif not inv and allow_no_dwg:
         rungs = [1, 2]
         done('0 read', skipped='NO DWG: notes, lists and pictures were NOT read (allowed only for regression checks)')
 
     # ---------------- the owner's switch (10 Dec 2026): R&D's sizing rules on (default) or the sizes as read from the drawing only.
     # Off: every part's T, W and L are locked, so a rule may only FLAG what it would change (setf, A16), and the buyer habits are skipped.
-    rnd_sizing = J.get('rnd_sizing', True) is not False or bool(S.get('pdf'))   # a PDF set: R&D's own sizes, locked; the switch does not apply
+    rnd_sizing = J.get('rnd_sizing', True) is not False or bool(S.get('pdf') or S.get('pdf_parts'))   # a PDF set: R&D's own sizes, locked; the switch does not apply
     S['rnd_sizing'] = rnd_sizing
     if J.get('supplier'): S['supplier'] = J['supplier']
     drawn_log = []
@@ -384,7 +412,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
     # ---------------- stages 1-2
     mark('1-2 parts and material')
     from .checks import DRAFT_RUNGS
-    table = DRAFT_RUNGS if S.get('draft') or S.get('pdf') else None      # an AI draft or a PDF set: no product- or buyer-learnt rule (checks.DRAFT_RUNGS)
+    table = DRAFT_RUNGS if S.get('draft') or S.get('pdf') or S.get('pdf_parts') else None      # an AI draft or a PDF set: no product- or buyer-learnt rule (checks.DRAFT_RUNGS)
     r = LAD.run(bom, rules, std, inv, rungs=rungs, table=table)
     done('1-2 parts and material', passes=len(r['passes']), fixes=len(r['log']), flags=len(r['open']))
     if r['stopped']:
@@ -500,9 +528,9 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                 log_all.append(dict(pass_no='5', code='R5', rule='hardware layer: drawn bolt count', conf='Medium', part=h[0], field='qty', old=h[1], new=sug['bolts_total'], msg='drawn threaded fasteners'))
                 h[3] = f"{h[3]}; stage 4 hardware layer: {sug['bolts_total']} threaded fasteners drawn (was {h[1]})"; h[1] = sug['bolts_total']
     dual = []
-    if std and not rnd_sizing and not S.get('draft') and not S.get('pdf'):
+    if std and not rnd_sizing and not S.get('draft') and not (S.get('pdf') or S.get('pdf_parts')):
         flags.append(dict(code='L1', sev='FLAG', msg='R&D sizing rules are switched off: buyer layout habits were not applied (sizes as read from the drawing)', part='', change={}, rule='owner switch', conf='High'))
-    if std and rnd_sizing and not S.get('draft') and not S.get('pdf'):       # buyer layout habits: a person's parts file only, never an AI draft or a PDF set
+    if std and rnd_sizing and not S.get('draft') and not (S.get('pdf') or S.get('pdf_parts')):       # buyer layout habits: a person's parts file only, never an AI draft or a PDF set
         fl, dual = RL.apply(b, std, Finding)
         for f in fl:
             if f.sev == 'FIX':

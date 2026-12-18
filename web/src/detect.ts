@@ -11,7 +11,7 @@ export const KIND_LABEL: Record<Kind, string> = {
 export async function detect(file: File): Promise<Dropped> {
   const n = file.name.toLowerCase();
   if (n.endsWith('.dwg')) return { file, kind: 'dwg', why: 'buyer drawing' };
-  if (n.endsWith('.pdf')) return { file, kind: 'pdf', why: "R&D's working-drawing set: its sheets give the parts" };
+  if (n.endsWith('.pdf')) return { file, kind: 'pdf', why: 'PDF drawing (several PDFs dropped together are one drawing)' };
   if (!n.endsWith('.json')) return { file, kind: 'skip', why: 'only .dwg, .pdf and the engine\'s .json files are used here' };
   let j: any;
   try { j = JSON.parse(await file.text()); } catch { return { file, kind: 'skip', why: 'not valid JSON' }; }
@@ -29,7 +29,7 @@ export function plan(files: Dropped[], useLlm = false) {
   const has = (k: Kind) => files.some((f) => f.kind === k);
   // D-67: R&D's working-drawing PDF gives every part from its sheets' title blocks, by code: no AI, no parts or views file
   if (has('pdf') && !has('parts') && !has('key_numbers'))
-    return { ok: true, until: 5, text: has('dwg') ? 'PDF drawing set: the parts are read from its sheets (no AI); the DWG is read too.' : 'PDF drawing set: the parts are read from its sheets by code (no AI), then costed.' };
+    return { ok: true, until: 5, text: "PDF: an R&D sheet set is read by code (no AI); a mock-up or buyer drawing is made into a drawing and read by the AI agents" + (useLlm ? '.' : ' (tick Use the AI agents for that).') };
   if (!has('dwg')) return { ok: false, until: 0, text: 'Add the buyer drawing (.dwg), or R&D\'s working-drawing set (.pdf).' };
   if (!has('parts') && !has('key_numbers') && useLlm) return { ok: true, until: 5, text: 'AI flow: the agents draft the breakdown from the drawing, then it is costed.' };
   if (!has('parts') && !has('key_numbers')) return { ok: true, until: 0, text: 'Drawing only: tick Use the AI agents, or add the parts file.' };

@@ -123,7 +123,7 @@ export function StudioHome({ me }: { me: Me }) {
     setFiles((cur) => {
       const merged = [...cur];
       for (const f of found) {
-        const i = merged.findIndex((x) => x.kind === f.kind && f.kind !== 'skip');
+        const i = merged.findIndex((x) => x.kind === f.kind && f.kind !== 'skip' && f.kind !== 'pdf');   // several PDFs: one drawing (D-68)
         if (i >= 0) merged[i] = f; else merged.push(f);          // a second file of the same kind replaces the first
       }
       return merged;
@@ -135,14 +135,13 @@ export function StudioHome({ me }: { me: Me }) {
     setError('');
     try {
       const dwg = (files.find((f) => f.kind === 'dwg') || files.find((f) => f.kind === 'pdf'))!;
-      const pdfOnly = files.some((f) => f.kind === 'pdf') && !files.some((f) => f.kind === 'parts' || f.kind === 'key_numbers');
       setBusy('Creating the costing…');
       const { product } = await api<{ product: { id: number } }>('/studio/start', { method: 'POST', body: { file_name: dwg.file.name, buyer_table: 'none', price_book: 'none', rnd_sizing: rndSizing } });
       for (const f of files.filter((x) => x.kind !== 'skip')) {
         await uploadFile(product.id, f.kind, f.file, (share) => setBusy(`Uploading ${f.file.name} ${Math.round(share * 100)}%`));
       }
       setBusy('Starting the engine…');
-      const { run } = await api<{ run: { id: number } }>(`/products/${product.id}/runs`, { method: 'POST', body: { until: p.until, use_llm: useLlm && !pdfOnly } });
+      const { run } = await api<{ run: { id: number } }>(`/products/${product.id}/runs`, { method: 'POST', body: { until: p.until, use_llm: useLlm } });
       nav(`/products/${product.id}?tab=costing&run=${run.id}`);
     } catch (e) { setError((e as Error).message); setBusy(''); }
   };

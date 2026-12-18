@@ -50,12 +50,19 @@ export async function startRun(actor: User, productId: number, body: Record<stri
       `SELECT DISTINCT ON (kind) kind, id::int FROM product_file
         WHERE product_id = $1 AND deleted_at IS NULL AND status = 'ready' AND kind NOT IN ('other', 'output')
         ORDER BY kind, id DESC`, [productId]);
-    const files: Record<string, number> = Object.fromEntries(cur.rows.map((x) => [x.kind, x.id]));
-    // D-67: an R&D working-drawing PDF gives the parts by code: no parts file, views file or AI is needed (or used)
-    if (files.pdf && !files.parts && !files.key_numbers) useLlm = false;
+    const files: Record<string, number | number[]> = Object.fromEntries(cur.rows.map((x) => [x.kind, x.id]));
+    if (files.pdf) {   // D-68: a drawing can come as several PDFs dropped together (one per page): every PDF uploaded within 30 minutes of the newest
+      const set = (await c.query(
+        `SELECT id::int FROM product_file WHERE product_id = $1 AND kind = 'pdf' AND status = 'ready' AND deleted_at IS NULL
+            AND created_at >= (SELECT max(created_at) FROM product_file WHERE product_id = $1 AND kind = 'pdf' AND status = 'ready' AND deleted_at IS NULL) - interval '30 minutes'
+          ORDER BY file_name, id`, [productId])).rows.map((x) => x.id);
+      if (set.length > 1) files.pdf_set = set;
+    }
+    // D-67 / D-68: a PDF gives the parts by code (an R&D sheet set: no AI is used, the engine decides), or is a drawing the AI
+    // reads like a DWG (a mock-up or buyer drawing): no parts or views file is needed either way
     const drafted = useLlm && !files.parts && !files.key_numbers;           // D-20: Claude drafts the parts and the views
     const fromPdf = !!files.pdf && !files.parts && !files.key_numbers;
-    const missing = [!files.dwg && !files.pdf && 'the drawing (DWG, or a working-drawing PDF)',
+    const missing = [!files.dwg && !files.pdf && 'the drawing (DWG or PDF)',
                      until > 0 && !files.parts && !files.key_numbers && !drafted && !fromPdf && 'the parts file (or key numbers)',
                      until >= 4 && !files.views && !drafted && !fromPdf && 'the views file'].filter(Boolean);
     if (missing.length) throw new HttpError(409, `Upload ${missing.join(' and ')} first.`);

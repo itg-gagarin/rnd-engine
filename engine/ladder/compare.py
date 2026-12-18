@@ -29,6 +29,31 @@ def _cost_by_name(costing):
     return out
 
 
+def _held(bom_final, rows):
+    """R&D lines the engine has as a part it did not cost (the draft check held it at qty 0: an unknown material, a size
+    larger than the product ...). They were listed as "missing in the engine" (owner, 18 Dec 2026: 'the engine clearly has
+    it'); now each such line names the engine part and why it was not costed. The score is unchanged: the part is not in the
+    costing, so its price is not either."""
+    import re
+    held = [p for p in bom_final.get('parts', []) if p.get('role') != 'assembly' and not p.get('qty') and p.get('qty_drafted')]
+    used = set()
+    for r in rows:
+        if r.get('engine') or not r.get('manual'): continue
+        best, bs = None, 0.0
+        for p in held:
+            if p['id'] in used: continue
+            mv = r.get('manual_v') or [None] * 5
+            v = (None, p.get('T'), p.get('W'), p.get('L'), p.get('qty_drafted'))
+            s = 0.6 * SC.name_sim(p['name'], r['manual']) + 0.4 * SC.size_sim(v, tuple(mv))
+            if s > bs: best, bs = p, s
+        if best is not None and bs >= 0.5:
+            used.add(best['id'])
+            why = re.search(r'\[draft check\] not costed: ([^|]+)', best.get('note') or '')
+            r['held'] = dict(name=best['name'], v=[best.get('mat'), best.get('T'), best.get('W'), best.get('L'), best.get('qty_drafted')],
+                             why=(why.group(1).strip() if why else 'held by the draft check')[:240])
+    return rows
+
+
 def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=None):
     theirs = SC.rnd_lines(manual_xlsx, sheet)
     if not theirs:
@@ -52,6 +77,7 @@ def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=No
         row['cost_diff'] = round(a - b, 4)
         parts.append(row)
         if not r['mine']: missing.append(row)
+    _held(bom_final, parts)
     extra = [dict(engine=n, cost_engine=cost_e.get(n)) for n in sc['extra']]
     summ = {}
     for s in (ce or {}).get('summary', []):
@@ -103,6 +129,7 @@ def compare_pdf(bom_final, engine_xlsx, pdf_path, breakdown=None):
                  reasons=conf.get(row['mine'], (None, []))[1][:4] if row['mine'] else [])
         parts.append(x)
         if not row['mine']: missing.append(x)
+    _held(bom_final, parts)
     extra = [dict(engine=n, cost_engine=cost_e.get(n)) for n in sc['extra']]
     totals = {k: dict(label=label, engine=te.get(k), manual=None, diff=None, diff_pct=None) for k, label in (('dm', 'Direct material'), ('selling', 'Selling price'))}
     by_conf = {}
@@ -177,8 +204,9 @@ def to_xlsx(c, path, title=''):
     fields = ('material', 'T', 'W', 'L', 'qty')
 
     def line(ws, p, with_conf):
-        mv, ev = p.get('manual_v') or [None] * 5, p.get('engine_v') or [None] * 5
-        row = [p.get('manual') or '', *mv, p.get('engine') or 'MISSING in the engine', *ev, ', '.join(p.get('differs') or []) or 'same',
+        mv, ev = p.get('manual_v') or [None] * 5, p.get('engine_v') or (p['held']['v'] if p.get('held') else [None] * 5)
+        eng = p.get('engine') or (f"NOT COSTED in the engine: {p['held']['name']} ({p['held']['why']})" if p.get('held') else 'MISSING in the engine')
+        row = [p.get('manual') or '', *mv, eng, *ev, ', '.join(p.get('differs') or []) or 'same',
                p.get('cost_manual'), p.get('cost_engine'), p.get('cost_diff')]
         if with_conf: row += [p.get('confidence') or '', ' | '.join(p.get('reasons') or [])]
         ws.append([ILLEGAL_CHARACTERS_RE.sub('', v) if isinstance(v, str) else v for v in row])

@@ -20,8 +20,14 @@ import { downloadWorkbook } from '@/lib/xlsx';
 interface Row { id: number; status: string; created_at: string; source_run_id: number; code: string; product_id: number; error: string | null;
   engine_selling: number | null; manual_selling: number | null; diff_pct: number | null; part_score: number | null; identified: number | null; source_used_claude: boolean }
 type V = [string | null, number, number, number, number];
-interface P { manual: string | null; manual_v: V | null; engine: string | null; engine_v: V | null; differs: string[]; cost_manual: number | null; cost_engine: number | null; cost_diff: number;
+interface P { manual: string | null; manual_v: V | null; engine: string | null; engine_v: V | null; differs: string[]; held?: { name: string; v: V; why: string } | null; cost_manual: number | null; cost_engine: number | null; cost_diff: number;
   confidence?: string | null; reasons?: string[] }
+// an R&D line the engine has as a part it did not cost (held by the draft check): name the part and why (owner, 18 Dec 2026)
+function Held({ p }: { p: P }) {
+  if (!p.held) return <Badge variant="danger">missing in the engine</Badge>;
+  return (<div title={p.held.why}><Badge variant="warning">in the engine, not costed</Badge>
+    <div className="text-xs text-muted-foreground">{p.held.name}: {p.held.why}</div><Dims v={p.held.v} diff={p.differs} /></div>);
+}
 interface C { totals: Record<string, { label: string; engine: number | null; manual: number | null; diff: number | null; diff_pct: number | null }>; warning?: string | null;
   summary: Record<string, { label: string; engine?: number; manual?: number; diff?: number }>; score: Record<string, number>;
   parts: P[]; missing: P[]; extra: { engine: string; cost_engine: number | null }[]; biggest: P[]; sheet: string;
@@ -138,7 +144,7 @@ function downloadLocal(c: C, name: string) {
   const red: [number, number][] = [];
   const rows = c.parts.map((p, i) => {
     p.differs.forEach((f) => { const k = F.indexOf(f); if (k >= 0) { red.push([i + 1, 1 + k]); if (p.engine) red.push([i + 1, 7 + k]); } });
-    return [p.manual, ...(p.manual_v || Array(5).fill('')), p.engine || 'MISSING in the engine', ...(p.engine_v || Array(5).fill('')),
+    return [p.manual, ...(p.manual_v || Array(5).fill('')), p.engine || (p.held ? `NOT COSTED in the engine: ${p.held.name} (${p.held.why})` : 'MISSING in the engine'), ...(p.engine_v || p.held?.v || Array(5).fill('')),
       p.differs.join(', ') || 'same', p.cost_manual, p.cost_engine, p.cost_diff, p.confidence || ''];
   });
   downloadWorkbook(name, [
@@ -207,7 +213,7 @@ export function Compare({ cmpId }: { cmpId?: number } = {}) {
         <DataTable rows={c.biggest} rowKey={(_, i) => i} initialSort={{ key: 'cost', dir: 'asc' }} filterPlaceholder="Filter parts" empty="No difference." cols={[
           { key: 'part', header: 'Part', sort: (p) => p.manual || p.engine, cell: (p) => <span className="font-medium">{p.manual || p.engine}</span> },
           { key: 'man', header: 'Manual (mat T W L qty)', text: (p) => String(p.manual_v?.[0] ?? ''), cell: (p) => <Dims v={p.manual_v} diff={p.differs} /> },
-          { key: 'eng', header: 'Engine', text: (p) => p.engine || 'missing', cell: (p) => (p.engine ? <><div className="text-xs text-muted-foreground">{p.engine}</div><Dims v={p.engine_v} diff={p.differs} /></> : <Badge variant="danger">missing in the engine</Badge>) },
+          { key: 'eng', header: 'Engine', text: (p) => p.engine || (p.held ? 'not costed' : 'missing'), cell: (p) => (p.engine ? <><div className="text-xs text-muted-foreground">{p.engine}</div><Dims v={p.engine_v} diff={p.differs} /></> : <Held p={p} />) },
           { key: 'what', header: 'What differs', sort: (p) => p.differs.join(', '), cell: (p) => <span className="text-xs">{p.differs.join(', ')}</span> },
           { key: 'cost', header: 'Cost effect', align: 'right', sort: (p) => -Math.abs(p.cost_diff || 0), text: () => '',
             cell: (p) => <span className={cn('font-mono', (p.cost_diff || 0) < 0 ? 'text-[#a8392d]' : 'text-[#2f6b45]')}>{signed(p.cost_diff)}</span> },
@@ -219,7 +225,7 @@ export function Compare({ cmpId }: { cmpId?: number } = {}) {
           <DataTable rows={c.parts} rowKey={(_, i) => i} filterPlaceholder="Filter lines" rowClassName={(p) => (p.differs.length ? undefined : 'opacity-70')} cols={[
             { key: 'man', header: 'Manual line', sort: (p) => p.manual, cell: (p) => <span className="text-sm">{p.manual}</span> },
             { key: 'mv', header: 'Manual', text: (p) => String(p.manual_v?.[0] ?? ''), cell: (p) => <Dims v={p.manual_v} diff={p.differs} /> },
-            { key: 'eng', header: 'Engine part', sort: (p) => p.engine || '', text: (p) => p.engine || 'missing', cell: (p) => <span className="text-sm">{p.engine || <Badge variant="danger">missing</Badge>}</span> },
+            { key: 'eng', header: 'Engine part', sort: (p) => p.engine || p.held?.name || '', text: (p) => p.engine || (p.held ? 'not costed' : 'missing'), cell: (p) => <span className="text-sm">{p.engine || <Held p={p} />}</span> },
             { key: 'ev', header: 'Engine', text: (p) => String(p.engine_v?.[0] ?? ''), cell: (p) => <Dims v={p.engine_v} diff={p.differs} /> },
             { key: 'conf', header: 'Confidence', sort: (p) => ['high', 'medium', 'low'].indexOf(p.confidence || ''), text: (p) => p.confidence || '',
               cell: (p) => <span className="text-xs text-muted-foreground" title={(p.reasons || []).join('\n')}>{p.confidence || ''}</span> },

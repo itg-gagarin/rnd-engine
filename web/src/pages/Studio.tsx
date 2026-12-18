@@ -30,7 +30,7 @@ interface CLine { kind: string; name: string; asm?: string | null; material_usd:
 // material codes as words (owner, 17 Dec 2026: 'just write the material: mixwood, mahony, sengon or PB'); a solid wood code
 // takes the species the costing priced it as (M is the product's main wood: mahogany on most, sungkai on the console)
 const BOARD: Record<string, string> = { m: 'MDF', m1: 'MDF', p: 'PB', p1: 'PB', l: 'LVL sengon', y: 'Plywood', asm: '' };
-const SOLID: Record<string, string> = { M: 'Mahony', MX: 'Mixwood', s: 'Sungkai' };
+const SOLID: Record<string, string> = { M: 'Mahony', MX: 'Mixwood', s: 'Sungkai', SU: 'Sungkai', P: 'Pinus', PI: 'Pinus import', K: 'Karet', J: 'Jati', MA: 'Mango', A: 'Akasia', MI: 'Mindi', S: 'Sengon' };
 function matName(code: string | null | undefined, species?: Record<string, { name: string | null }>): string {
   if (!code) return '';
   const sp = species?.[code]?.name;
@@ -502,7 +502,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                             onChange={(e) => setEdits({ ...edits, [sp.id]: { ...edits[sp.id], [k]: e.target.value === String(sp[k]) ? undefined : e.target.value } })} /></label>
                       ))}
                     </div>
-                    <p className="!mt-1 !mb-0 text-[11px] text-muted-foreground">M mahogany · MX mixwood · m MDF · p particle board · l LVL</p>
+                    <p className="!mt-1 !mb-0 text-[11px] text-muted-foreground">M mahogany · MX mixwood · P pine · SU sungkai · m MDF · p particle board · l LVL</p>
                   </div>
                 )}
                 <div>

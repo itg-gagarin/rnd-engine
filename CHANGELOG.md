@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.44, 18 Dec 2026: every wood the costing form knows; truer comparisons with R&D
+- **Parts in pine, sungkai, karet, jati, mango and the other woods of the MBF form are now costed** (before, only mahogany and mixwood; a pine drawer box was left out of the costing). The form's four wood slots follow the woods the parts use; a fifth wood is asked.
+- **Compare with R&D reads R&D's codes in either case** ("M1" is MDF): material agreement on Serena 60 went from 29 % to 100 %.
+- **A part the engine has but did not cost is shown as "in the engine, not costed" with the reason**, not "missing in the engine".
+- **PDF sheet sets:** the product size is read when written "1524 ( W ) x 560 (D) x 952 (H)" (before, the carton was sized from the largest parts), and a square panel such as 15 x 600 x 600 is no longer "unclear".
+- **The PDF page zoom works** (the page itself grows, up to 400 %).
+
 ## 1.43, 18 Dec 2026: mock-up and buyer drawings as PDF; the vanity DWG no longer stops at the planner
 - **A PDF that is a drawing (views, sections, dimensions: an R&D mock-up or a buyer drawing) is now costed like a DWG:** the engine makes it into a drawing at true size (the scale comes from its own dimensions), then the AI agents draft the breakdown, the parts are **redrawn over it**, every size is proven against it and the MBF is made. Labels written on dimensions ("441 Top panel") and the material list go to the AI as written. Tick "Use the AI agents" for these.
 - **Drop several PDFs together when one drawing is split over several files** (for example page 1, 2 and 3): they are read as one drawing, in file-name order.

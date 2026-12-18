@@ -3,6 +3,7 @@ A buyer table may hold layout_habit rules (sizes R&D derives from the OVERALL si
 with the number of products they were seen on. Habits seen on >= 2 products of the buyer are applied (Tier 2, covered by the
 buyer table); the drawn size stays in the part note and in the dual-size table. Habits seen once are flagged only.
 habit_parts: parts R&D adds without drawing them - always FLAG (never costed silently)."""
+from . import woods as WD
 from . import settings as ST
 
 
@@ -91,7 +92,7 @@ def finish_per_member(bom, buyer, Finding):
         kids = [p for p in P if p['role'] != 'assembly' and p.get('asm') == (a.get('asm') or a['name']) and p.get('qty')]   # the heading's asm, as in mbf.spec_source
         if not kids or any(k['role'] in SKIN for k in kids): continue
         for k in kids:
-            if k['mat'] in ('M', 'MX'): k['fin_member'] = a['fin'] if k.get('visible') else (k.get('fin') or 'd')
+            if WD.is_solid(k['mat']): k['fin_member'] = a['fin'] if k.get('visible') else (k.get('fin') or 'd')
             else: k['fin_member'] = k.get('fin') or a['fin']
         out.append(Finding('L5', 'FIX', f"{a['name']}: finished per member ({', '.join(sorted({k['fin_member'] for k in kids}))}) instead of one box '{a['fin']}' - open frame", a['id'], {}, 'buyer finishing habit (Tier 2)'))
         a['fin_asm_was'] = a['fin']; a['fin'] = None

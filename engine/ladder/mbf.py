@@ -1,5 +1,6 @@
 """Write an engine BOM into the Integra Material Breakdown Form (rev 30-10-26) and recalculate."""
 import json, os, subprocess, sys, tempfile
+from . import woods as WD
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECALC = os.environ.get('MBF_RECALC', os.path.join(HERE, '..', 'tools', 'recalc.py'))
@@ -94,7 +95,7 @@ def spec_source(b):
                 C.append(('asm', p['name'], blank(p.get('T')), blank(p.get('W')), blank(p.get('L')), p['qty'], p.get('fin'), p.get('note', '')))
         for p in ps:
             if p['role'] == 'assembly' or not p['qty']: continue
-            wood = p['mat'] if p['mat'] in ('M', 'MX') else None
+            wood = p['mat'].upper() if WD.is_solid(p['mat']) else None      # any wood the form prices (D-69)
             board = None if wood else p['mat']
             t = (p['name'], p['T'], p['W'], p['L'], p['qty'], wood, board, (p.get('note') or '')[:250])
             t = t + ('OFFCUT' if p.get('offcut') else '',)
@@ -114,6 +115,7 @@ def spec_source(b):
              f"NOTES = {[(b['product'] + ' - engine pass ladder output', None), ('Sumber', b.get('source_pass', ''))] + ([('Fitted to the form', ', '.join(fitted))] if fitted else [])!r}",
              f"HW_BLOCK = {b.get('hw_block', 'hardware')!r}", f"PRICE_FACTORS = {b.get('price_factors') or {}!r}",
              f"HEADER = {header(b)!r}",
+             f"WOOD_SLOTS = {tuple(WD.CODES[c][0] for c in WD.slots([p.get('mat') for p in b['parts'] if p.get('qty')])[0])!r}",
              f"STYRO_FACTOR = {pk.get('styro_factor', 0.4)!r}", f"MIDDLE_N = {pk.get('middle', 8)!r}", f"VBOARD = {vb!r}", f"PACK_SET = {pk.get('set_rows')!r}"]
     return '\n'.join(lines) + '\n'
 

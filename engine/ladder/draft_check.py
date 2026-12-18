@@ -15,7 +15,7 @@ the price book, so it adds no product, buyer or R&D information:
   - S04 for every skin with long and cross strips: cross strip L = skin W - 2 x long strip W (Tier 1).
 A part that fails is kept in the breakdown with qty 0 (so it is not costed) and a note, and the reason goes to R&D."""
 import json, os, re
-from . import settings as ST
+from . import settings as ST, woods as WD
 
 TEMPLATE_BOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'standards', 'price_books', 'april_2025.json')
 ALIAS = {'mdf': 'm', 'pb': 'p', 'particle': 'p', 'particleboard': 'p', 'lvl': 'l', 'm': 'm', 'p': 'p', 'l': 'l', 'M': 'M', 'MX': 'MX',
@@ -71,8 +71,12 @@ def check(bom, price_book_path, apply_rules=True):
         if p.get('role') == 'assembly': continue
         why = []
         mat = p.get('mat')
-        code = ALIAS.get(str(mat).strip(), ALIAS.get(str(mat).strip().lower()))
-        if code is None: why.append(f"material {mat!r} is not one the MBF can cost (M, MX, m, p, l)")
+        m0 = str(mat).strip()
+        code = ALIAS.get(m0)
+        if code is None and WD.is_solid(m0): code = m0.upper()        # any wood of the form, exact code (D-69): 'P' is pine, not PB
+        if code is None: code = ALIAS.get(m0.lower())
+        if code is None: code = WD.code_for(mat)                      # 'PINUS', 'solid pine'
+        if code is None: why.append(f"material {mat!r} is not one the MBF can cost (a wood of the form, or m, p, l)")
         elif code != mat: fixed.append(dict(id=p['id'], name=p['name'], field='mat', was=mat, now=code)); p['mat'] = code
         v = p.get('veneer')                     # [face sides, backer sides], each 0, 1 or 2 (live 10 Dec: sizes written here gave 955 USD veneer)
         if v is not None and not (isinstance(v, (list, tuple)) and len(v) == 2 and all(_num(x) in (0, 1, 2) for x in v)):
@@ -120,4 +124,13 @@ def check(bom, price_book_path, apply_rules=True):
             if want > 0 and abs((_num(p['L']) or 0) - want) > 0.5:
                 fixed.append(dict(id=p['id'], name=p['name'], field='L', was=p['L'], now=want, rule='S04'))
                 p['L'] = int(want) if float(want).is_integer() else want
+    # the form has four wood slots: a fifth wood cannot be priced (D-69), so its parts are asked, not costed at 0
+    _, extra = WD.slots([p.get('mat') for p in b['parts'] if p.get('role') != 'assembly' and p.get('qty')])
+    for p in b['parts']:
+        if p.get('role') != 'assembly' and p.get('qty') and str(p.get('mat')).upper() in extra:
+            w = f"wood {p['mat']} is a fifth wood: the MBF form prices four woods per product"
+            held.append(dict(id=p['id'], name=p['name'], why=w, qty=p.get('qty')))
+            questions.append(f"{p['name']} ({p['id']}): not costed - {w}. R&D: which wood should it be costed as?")
+            p['qty_drafted'] = p.get('qty'); p['qty'] = 0
+            p['note'] = ((p.get('note') or '') + ' | [draft check] not costed: ' + w)[:500]
     return b, dict(fixed=fixed, not_costed=held, questions=questions, stocked={k: v for k, v in st.items()})

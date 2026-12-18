@@ -39,7 +39,8 @@ export async function rerun(actor: User, runId: number) {
 }
 
 const EDITABLE = ['T', 'W', 'L', 'qty', 'mat'] as const;
-const MATS = ['M', 'MX', 'm', 'p', 'l', 'y'];
+// boards (m MDF, p PB, l LVL, y ply) and every solid wood the MBF form prices (engine/ladder/woods.py, D-69)
+const MATS = ['m', 'p', 'l', 'y', 'M', 'MX', 'P', 'K', 'R', 'RO', 'SU', 'J', 'MI', 'TP', 'A', 'MA', 'G', 'MF', 'PF', 'RF', 'W', 'WA', 'B', 'S', 'MXF', 'PIF', 'PI', 'PC', 'OE'];
 
 /** Apply a person's edits to the run's parts file, save it as a new version, and cost it again (no Claude). */
 export async function recost(actor: User, runId: number, body: Record<string, unknown>) {

@@ -1,6 +1,7 @@
 """Checks for the pass ladder. Each check returns Findings; a FIX finding carries the exact change and is applied automatically,
 FLAG needs a person (or the LLM reviser) to decide, BLOCK stops the ladder until it is resolved.
 Rungs follow the user's order: 0 read everything, 1 parts, 2 material, 3 cost."""
+from . import woods as WD
 from . import settings as ST
 from dataclasses import dataclass, field
 import math, re
@@ -272,7 +273,7 @@ def r1_collection(b, ctx):
 def r2_material(b, ctx):
     R = ctx['rules']; out = []
     for p in parts(b):
-        if p['mat'] in ('M', 'MX') and p['role'] not in ('top_core_long', 'top_core_cross', 'top_core_cross_centre'):
+        if WD.is_solid(p['mat']) and p['role'] not in ('top_core_long', 'top_core_cross', 'top_core_cross_centre'):
             if p.get('visible') is None: continue        # not known (an AI draft that did not say): keep its material, do not call it
             want = R['visible_solid'] if p.get('visible') else R['hidden_solid']   # hidden (NI2 16 Dec 2026: legs went mixwood)
             out += setf(p, 'B4', 'visible solid = mahogany, hidden = mixwood', 'Medium', mat=want)
@@ -372,7 +373,7 @@ def r2_section(b, ctx):
     """v0.8: a solid member is written T x W with T the smaller section size (R&D: front rails 25 x 40, not 40 x 25). Volume unchanged."""
     out = []
     for p in b['parts']:
-        if p['role'] != 'assembly' and p.get('mat') in ('M', 'MX') and isinstance(p.get('T'), (int, float)) and isinstance(p.get('W'), (int, float)) and p['T'] > p['W']:
+        if p['role'] != 'assembly' and WD.is_solid(p.get('mat')) and isinstance(p.get('T'), (int, float)) and isinstance(p.get('W'), (int, float)) and p['T'] > p['W']:
             out += setf(p, 'B9', 'solid section written T <= W (R&D convention)', T=p['W'], W=p['T'])
     return out
 

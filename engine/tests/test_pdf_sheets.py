@@ -102,6 +102,11 @@ class ReadTheSheets(unittest.TestCase):
         with self.assertRaises(P.PdfNotASheetSet):
             P.read(_set(self.tmp, [plain], 'plain.pdf'))
 
+    def test_product_size_with_spaces_in_the_brackets(self):
+        over = SP.Sheet().text(60, 100, 'CODE NO : # 99.001 PRODUCT SIZE : 1200 ( W ) x 500 (D) x 800 ( H )')
+        r = P.read(_set(self.tmp, [over, SP.component('PANEL', '1', 'MDF', 15, 300, 600, 2)]))
+        self.assertEqual(r['product']['size'], dict(W=1200, D=500, H=800))
+
     def test_material_names_map_to_mbf_codes(self):
         self.assertEqual(P.material_code('MDF'), 'm')
         self.assertEqual(P.material_code('mdf e1'), 'm')

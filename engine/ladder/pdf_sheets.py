@@ -117,15 +117,21 @@ def _title_top(ws, page_h):
     return min(tops) - 6 if tops else page_h
 
 
-def _sizes(bold_nums):
-    """thickness, width, length from the distinct bold numbers (None when unclear) and why"""
+def _sizes(bold_nums, mat=None):
+    """thickness, width, length from the distinct bold numbers (None when unclear) and why. Two numbers written equally
+    often: a sheet board (MDF, PB, LVL, ply) is a square panel (15 x 600 x 600), a solid wood part a square section
+    (40 x 40 x 858); with no material it stays unclear (D-69, 18 Dec 2026: a sink support panel was flagged)"""
     vals = [round(v, 1) for v in bold_nums]
     cnt = Counter(vals)
     d = sorted(cnt)
     if len(d) == 3: return d, None
     if len(d) == 2:
         a, b = d
-        if cnt[a] == cnt[b]: return None, f'two sizes {a:g} and {b:g} written equally often: which one is doubled is unclear'
+        if cnt[a] == cnt[b]:
+            if mat in ('m', 'p', 'l', 'y'): return [a, b, b], None
+            from . import woods as WD
+            if WD.is_solid(mat): return [a, a, b], None
+            return None, f'two sizes {a:g} and {b:g} written equally often: which one is doubled is unclear'
         return ([a, a, b] if cnt[a] > cnt[b] else [a, b, b]), None
     if not d: return None, 'no bold size on the sheet'
     if len(d) == 1: return None, f'only one bold size ({d[0]:g})'
@@ -283,9 +289,11 @@ def material_code(text, table=None):
     if not t: return None
     table = table or _mat_map()
     if t in table: return table[t]
-    for k in sorted(table, key=len, reverse=True):          # 'MDF 15' or 'MDF E1' -> MDF
-        if re.search(r'(^|\W)' + re.escape(k) + r'(\W|$)', t): return table[k]
-    return None
+    # the word that comes first decides ('LVL SENGON' is LVL, 'MDF 15 + VENEER' is MDF), the longer one on a tie
+    hits = [(m.start(), -len(k), table[k]) for k in table for m in [re.search(r'(^|\W)' + re.escape(k) + r'(\W|$)', t)] if m]
+    if hits: return min(hits)[2]
+    from . import woods as WD                                # any wood the MBF form prices, by its name (D-69): 'PINUS' -> P
+    return WD.code_for(t)
 
 
 def _product(pages_words):
@@ -295,7 +303,7 @@ def _product(pages_words):
     for ws in pages_words:
         for r in _rows(ws):
             txt = ' '.join(w['text'] for w in r)
-            m = re.search(r'PRODUCT SIZE\s*:?\s*(\d+)\s*\(W\)\s*x\s*(\d+)\s*\(D\)\s*x\s*(\d+)\s*\(H\)', txt, re.I)
+            m = re.search(r'PRODUCT SIZE\s*:?\s*(\d+)\s*\(\s*W\s*\)\s*x\s*(\d+)\s*\(\s*D\s*\)\s*x\s*(\d+)\s*\(\s*H\s*\)', txt, re.I)
             if m and not size: size = dict(W=float(m.group(1)), D=float(m.group(2)), H=float(m.group(3)))
             h = next((j for j, w in enumerate(r) if w['bold'] and w['size'] > 12 and w['text'].startswith('#')), None)
             if not name and h is not None:
@@ -345,7 +353,8 @@ def read(pdf_path, pictures_dir=None):
                 s['kind'] = 'assembly' if (s['unit'] in ('SET', 'SETS') or any(up.startswith(a) for a in asm_words)) else 'component'
                 bold = [w for w in ws if w['bold'] and w['top'] < area_top and NUM.match(w['text']) and _f(w['text'])]
                 s['bold'] = [_f(w['text']) for w in bold]
-                twl, why = _sizes(s['bold'])
+                mat0 = material_code(s['material_text'], mats) if s['kind'] == 'component' else None
+                twl, why = _sizes(s['bold'], mat0)
                 s['sizes'] = twl
                 if why: s['flags'].append(f'sizes unclear: {why}')
                 s['premilling'] = _premilling(ws, area_top)
@@ -457,7 +466,8 @@ def answer_key(read_result):
     for p in read_result['bom']['parts']:
         if p['role'] == 'assembly' or not p.get('qty') or p.get('T') is None: continue
         m = p['mat']
-        out.append(dict(row=p['pdf']['page'], name=p['name'], v=(MATW.get(m) if m in ('M', 'MX') else MATB.get(m, m), p['T'], p['W'], p['L'], p['qty'])))
+        from .score import wood_or_board
+        out.append(dict(row=p['pdf']['page'], name=p['name'], v=(wood_or_board(m) or m, p['T'], p['W'], p['L'], p['qty'])))
     return out
 
 

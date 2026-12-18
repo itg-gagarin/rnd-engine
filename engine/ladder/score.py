@@ -6,8 +6,21 @@ import math, re, openpyxl, warnings
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 warnings.filterwarnings('ignore')
-MATB = {'m': 'MDF', 'm1': 'MDF', 'p': 'PB', 'p1': 'PB', 'l': 'LVL', 'y': 'PLY'}
+MATB = {'m': 'MDF', 'm1': 'MDF', 'p': 'PB', 'p1': 'PB', 'l': 'LVL', 'y': 'PLY', 'y1': 'PLY'}
 MATW = {'m': 'Mahoni', 'M': 'Mahoni', 'mx': 'Mixwood', 'MX': 'Mixwood', 'x': 'Mixwood', 'X': 'Mixwood'}
+# every wood the MBF form prices, by its code (D-69: R&D's pine drawer box is code P); MDF / PB / LVL / ply in either case
+from . import woods as _WD
+for _c, (_i, _n) in _WD.CODES.items(): MATW.setdefault(_c, _n.split(' NON FSC')[0].split(' FSC')[0].title())
+
+
+def board(code):
+    """a board code in column I as R&D writes it ('M1', 'm', 'P') -> MDF / PB / LVL / PLY (case does not matter)"""
+    return MATB.get(str(code).strip().lower(), code) if code is not None else None
+
+
+def wood_or_board(code):
+    """an engine material code -> the same words R&D's lines are read as"""
+    return MATW[code] if _WD.is_solid(code) or code in ('M', 'MX') else MATB.get(code)
 ROLE_KW = {
  'top_skin': ['panel top'], 'top_core_long': ['penebal (depan', 'muka - blk', 'penebal top 1 (muka'], 'top_core_cross': ['samp - tgh', 'penebal top 1 (samp', 'penebal top 1 (tgh'],
  'side_skin': ['panel samp'], 'side_frame_v': ['penebal tegak', 'frame samp tegak', 'frame kaki'], 'side_frame_h': ['penebal datar', 'frame samp datar'],
@@ -31,14 +44,14 @@ def rnd_lines(path, sheet):
         b = b.strip()
         if b.startswith('RAKITAN') or b.upper() == b and row[7] is None and row[8] is None: continue
         h, i = row[7], row[8]
-        mat = MATW.get(h) if h else MATB.get(i, i)
+        mat = MATW.get(str(h).strip().upper(), MATW.get(h)) if h else board(i)
         if row[3] is None: continue
         out.append(dict(row=r, name=b, v=(mat, row[3], row[4], row[5], row[6])))
     return out
 
 
 def my_lines(bom):
-    return [dict(id=p['id'], name=p['name'], role=p['role'], v=(MATW[p['mat']] if p['mat'] in ('M', 'MX') else MATB.get(p['mat']), p['T'], p['W'], p['L'], p['qty']))
+    return [dict(id=p['id'], name=p['name'], role=p['role'], v=(wood_or_board(p['mat']), p['T'], p['W'], p['L'], p['qty']))
             for p in bom['parts'] if p['role'] != 'assembly' and p['qty']]
 
 

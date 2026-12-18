@@ -45,7 +45,7 @@ setv('G5', 'AW #4050-4010 NIGHTSTAND 2 DRAWER (28" x 18" x 29")')
 setv('G6', 712); setv('J6', 457); setv('N6', 737)
 setv('G8', 807); setv('J8', 552); setv('N8', 857)    # P01
 setv('Y16', 'NC Stn 4-Stp High')                     # spec
-setv('B15', 1); setv('D15', 23); setv('I15', 3)      # M mahoni non FSC, MX mixwood non FSC, slot 3 unused
+setv('B15', 1); setv('D15', 23); setv('I15', 3)      # M mahoni non FSC, MX mixwood non FSC, slot 3 unused (replaced below)
 setv('V6', '=ROUNDDOWN(64.86/Z9,0)'); setv('V7', '=ROUNDDOWN(73.14/Z9,0)')
 mp = wb['Matrix Price']
 mp['E2'].value = 'MDF Karet / Local CARB P2 NON FSC'
@@ -56,6 +56,9 @@ mp['J2'].value = 'LVL SENGON CARB P2 NON FSC'
 import importlib.util
 _sp = importlib.util.spec_from_file_location('spec', sys.argv[2]); S = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(S)
 M, MX, A, OFF = S.M, S.MX, S.A, S.OFF
+# D-69: the four wood slots hold the woods the parts use (ladder.woods.slots), as indexes into the form's wood list
+for _cell, _ix in zip(('B15', 'D15', 'I15', 'P15'), getattr(S, 'WOOD_SLOTS', (1, 23, 3, 13))):
+    setv(_cell, _ix)
 C, V, HW, NOTES = S.C, S.V, S.HW, S.NOTES
 for _r, _n, _q in getattr(S, 'PACK_EXTRA', []): pass
 setv('G2', 'AW')

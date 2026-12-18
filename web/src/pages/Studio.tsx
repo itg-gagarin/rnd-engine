@@ -39,7 +39,8 @@ function matName(code: string | null | undefined, species?: Record<string, { nam
 }
 const FACTOR: Record<string, 'DLC' | 'FOH' | 'MARGIN' | 'DEFECT'> = { dlc: 'DLC', foh: 'FOH', margin: 'MARGIN', defect: 'DEFECT' };   // cost-summary lines a person may change
 interface HwLine { row: number; name: string; qty: number | null; price_idr: number | null; total_idr: number | null; usd: number | null; note?: string | null }
-interface Costing { species?: Record<string, { name: string | null }>; lines: CLine[]; hardware?: HwLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
+const FIN_SYSTEMS = ['ME', 'NC Solid High', 'NC Solid Low', 'NC Stn 3-Stp High', 'NC Stn 3-Stp Low', 'NC Stn 4-Stp High', 'NC Stn 4-Stp Low', 'Solid lead content'];
+interface Costing { finishing_system?: string | null; species?: Record<string, { name: string | null }>; lines: CLine[]; hardware?: HwLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
 interface Step { step: string; status: string; at: string; info?: Record<string, unknown> }
 interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; progress: Step[] | null; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
   outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string; rnd_sizing?: boolean; supplier?: string | null }; llm_calls: LlmCall[] }
@@ -87,6 +88,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const [find, setFind] = useState('');
   const [error, setError] = useState('');
   const [edits, setEdits] = useState<Record<string, Partial<Record<'T' | 'W' | 'L' | 'qty' | 'mat', string>>>>({});
+  const [finEdit, setFinEdit] = useState<string | undefined>(undefined);   // finishing system chosen in the cost summary ('none' = no finishing)
   const [factorEdits, setFactorEdits] = useState<Partial<Record<'DLC' | 'FOH' | 'MARGIN' | 'DEFECT', string>>>({});   // % typed in the cost summary
   const [hwEdits, setHwEdits] = useState<Record<string, { qty?: string; price?: string }>>({});                       // hardware lines by name
   const [busy, setBusy] = useState('');
@@ -136,7 +138,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
     fetchBlob(f).then((b) => { url = URL.createObjectURL(b); setPdfImg(url); }).catch(() => setPdfImg(null));
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [pdfPage, d]);
-  useEffect(() => { setPdfPage(null); setD(null); setSel(null); setEdits({}); setFactorEdits({}); setHwEdits({}); setBd(null); setCost(null); setRd(null); setFileErr(''); }, [id]);   // another run: start clean
+  useEffect(() => { setPdfPage(null); setD(null); setSel(null); setEdits({}); setFactorEdits({}); setHwEdits({}); setFinEdit(undefined); setBd(null); setCost(null); setRd(null); setFileErr(''); }, [id]);   // another run: start clean
   const active = d && ['queued', 'running'].includes(d.run.status);
   useEffect(() => { if (!active) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [active, load]);
 
@@ -187,7 +189,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const aiRun = run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers;
   const canEdit = me.permissions.includes('products.edit') && ['done', 'blocked'].includes(run.status);
   const nEdits = Object.values(edits).reduce((n, e) => n + Object.values(e).filter((v) => v !== undefined && v !== '').length, 0)
-    + Object.values(factorEdits).filter((v) => v !== undefined && v !== '').length
+    + Object.values(factorEdits).filter((v) => v !== undefined && v !== '').length + (finEdit !== undefined ? 1 : 0)
     + Object.values(hwEdits).reduce((n, e) => n + Object.values(e).filter((v) => v !== undefined && v !== '').length, 0);
   const act = async (what: 'pause' | 'resume' | 'cancel') => {
     setError(''); setBusy(what === 'pause' ? 'Pausing…' : what === 'resume' ? 'Resuming…' : 'Cancelling…');
@@ -208,8 +210,8 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
       const pf = Object.fromEntries(Object.entries(factorEdits).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, Number(v) / 100]));
       const hw = Object.entries(hwEdits).map(([name, e]) => ({ name, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined && v !== '')) }))
         .filter((h) => Object.keys(h).length > 1);
-      const r = await api<{ run: { id: number } }>(`/runs/${run.id}/recost`, { method: 'POST', body: { edits: list, hardware: hw, ...(Object.keys(pf).length ? { price_factors: pf } : {}) } });
-      setEdits({}); setFactorEdits({}); setHwEdits({}); nav(`/products/${product.id}?tab=costing&run=${r.run.id}`);
+      const r = await api<{ run: { id: number } }>(`/runs/${run.id}/recost`, { method: 'POST', body: { edits: list, hardware: hw, ...(Object.keys(pf).length ? { price_factors: pf } : {}), ...(finEdit !== undefined ? { finishing: finEdit } : {}) } });
+      setEdits({}); setFactorEdits({}); setHwEdits({}); setFinEdit(undefined); nav(`/products/${product.id}?tab=costing&run=${r.run.id}`);
     } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   };
   const compare = async (f: File | undefined) => {
@@ -407,7 +409,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
               <div>
                 <h5><span>Cost summary</span><span>USD</span></h5>
                 <table className="sum"><tbody>
-                  {cost.summary.filter((s) => s.usd || ['dm', 'selling'].includes(s.key) || (canEdit && FACTOR[s.key])).map((s) => {
+                  {cost.summary.filter((s) => s.usd || ['dm', 'selling'].includes(s.key) || (canEdit && (FACTOR[s.key] || s.key === 'finishing'))).map((s) => {
                     const shown = preview && preview[s.key] != null ? preview[s.key] : s.usd;
                     const moved = preview && preview[s.key] != null && s.usd != null && Math.abs(preview[s.key] - s.usd) > 0.005;
                     const fk = FACTOR[s.key];
@@ -419,11 +421,19 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                             <input aria-label={`${s.label} %`} className="mini w-[52px]" inputMode="decimal"
                               value={factorEdits[fk] ?? String(pct)} onChange={(e) => setFactorEdits({ ...factorEdits, [fk]: e.target.value === String(pct) ? undefined : e.target.value })} />
                             <span className="muted text-xs">%</span></span>)
-                          : s.factor ? <span className="muted"> {pct}%</span> : null}</td><td className={moved ? 'font-semibold text-[#5d8169]' : ''}>{usd(shown)}</td>
+                          : s.factor ? <span className="muted"> {pct}%</span> : null}
+                          {s.key === 'finishing' && canEdit && (
+                            <select aria-label="Finishing system" className="mini ml-1 max-w-[150px] align-middle text-xs" value={finEdit ?? cost.finishing_system ?? ''}
+                              onChange={(e) => setFinEdit(e.target.value === (cost.finishing_system ?? '') ? undefined : e.target.value)}>
+                              {!cost.finishing_system && <option value="">as costed</option>}
+                              <option value="none">No finishing</option>
+                              {FIN_SYSTEMS.map((f) => <option key={f} value={f}>{f}</option>)}
+                            </select>)}</td><td className={moved ? 'font-semibold text-[#5d8169]' : ''}>{usd(shown)}</td>
                       </tr>);
                   })}
                 </tbody></table>
                 {preview && <p className="muted mt-1 text-xs">Green values follow the % you typed. "Save and cost again" keeps them in the costing and the download.</p>}
+                {finEdit !== undefined && <p className="muted mt-1 text-xs">Finishing {finEdit === 'none' ? 'removed' : `as ${finEdit}`}: "Save and cost again" applies it.</p>}
                 {typedBad && <p className="mt-1 text-xs text-red-700">{typedBad}</p>}
               </div>
             )}

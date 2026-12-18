@@ -1,6 +1,10 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.45, 18 Dec 2026: finishing in the cost summary; installation sheets are not parts
+- **The cost summary now has a finishing choice:** any finishing system of the MBF form, or **No finishing** (for example when R&D's sheet has none). "Save and cost again" applies it with the % you typed for labour, overhead, margin and defect.
+- **PDF sheet sets:** installation sheets (PEMASANGAN ..., for example fitting the sink into the stone top) are read as instructions, not as parts to cost. Serena 60 now reads 61 of 61 component sheets in full (vs drawing 100 %).
+
 ## 1.44, 18 Dec 2026: every wood the costing form knows; truer comparisons with R&D
 - **Parts in pine, sungkai, karet, jati, mango and the other woods of the MBF form are now costed** (before, only mahogany and mixwood; a pine drawer box was left out of the costing). The form's four wood slots follow the woods the parts use; a fifth wood is asked.
 - **Compare with R&D reads R&D's codes in either case** ("M1" is MDF): material agreement on Serena 60 went from 29 % to 100 %.

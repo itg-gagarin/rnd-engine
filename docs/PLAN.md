@@ -130,3 +130,24 @@ Questions for the owner (the answers go into docs/SPEC.md):
 ## Questions for the owner
 - Who reviews pull requests for this repository?
 - Approve slices 2 and 3 now, and ask R&D for the slice 4 samples?
+
+## New MBF format "Format Costing Update Des 26" (owner, 18 Dec 2026: "attached format costing is what can we use"; waiting for answers)
+What was compared (the owner's file, opened with the password given; content not used, not in the repository):
+- Same four sheets and the same input layout as the form the engine fills now (rev 30-10-26): headers, part rows 18-142,
+  columns B-I (name, sizes, qty, wood, board), V (finishing code), AC (note). The engine can write into it as it does now.
+- Changed: the wood list moved to Matrix Price rows 224-254 and some codes changed (RO, RO1-RO3, W2, PIN, PCN); the cost
+  lookup reaches row 145 (more boards); 68 helper columns AY-EL work out carton / pallet volumes; Master Harga prices updated.
+- Changed price block: TOTAL DM W278, DLC 279, FOH 280, MARGIN 281, defect 282, PRICE 283, ADDED COST 284, TOTAL PRICE 285,
+  program, agent, SELLING PRICE 288; and a second "SELLING PRICE NEW FORMULA" (column AD: FOH 11 %, margin 15 %, defect 5 %,
+  added cost 5 %) with TARGET PRICE (W289), COUNTER WEIGHT (W290) and customer service / freight percentages (rows 291-292).
+  The engine's current clean-up of rows 289-291 would delete these, so it must change with the form.
+
+| Slice | What a user will see | Done when |
+|---|---|---|
+| N1 New form as the template | the MBF download is the Des 26 form, sheet named date_product (e.g. 18122026_Vanity_60) | an emptied copy is the template; wood codes and slots follow the new list; every stored product costs with 0 formula errors; the regression check shows only the expected price changes, listed for the owner |
+| N2 Readers follow the new form | Compare and the cost summary read the new rows and the sheet named by date | R&D sheets in both the old and the new form are read (labels, not fixed cells) |
+
+Questions for the owner:
+- N-Q1 Which selling price is the engine's: the usual one (column W) or "SELLING PRICE NEW FORMULA" (column AD)? Show both?
+- N-Q2 Target price, counter weight, customer service and freight lines: left empty for a person, or filled from somewhere?
+- N-Q3 Sheet name: date of the costing and the product, e.g. 18122026_Vanity_60 (ddmmyyyy_name)?

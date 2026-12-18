@@ -10,7 +10,7 @@ def header(b):
     sz, ct = b['size'], b.get('carton') or {}
     h = {'G6': sz['W'], 'J6': sz['D'], 'N6': sz['H'], 'G8': ct.get('L', sz['W'] + 95), 'J8': ct.get('W', sz['D'] + 95), 'N8': ct.get('H', sz['H'] + 120),
          'G5': b['product'], 'G2': b.get('buyer', ''), 'G4': b.get('series', ''), 'V3': b.get('material_note', '')}
-    if b.get('finishing_system'): h['Y16'] = b['finishing_system']
+    if b.get('finishing_system') and b['finishing_system'] != 'none': h['Y16'] = b['finishing_system']
     return h
 
 
@@ -91,6 +91,7 @@ def spec_source(b):
         ps = groups.get(a, [])
         for p in ps:
             if p['role'] == 'assembly':
+                if b.get('finishing_system') == 'none': p = dict(p, fin=None)     # no finishing on this costing (edited on screen)
                 blank = lambda v: None if not v else v     # an assembly heading without a size: blank cells, never 0 (the form prices a 0 row: #N/A, live DR1 15 Dec 2026)
                 C.append(('asm', p['name'], blank(p.get('T')), blank(p.get('W')), blank(p.get('L')), p['qty'], p.get('fin'), p.get('note', '')))
         for p in ps:
@@ -99,7 +100,7 @@ def spec_source(b):
             board = None if wood else p['mat']
             t = (p['name'], p['T'], p['W'], p['L'], p['qty'], wood, board, (p.get('note') or '')[:250])
             t = t + ('OFFCUT' if p.get('offcut') else '',)
-            C.append(t + (p['fin_member'],) if p.get('fin_member') else t)
+            C.append(t + (p['fin_member'],) if p.get('fin_member') and b.get('finishing_system') != 'none' else t)
         C.append(None)
     written = sum(1 for t in C if t and t[0] != 'asm')
     expected = sum(1 for p in b['parts'] if p['role'] != 'assembly' and p['qty'])

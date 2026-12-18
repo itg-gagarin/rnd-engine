@@ -40,16 +40,21 @@ export async function rerun(actor: User, runId: number) {
 
 const EDITABLE = ['T', 'W', 'L', 'qty', 'mat'] as const;
 // boards (m MDF, p PB, l LVL, y ply) and every solid wood the MBF form prices (engine/ladder/woods.py, D-69)
+// the finishing systems the MBF form prices (engine/ladder/finish.py SYSTEMS), or 'none'
+const FINISHING = ['none', 'ME', 'NC Solid High', 'NC Solid Low', 'NC Stn 3-Stp High', 'NC Stn 3-Stp Low', 'NC Stn 4-Stp High', 'NC Stn 4-Stp Low', 'Solid lead content'];
 const MATS = ['m', 'p', 'l', 'y', 'M', 'MX', 'P', 'K', 'R', 'RO', 'SU', 'J', 'MI', 'TP', 'A', 'MA', 'G', 'MF', 'PF', 'RF', 'W', 'WA', 'B', 'S', 'MXF', 'PIF', 'PI', 'PC', 'OE'];
 
 /** Apply a person's edits to the run's parts file, save it as a new version, and cost it again (no Claude). */
 export async function recost(actor: User, runId: number, body: Record<string, unknown>) {
   const edits = body.edits ?? [];
   const factors = body.price_factors as Record<string, unknown> | undefined;      // owner, 16 Dec 2026: labour, overhead, margin, defect %
+  // the finishing system, or 'none' for no finishing (owner, 18 Dec 2026: R&D's sheet had none, the engine added its default)
+  const finishing = body.finishing === undefined || body.finishing === null || body.finishing === '' ? undefined : String(body.finishing);
+  if (finishing !== undefined && !FINISHING.includes(finishing)) throw new HttpError(400, `Finishing must be one of: ${FINISHING.join(', ')}.`);
   const hwEdits = (body.hardware ?? []) as Record<string, unknown>[];             // and the hardware lines (qty, price per piece in IDR)
   if (!Array.isArray(edits) || edits.length > 200 || !Array.isArray(hwEdits) || hwEdits.length > 100)
     throw new HttpError(400, 'Send the edits as lists: edits [{id, T, W, L, qty, mat}], hardware [{name, qty, price}].');
-  if (!edits.length && !hwEdits.length && !factors) throw new HttpError(400, 'Nothing was changed.');
+  if (!edits.length && !hwEdits.length && !factors && finishing === undefined) throw new HttpError(400, 'Nothing was changed.');
   const r = await runRow(db(), runId);
   if (r.kind !== 'cost' || ['queued', 'running'].includes(r.status)) throw new HttpError(409, 'Wait for the run to finish before editing its parts.');
   await tx(async (c) => {
@@ -97,6 +102,10 @@ export async function recost(actor: User, runId: number, body: Record<string, un
       if (['DLC', 'FOH', 'MARGIN', 'DEFECT'].reduce((t, k) => t + (Number(pf[k]) || 0), 0) >= 0.9)
         throw new HttpError(400, 'Labour, overhead, margin and defect together must stay below 90 % of the price.');
       parts.price_factors = pf;
+    }
+    if (finishing !== undefined && parts.finishing_system !== finishing) {
+      parts.finishing_system = finishing;
+      changed.push(finishing === 'none' ? 'no finishing' : `finishing ${finishing}`);
     }
     for (const e of hwEdits) {                        // a hardware line by its name: [name, qty, price IDR, source]
       const h = (parts.hardware || []).find((x: any) => Array.isArray(x) && x[0] === e.name);

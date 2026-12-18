@@ -771,10 +771,10 @@ const schema = {
     },
     "assembly_words": {
       "type": "text",
-      "default": "RAKITAN, ASSY, ASSEMBLY",
+      "default": "RAKITAN, ASSY, ASSEMBLY, PEMASANGAN, INSTALASI, INSTALLATION",
       "min": null,
       "max": null,
-      "meaning": "A sheet whose name starts with one of these words (or whose unit is SET) is an assembly sheet: its parts are on the component sheets."
+      "meaning": "A sheet whose name starts with one of these words (or whose unit is SET) is an assembly or installation sheet, not a part: its parts are on the component sheets (PEMASANGAN = how parts are fitted, e.g. a sink into the stone top)."
     },
     "check_drawn": {
       "type": "boolean",

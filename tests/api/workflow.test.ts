@@ -76,6 +76,18 @@ describe('cost summary and hardware edits (owner, 16 Dec 2026)', () => {
     expect(o.product.id).toBe(p.id);
     expect(o.runs.map((x: any) => x.kind)).toEqual(['cost', 'cost']);
   });
+
+  it('the finishing system, or no finishing, is chosen in the cost summary (owner, 18 Dec 2026)', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const { p, run } = await finishedRun(c, { draft: true });
+    expect((await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { finishing: 'gold leaf' } })).status).toBe(400);
+    const r = await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { finishing: 'none', price_factors: { MARGIN: 0.07, DEFECT: 0.04 } } });
+    expect(r.status).toBe(201);
+    const f = (await db().query("SELECT id::int FROM product_file WHERE product_id = $1 AND kind = 'parts' AND run_id IS NULL ORDER BY id DESC LIMIT 1", [p.id])).rows[0];
+    const b = JSON.parse(Buffer.concat((await db().query('SELECT content FROM file_part WHERE file_id = $1 ORDER BY idx', [f.id])).rows.map((x) => x.content)).toString());
+    expect(b.finishing_system).toBe('none');
+    expect(b.price_factors).toMatchObject({ MARGIN: 0.07, DEFECT: 0.04 });
+  });
 });
 
 describe('compare with a manual costing', () => {

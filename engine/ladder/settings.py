@@ -153,7 +153,7 @@ SPEC = {
         'size': ('finished', None, None, 'Which size is costed when a sheet gives both: "finished" (the bold size) or "premilling" (the cut size written next to the word Premilling).'),
         'qty_is_total': (True, None, None, 'QTY / UNIT on a component sheet is the quantity for one whole product (on: as on the first R&D set read). Off: it is per assembly set, multiplied by the assembly sheet\'s SET quantity.'),
         'materials': ('MDF=m, MAHONI=M, MAHOGANY=M, MIXWOOD=MX, MIX WOOD=MX, LVL=l, PB=p, PARTICLE BOARD=p, PARTIKEL=p', None, None, 'Material written on a sheet = the MBF code (M solid, MX mixwood, m MDF, p particle board, l LVL), separated by commas. A material not listed is not costed and becomes a question.'),
-        'assembly_words': ('RAKITAN, ASSY, ASSEMBLY', None, None, 'A sheet whose name starts with one of these words (or whose unit is SET) is an assembly sheet: its parts are on the component sheets.'),
+        'assembly_words': ('RAKITAN, ASSY, ASSEMBLY, PEMASANGAN, INSTALASI, INSTALLATION', None, None, 'A sheet whose name starts with one of these words (or whose unit is SET) is an assembly or installation sheet, not a part: its parts are on the component sheets (PEMASANGAN = how parts are fitted, e.g. a sink into the stone top).'),
         'check_drawn': (True, None, None, 'Check every bold size against its own dimension line on the sheet: the line\'s length at the sheet\'s scale must give the same number (a number typed over a dimension is flagged).'),
         'drawn_tol_mm': (1.0, 0.1, 10, 'A bold size agrees with its dimension line when they differ by at most this.'),
         'page_pictures': (True, None, None, 'Save a picture of every PDF page with the costing, shown on the Costing page.'),

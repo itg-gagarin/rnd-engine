@@ -199,4 +199,4 @@ def write(out, bom, views=None, segs=None, support_rows=None, flags=None, log=No
         with open(os.path.join(out, name), 'w', encoding='utf-8') as f: json.dump(data, f, default=str, separators=(',', ':'))
     dump('breakdown.json', lambda: breakdown(bom, support_rows, flags, log, checked))
     if views and segs: dump('redraw.json', lambda: redraw(bom, views, segs))
-    if xlsx and os.path.exists(xlsx): dump('costing.json', lambda: costing(xlsx))
+    if xlsx and os.path.exists(xlsx): dump('costing.json', lambda: dict(costing(xlsx), finishing_system=bom.get('finishing_system') or None))

@@ -57,6 +57,8 @@ def assign(bom):
     """fill in the finishing an AI draft left out (see the module text). Returns the questions for R&D."""
     F = _F()
     questions, defaulted = [], []
+    if bom.get('finishing_system') == 'none':        # no finishing on this costing (chosen on the Costing page): nothing to fill in
+        return []
     if not bom.get('finishing_system'):
         bom['finishing_system'] = F['system']
         questions.append(f"No finishing system on the drawing: costed as '{F['system']}' (general default). R&D: confirm the buyer's system.")

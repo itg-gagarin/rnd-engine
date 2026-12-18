@@ -21,12 +21,14 @@ import argparse, contextlib, hashlib, io, json, os, re, shutil, socket, subproce
 PART_SIZE = 3 * 1024 * 1024          # same as server/files.ts
 KEEP_RUNS_WITH_OUTPUTS = 3           # D-12
 CONTENT_TYPES = {'.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.png': 'image/png', '.json': 'application/json',
-                 '.md': 'text/markdown', '.dxf': 'image/vnd.dxf', '.dwg': 'image/vnd.dwg', '.csv': 'text/csv'}
+                 '.md': 'text/markdown', '.dxf': 'image/vnd.dxf', '.dwg': 'image/vnd.dwg', '.csv': 'text/csv',
+                 '.pdf': 'application/pdf'}
 # Output files kept in the database (D-24: only what the screens show or people download; the engine can make the rest again)
 KEEP_OUTPUTS = {'MBF_costing.xlsx', 'redraw.dxf', 'redraw.dwg', 'redraw.json', 'redraw_vs_dwg.png', 'breakdown.json', 'costing.json',
                 'bom_final.json', 'stage4_clusters.png', 'hatch_sections.png', 'notes_facts.json', 'exception_proposals.json',
                 'llm_proposals.json', 'parts_resolved.json', 'views_draft.json', 'facts.json', 'plan.json', 'resolve_log.json',
-                'score.json', 'compare.json', 'compare.xlsx', 'rnd_example.json', 'drawing_read.xlsx', 'drawing_read.png', 'key_numbers_suggestion.json', 'generated_parts.json', 'notes_to_read.md', 'ladder_report.xlsx'}
+                'score.json', 'compare.json', 'compare.xlsx', 'rnd_example.json', 'drawing_read.xlsx', 'drawing_read.png', 'key_numbers_suggestion.json', 'generated_parts.json', 'notes_to_read.md', 'ladder_report.xlsx',
+                'pdf_read.xlsx', 'pdf_read.json', 'parts_from_pdf.json', 'compare_pdf.json', 'compare_pdf.xlsx'}
 INPUT_NAMES = {'parts': 'parts.json', 'views': 'views.json', 'resolutions': 'resolutions.json', 'conv_resolutions': 'conv_resolutions.json',
                'key_numbers': 'key_numbers.json'}
 
@@ -80,10 +82,15 @@ def build_folder(conn, run, folder):
             os.makedirs(os.path.join(folder, 'dwg'), exist_ok=True)
             rel = os.path.join('dwg', os.path.basename(fname) or 'drawing.dwg')
             job['dwg'] = rel
+        elif kind == 'pdf':                       # D-67: an R&D working-drawing set; the engine reads its sheets by code
+            os.makedirs(os.path.join(folder, 'pdf'), exist_ok=True)
+            rel = os.path.join('pdf', os.path.basename(fname) or 'drawing_set.pdf')
+            job['pdf'] = rel
         elif kind == 'rnd_workbook':
             os.makedirs(os.path.join(folder, 'rnd'), exist_ok=True)
             rel = os.path.join('rnd', os.path.basename(fname) or 'rnd.xlsx')
-            job['rnd'] = dict(file=rel, sheet=rnd_sheet)
+            if rel.lower().endswith('.pdf'): job['rnd'] = dict(pdf=rel)         # D-67: R&D's working-drawing PDF as the answer key
+            else: job['rnd'] = dict(file=rel, sheet=rnd_sheet)
             # blind = R&D's sheet is scored for the first time, against a prediction locked before it was uploaded
             job['_blind'] = bool(not in_sample and pred and pred[5] is not None)
         elif kind in INPUT_NAMES:
@@ -104,6 +111,9 @@ def output_files(out):
     work = os.path.join(out, 'work')
     for f in ['inventory.json', 'stage4.json', 'entities.json'] + sorted(x for x in os.listdir(work) if x.startswith('sheet_') and x.endswith('.png')) if os.path.isdir(work) else []:
         if os.path.exists(os.path.join(work, f)): keep.append((f'work/{f}', os.path.join(work, f)))
+    pages = os.path.join(out, 'pdf_pages')          # D-67: a picture of every page of a PDF drawing set
+    if os.path.isdir(pages):
+        keep += [(f'pdf_pages/{f}', os.path.join(pages, f)) for f in sorted(os.listdir(pages)) if f.lower().endswith('.png')]
     img = os.path.join(work, 'img')
     if os.path.isdir(img):
         keep += [(f'work/img/{f}', os.path.join(img, f)) for f in sorted(os.listdir(img)) if f.lower().endswith('.png')]
@@ -213,8 +223,14 @@ def execute_compare(conn, run, folder):
     except Exception as e:
         print(f'rnd_example not written: {type(e).__name__}: {e}'[:200])
     code = conn.execute('SELECT code FROM product WHERE id = %s', (run['product_id'],)).fetchone()[0]
-    c = CMP.write(out, json.loads(bom), os.path.join(folder, 'engine.xlsx'), os.path.join(folder, 'manual.xlsx'), sheet,
-                  breakdown=json.loads(bd) if bd else None, title=f'{code}: costing run {src} vs {name}')
+    if name.lower().endswith('.pdf'):                          # F5 (D-67): R&D's working-drawing PDF as the answer key, parts only
+        os.replace(os.path.join(folder, 'manual.xlsx'), os.path.join(folder, 'manual.pdf'))
+        c = CMP.write_pdf(out, json.loads(bom), os.path.join(folder, 'engine.xlsx'), os.path.join(folder, 'manual.pdf'),
+                          breakdown=json.loads(bd) if bd else None, title=f'{code}: costing run {src} vs {name}')
+        sheet = 'PDF'
+    else:
+        c = CMP.write(out, json.loads(bom), os.path.join(folder, 'engine.xlsx'), os.path.join(folder, 'manual.xlsx'), sheet,
+                      breakdown=json.loads(bd) if bd else None, title=f'{code}: costing run {src} vs {name}')
     return dict(kind='compare', source_run=src, manual_file=name, sheet=sheet, totals=c['totals'], score=c['score'], by_confidence=c['by_confidence'],
                 **({'warning': c['warning']} if c.get('warning') else {}),
                 stages={'compare': dict(parts=len(c['parts']), missing=len(c['missing']), extra=len(c['extra']))})

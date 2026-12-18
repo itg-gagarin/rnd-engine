@@ -1,17 +1,18 @@
-// Works out what each dropped file is, so nobody has to choose a kind: the DWG, the parts file (reader output),
+// Works out what each dropped file is, so nobody has to choose a kind: the DWG, an R&D working-drawing PDF (D-67), the parts file (reader output),
 // the views file, resolutions, or key numbers. Anything else is listed but not uploaded.
-export type Kind = 'dwg' | 'parts' | 'views' | 'resolutions' | 'conv_resolutions' | 'key_numbers' | 'skip';
+export type Kind = 'dwg' | 'pdf' | 'parts' | 'views' | 'resolutions' | 'conv_resolutions' | 'key_numbers' | 'skip';
 export interface Dropped { file: File; kind: Kind; why: string }
 
 export const KIND_LABEL: Record<Kind, string> = {
-  dwg: 'drawing', parts: 'parts file', views: 'views file', resolutions: 'resolutions', conv_resolutions: 'section resolutions',
+  dwg: 'drawing', pdf: 'working-drawing PDF', parts: 'parts file', views: 'views file', resolutions: 'resolutions', conv_resolutions: 'section resolutions',
   key_numbers: 'key numbers', skip: 'not used',
 };
 
 export async function detect(file: File): Promise<Dropped> {
   const n = file.name.toLowerCase();
   if (n.endsWith('.dwg')) return { file, kind: 'dwg', why: 'buyer drawing' };
-  if (!n.endsWith('.json')) return { file, kind: 'skip', why: 'only .dwg and the engine\'s .json files are used here' };
+  if (n.endsWith('.pdf')) return { file, kind: 'pdf', why: "R&D's working-drawing set: its sheets give the parts" };
+  if (!n.endsWith('.json')) return { file, kind: 'skip', why: 'only .dwg, .pdf and the engine\'s .json files are used here' };
   let j: any;
   try { j = JSON.parse(await file.text()); } catch { return { file, kind: 'skip', why: 'not valid JSON' }; }
   if (j && Array.isArray(j.parts)) return { file, kind: 'parts', why: `${j.parts.length} parts` };
@@ -26,7 +27,10 @@ export async function detect(file: File): Promise<Dropped> {
 /** How far the engine can go with these files. */
 export function plan(files: Dropped[], useLlm = false) {
   const has = (k: Kind) => files.some((f) => f.kind === k);
-  if (!has('dwg')) return { ok: false, until: 0, text: 'Add the buyer drawing (.dwg).' };
+  // D-67: R&D's working-drawing PDF gives every part from its sheets' title blocks, by code: no AI, no parts or views file
+  if (has('pdf') && !has('parts') && !has('key_numbers'))
+    return { ok: true, until: 5, text: has('dwg') ? 'PDF drawing set: the parts are read from its sheets (no AI); the DWG is read too.' : 'PDF drawing set: the parts are read from its sheets by code (no AI), then costed.' };
+  if (!has('dwg')) return { ok: false, until: 0, text: 'Add the buyer drawing (.dwg), or R&D\'s working-drawing set (.pdf).' };
   if (!has('parts') && !has('key_numbers') && useLlm) return { ok: true, until: 5, text: 'AI flow: the agents draft the breakdown from the drawing, then it is costed.' };
   if (!has('parts') && !has('key_numbers')) return { ok: true, until: 0, text: 'Drawing only: tick Use the AI agents, or add the parts file.' };
   if (!has('views')) return { ok: true, until: 2, text: 'Parts only: add the views file for the full costing.' };

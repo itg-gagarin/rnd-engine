@@ -20,6 +20,7 @@ SAME = 2.0           # mm: two clusters this close in every size are the same co
 INNER = ('inner', 'dalam', 'runner', 'peluncur', 'kicker', 'dust', 'klos', 'cleat', 'block', 'support')
 BACK = ('back', 'belakang')
 BASE = ('base', 'dasar', 'bottom', 'dust')
+PACK = ('packing', 'protect', 'pallet', 'skid', 'carton', 'karton')   # packing is not finished (D-67: the vanity's protect boards)
 
 
 # the finishing systems the MBF form prices (rev 30-10-26, sheet Database E5:E12)
@@ -71,6 +72,10 @@ def assign(bom):
         key = head.get('asm') or head.get('name')
         kids = [p for p in parts if p.get('role') != 'assembly' and p.get('asm') == key and p.get('qty')]
         if not kids: continue
+        if any(w in (str(head.get('name', '')) + ' ' + str(key)).lower() for w in PACK):
+            head['fin'] = None
+            head['note'] = ((head.get('note') or '') + ' | [finishing] packing: not finished')[:500]
+            continue
         has_size = all(isinstance(head.get(k), (int, float)) and head.get(k) > 0 for k in ('T', 'W', 'L'))
         if head.get('fin') and has_size: continue                 # a person's file, or already complete
         code = head.get('fin') or next((p.get('fin') for p in kids if p.get('fin')), None)
@@ -92,6 +97,9 @@ def assign(bom):
                 inner = not p.get('visible', True) or any(w in (str(p.get('role', '')) + ' ' + str(p.get('name', ''))).lower() for w in INNER)
                 p['fin_member'] = p.get('fin') or (F['inner_code'] if inner else code)
             head['note'] = ((head.get('note') or '') + f' | [finishing] members of different shapes: each finished on its own box, code {code} from {why}')[:500]
+        elif has_size:                                               # no drawn box, but the assembly's own size is given (a PDF assembly sheet)
+            head['fin'] = code
+            head['note'] = ((head.get('note') or '') + f' | [finishing] size from the assembly\'s own sheet, code {code} from {why}')[:500]
         else:                                                        # no drawn box at all: R&D must size the finishing
             head['fin'] = code
             questions.append(f"{head.get('name')}: no drawn box, so its finishing area is unknown (costed 0). R&D: give the assembly's size.")

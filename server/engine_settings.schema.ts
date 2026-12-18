@@ -740,6 +740,64 @@ const schema = {
       "meaning": "Give the AI inspector the sizes the drawing does not prove (one view only, not proven, jointed?, contradicted) as work items; it may settle them only with evidence, else they stay questions."
     }
   },
+  "pdf": {
+    "on": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "Cost an R&D working-drawing set from its vector PDF (code, no AI; D-67): each component sheet's title block gives the name, quantity and material, its bold numbers the finished sizes."
+    },
+    "size": {
+      "type": "text",
+      "default": "finished",
+      "min": null,
+      "max": null,
+      "meaning": "Which size is costed when a sheet gives both: \"finished\" (the bold size) or \"premilling\" (the cut size written next to the word Premilling)."
+    },
+    "qty_is_total": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "QTY / UNIT on a component sheet is the quantity for one whole product (on: as on the first R&D set read). Off: it is per assembly set, multiplied by the assembly sheet's SET quantity."
+    },
+    "materials": {
+      "type": "text",
+      "default": "MDF=m, MAHONI=M, MAHOGANY=M, MIXWOOD=MX, MIX WOOD=MX, LVL=l, PB=p, PARTICLE BOARD=p, PARTIKEL=p",
+      "min": null,
+      "max": null,
+      "meaning": "Material written on a sheet = the MBF code (M solid, MX mixwood, m MDF, p particle board, l LVL), separated by commas. A material not listed is not costed and becomes a question."
+    },
+    "assembly_words": {
+      "type": "text",
+      "default": "RAKITAN, ASSY, ASSEMBLY",
+      "min": null,
+      "max": null,
+      "meaning": "A sheet whose name starts with one of these words (or whose unit is SET) is an assembly sheet: its parts are on the component sheets."
+    },
+    "check_drawn": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "Check every bold size against its own dimension line on the sheet: the line's length at the sheet's scale must give the same number (a number typed over a dimension is flagged)."
+    },
+    "drawn_tol_mm": {
+      "type": "number",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 10,
+      "meaning": "A bold size agrees with its dimension line when they differ by at most this."
+    },
+    "page_pictures": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "Save a picture of every PDF page with the costing, shown on the Costing page."
+    }
+  },
   "confidence": {
     "high_support": {
       "type": "number",

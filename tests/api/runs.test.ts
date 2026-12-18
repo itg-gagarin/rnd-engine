@@ -18,12 +18,22 @@ describe('runs', () => {
     const id = await product(c);
     let r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: {} });
     expect(r.status).toBe(409);
-    expect(r.data.error).toBe('Upload the drawing (DWG) and the parts file (or key numbers) and the views file first.');
+    expect(r.data.error).toBe('Upload the drawing (DWG, or a working-drawing PDF) and the parts file (or key numbers) and the views file first.');
     await upload(c, id, 'dwg', 'a.dwg', Buffer.alloc(10, 1));
     r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 0 } });
     expect(r.status).toBe(201);
     expect(r.data.run).toMatchObject({ status: 'queued', until_stage: 0 });
     expect(r.data.run.dispatch_note).toMatch(/engine worker picks it up/);
+  });
+
+  it('an R&D working-drawing PDF alone is a full costing, and never uses the AI (D-67)', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const id = await product(c);
+    const f = (await upload(c, id, 'pdf', 'set.pdf', Buffer.from('%PDF-1.4 made-up'))).data.file.id;
+    const r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 5, use_llm: true } });
+    expect(r.status).toBe(201);
+    expect(r.data.run.input_files).toEqual({ pdf: f });
+    expect(r.data.run.use_llm).toBe(false);
   });
 
   it('records the exact files used; a later upload does not change an earlier run', async () => {

@@ -152,9 +152,9 @@ function CompareTab({ me, pid, costs, compares, cmpId, open, reload }: { me: Me;
           <select className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground" value={src ?? ''} onChange={(e) => setSrc(Number(e.target.value))}>
             {done.map((r) => <option key={r.id} value={r.id}>Run {r.id} · {money(r.selling)} · {new Date(r.created_at).toLocaleDateString()}</option>)}</select></div>
         <label className="grid gap-1 !text-xs">R&amp;D sheet name (optional)<Input value={sheet} onChange={(e) => setSheet(e.target.value)} placeholder="e.g. Sheet1" /></label>
-        {can ? <Button disabled={!src || !!busy} onClick={() => input.current?.click()}><FileUp />Upload R&amp;D's costing (.xlsx)</Button>
+        {can ? <Button disabled={!src || !!busy} onClick={() => input.current?.click()}><FileUp />Upload R&amp;D's costing (.xlsx) or drawing set (.pdf)</Button>
           : <span className="text-sm text-muted-foreground">Your role cannot upload R&amp;D's sheets.</span>}
-        <input ref={input} type="file" hidden accept=".xlsx,.xlsm" onChange={(e) => { send(e.target.files?.[0]); e.target.value = ''; }} />
+        <input ref={input} type="file" hidden accept=".xlsx,.xlsm,.pdf" onChange={(e) => { send(e.target.files?.[0]); e.target.value = ''; }} />
         {compares.length > 1 && <div className="ml-auto grid gap-1 text-xs text-muted-foreground">Comparison
           <select className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground" value={shown ?? ''} onChange={(e) => open(Number(e.target.value))}>
             {compares.map((c) => <option key={c.id} value={c.id}>{c.id} · run {c.source_run_id} · {new Date(c.created_at).toLocaleDateString()}</option>)}</select></div>}

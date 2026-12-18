@@ -18,11 +18,12 @@ export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 export const KINDS = {
   dwg: { label: 'Buyer drawing (DWG)', ext: ['.dwg'], json: false },
+  pdf: { label: 'R&D working-drawing set (vector PDF)', ext: ['.pdf'], json: false },
   parts: { label: 'Parts file (reader output, JSON)', ext: ['.json'], json: true },
   views: { label: 'Views file (JSON)', ext: ['.json'], json: true },
   resolutions: { label: 'Resolutions for unexplained lines (JSON)', ext: ['.json'], json: true },
   conv_resolutions: { label: 'Resolutions for hatched sections (JSON)', ext: ['.json'], json: true },
-  rnd_workbook: { label: 'R&D costing workbook (Excel)', ext: ['.xlsx', '.xlsm'], json: false },
+  rnd_workbook: { label: 'R&D costing workbook (Excel), or R&D working-drawing PDF as the answer key', ext: ['.xlsx', '.xlsm', '.pdf'], json: false },
   key_numbers: { label: 'Key numbers (JSON, for the parts generator)', ext: ['.json'], json: true },
   other: { label: 'Other', ext: [] as string[], json: false },
 } as const;

@@ -81,6 +81,50 @@ def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=No
                 by_confidence=by_conf)
 
 
+def compare_pdf(bom_final, engine_xlsx, pdf_path, breakdown=None):
+    """F5 (D-67): a costing compared part by part with R&D's working-drawing PDF as the answer key. The PDF has no prices, so
+    the parts, sizes, materials and quantities are compared and the price is not. Same shape as compare()."""
+    from . import pdf_sheets as PDF
+    r = PDF.read(pdf_path)
+    theirs = PDF.answer_key(r)
+    if not theirs:
+        raise ValueError("no component sheet of R&D's PDF has a size and a quantity to compare")
+    sc = SC.score(bom_final, theirs)
+    ce, te = STU.costing(engine_xlsx), read_totals(engine_xlsx)
+    cost_e = _cost_by_name(ce)
+    conf = {bp['name']: (bp['confidence'], bp.get('reasons') or []) for bp in (breakdown or {}).get('parts', []) if bp.get('confidence')}
+    fields = ('material', 'T', 'W', 'L', 'qty')
+    parts, missing = [], []
+    for row in sc['rows']:
+        diff = [f for f, k in zip(fields, ('mat', 'T', 'W', 'L', 'q')) if row['s'][k] < 1] if row['mine'] else list(fields)
+        x = dict(manual=row['rd'], manual_v=row['rd_v'], engine=row['mine'], engine_v=row['my_v'], differs=diff, cost_manual=None,
+                 cost_engine=cost_e.get(row['mine']) if row['mine'] else None, cost_diff=0,
+                 confidence=conf.get(row['mine'], (None, []))[0] if row['mine'] else None,
+                 reasons=conf.get(row['mine'], (None, []))[1][:4] if row['mine'] else [])
+        parts.append(x)
+        if not row['mine']: missing.append(x)
+    extra = [dict(engine=n, cost_engine=cost_e.get(n)) for n in sc['extra']]
+    totals = {k: dict(label=label, engine=te.get(k), manual=None, diff=None, diff_pct=None) for k, label in (('dm', 'Direct material'), ('selling', 'Selling price'))}
+    by_conf = {}
+    for x in parts:
+        if not x['engine'] or not x['confidence']: continue
+        b = by_conf.setdefault(x['confidence'], dict(paired=0, exact=0))
+        b['paired'] += 1; b['exact'] += 0 if x['differs'] else 1
+    biggest = [x for x in parts if x['differs']][:15]
+    return dict(totals=totals, summary={}, score=sc['agg'], parts=parts, missing=missing, extra=extra, biggest=biggest, sheet='PDF',
+                by_confidence=by_conf, answer_key='pdf', pdf=r['summary'],
+                warning="R&D's working-drawing PDF has no prices: the parts, sizes, materials and quantities are compared, the price is not. "
+                        "Upload R&D's MBF (Excel) to compare the price.")
+
+
+def write_pdf(out_dir, bom_final, engine_xlsx, pdf_path, breakdown=None, title=''):
+    import os
+    c = compare_pdf(bom_final, engine_xlsx, pdf_path, breakdown)
+    with open(os.path.join(out_dir, 'compare.json'), 'w', encoding='utf-8') as f: json.dump(c, f, indent=1, default=str)
+    to_xlsx(c, os.path.join(out_dir, 'compare.xlsx'), title)
+    return c
+
+
 RED = 'F8E1DD'
 
 

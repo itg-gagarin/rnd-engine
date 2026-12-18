@@ -7,5 +7,6 @@ ezdxf
 olefile
 pillow
 defusedxml
+pdfplumber>=0.11  # R&D working-drawing sets from their vector PDF (D-67); brings pdfminer.six and pypdfium2
 anthropic>=2.18
 psycopg[binary]

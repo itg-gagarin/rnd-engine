@@ -224,6 +224,22 @@ class WorkerTest(unittest.TestCase):
                          'breakdown.json', 'redraw.json', 'costing.json'} <= names, names)   # + the Costing studio files
 
 
+    def test_real_engine_on_a_pdf_drawing_set(self):
+        """D-67: a made-up working-drawing PDF alone runs to the MBF by code, with its page pictures kept"""
+        import tempfile
+        sys.path.insert(0, os.path.dirname(__file__))
+        import synthetic_pdf as SP
+        path = SP.write(os.path.join(tempfile.mkdtemp(), 'set.pdf'), [SP.component('PANEL LACI', '2', 'MDF', 15, 300, 708, 1),
+                                                                      SP.component('KAKI', '4', 'MAHONI', 40, 40, 700, 2)])
+        run = self.W.claim(self.c, self.queue(dict(pdf=self.add_file('pdf', path))), 't')
+        self.assertEqual(self.W.execute(self.c, run), 'done', self.row(run['id'])['error'])
+        s = self.row(run['id'])['summary']
+        self.assertEqual(s['pdf']['pieces'], 6)
+        self.assertNotIn('llm_usage', s)
+        names = {x[0] for x in self.c.execute("SELECT file_name FROM product_file WHERE run_id = %s", (run['id'],))}
+        self.assertTrue({'MBF_costing.xlsx', 'pdf_read.xlsx', 'breakdown.json', 'pdf_pages/page_01.png', 'pdf_pages/page_02.png'} <= names, names)
+
+
 if __name__ == '__main__':
     unittest.main()
 

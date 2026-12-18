@@ -19,11 +19,12 @@ import { STATUS_TEXT } from './Run';
 import { previewSummary } from '../costPreview';
 import { partMatches, partText } from '../partSearch';
 import { proofLine, toCheck, type PartProof } from '../proofView';
+import { pagePicture, pdfLines, pdfSummaryLine, type PartPdf, type PdfSummary } from '../pdfView';
 
 type Level = 'high' | 'medium' | 'low' | 'not checked';
 interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string; visible?: boolean | null;
   drawn: number[][]; support: number | null; confidence: Level | null; reasons: string[]; changes: { rule: string; field: string; old: unknown; new: unknown }[]; note: string;
-  open?: string[]; dimensioned?: Record<string, string[]>; proof?: PartProof }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
+  open?: string[]; dimensioned?: Record<string, string[]>; proof?: PartProof; pdf?: PartPdf }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
 interface CLine { kind: string; name: string; asm?: string | null; material_usd: number | null; finishing_usd: number | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
 // material codes as words (owner, 17 Dec 2026: 'just write the material: mixwood, mahony, sengon or PB'); a solid wood code
@@ -93,6 +94,8 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const [closedAsm, setClosedAsm] = useState<Record<string, boolean>>({});   // assembly headers folded in the parts list
   const [sheet, setSheet] = useState('Tgl - Ket');
   const [fileErr, setFileErr] = useState('');
+  const [pdfPage, setPdfPage] = useState<number | null>(null);          // D-67: the PDF page shown in the drawing pane
+  const [pdfImg, setPdfImg] = useState<string | null>(null);
   const [compares, setCompares] = useState<{ id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[]>([]);
   const nav = useNavigate();
 
@@ -118,7 +121,18 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
     }
     document.getElementById(`prow-${sel}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [sel]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setD(null); setSel(null); setEdits({}); setFactorEdits({}); setHwEdits({}); setBd(null); setCost(null); setRd(null); setFileErr(''); }, [id]);   // another run: start clean
+  useEffect(() => {          // a PDF costing: the selected part's own sheet
+    const q = sel && bd?.parts.find((x) => x.id === sel);
+    if (q && q.pdf?.page) setPdfPage(q.pdf.page);
+  }, [sel, bd]);
+  useEffect(() => {
+    const f = pdfPage && d?.outputs.find((o) => o.file_name === pagePicture(pdfPage));
+    if (!f) { setPdfImg(null); return; }
+    let url = '';
+    fetchBlob(f).then((b) => { url = URL.createObjectURL(b); setPdfImg(url); }).catch(() => setPdfImg(null));
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [pdfPage, d]);
+  useEffect(() => { setPdfPage(null); setD(null); setSel(null); setEdits({}); setFactorEdits({}); setHwEdits({}); setBd(null); setCost(null); setRd(null); setFileErr(''); }, [id]);   // another run: start clean
   const active = d && ['queued', 'running'].includes(d.run.status);
   useEffect(() => { if (!active) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [active, load]);
 
@@ -156,6 +170,8 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const draft: Draft | undefined = run.summary?.draft;
   const questions: string[] = run.summary?.questions || [];
   const canAccept = me.permissions.includes('products.edit');
+  const pdfS = run.summary?.pdf as PdfSummary | undefined;
+  const pdfPages = outputs.filter((o) => o.file_name.startsWith('pdf_pages/')).map((o) => Number(o.file_name.replace(/\D/g, ''))).sort((a, b) => a - b);
   const proofS = run.summary?.proof as { sizes: number; proven: number; pct: number | null; copies_short?: number; work?: string[] } | undefined;
   const vsD = run.summary?.vs_drawing as { score: number; lines_explained: number; parts_backed: number; parts: number; copies_drawn?: number; copies_missing?: string[] } | undefined;
   const rnd = compares.filter((k) => k.part_score != null).sort((a, b) => b.id - a.id)[0];
@@ -222,9 +238,15 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
       {!active && run.status !== 'paused' && (
         <div className="grid gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))_minmax(0,1.2fr)]">
           <Card className="p-5">
+            {pdfS ? (<>
+              <div className="text-[13px] text-muted-foreground">Read from the PDF drawing set (code, no AI)</div>
+              <div className="text-[26px] font-bold tracking-tight">{pdfS.component_sheets} sheets</div>
+              <div className="text-xs text-muted-foreground">{pdfSummaryLine(pdfS)}</div>
+            </>) : <>
             <div className="text-[13px] text-muted-foreground">vs drawing</div>
             <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
             <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `average of: parts on drawn lines ${vsD.parts_backed} % · share of all drawn lines the parts explain ${vsD.lines_explained} %${vsD.copies_drawn != null ? ` · pieces drawn ${vsD.copies_drawn} %` : ''}` : 'not checked'}</div>
+            </>}
             {!!vsD?.copies_missing?.length && <div className="text-xs text-amber-700" title={vsD.copies_missing.join('\n')}>Not on the redraw: {vsD.copies_missing.slice(0, 3).join(' · ')}{vsD.copies_missing.length > 3 ? ` +${vsD.copies_missing.length - 3} more` : ''}</div>}
             {proofS?.pct != null && (
               <div className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground" title={(proofS.work || []).join('\n') || 'every size is proven by the drawing'}>
@@ -250,6 +272,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
         <Button variant="outline" onClick={() => dl('redraw.dxf')} disabled={!out('redraw.dxf')}>Redraw (.dxf)</Button>
         <Button variant="outline" onClick={() => dl('redraw_vs_dwg.png')} disabled={!out('redraw_vs_dwg.png')}>Redraw picture (.png)</Button>
         {out('drawing_read.xlsx') && <Button variant="outline" onClick={() => dl('drawing_read.xlsx')} title="Every view, dimension and text the engine read from the DWG"><Download />Drawing as read (.xlsx)</Button>}
+        {out('pdf_read.xlsx') && <Button variant="outline" onClick={() => dl('pdf_read.xlsx')} title="Every sheet of the PDF as read: title block, bold sizes, dimension-line check, notes"><Download />PDF as read (.xlsx)</Button>}
         {out('drawing_read.png') && <Button variant="outline" onClick={() => dl('drawing_read.png')} title="Each group of lines the engine read as a view, with its dimension values">Views as read (.png)</Button>}
         <span className="flex-1" />
         {busy && <span className="text-sm text-muted-foreground">{busy}</span>}
@@ -417,12 +440,23 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                   <div className="seg"><button className={!isolate ? 'on' : ''} onClick={() => setIsolate(false)}>All parts</button><button className={isolate ? 'on' : ''} disabled={!sel} onClick={() => setIsolate(true)} title="Show the selected part alone">Isolate</button></div>
                   {sel && <button className="link" onClick={() => { setSel(null); setIsolate(false); }}>Clear</button>}
                 </>
+              ) : pdfPages.length ? (
+                <>
+                  <span className="muted" style={{ fontSize: 12.5 }}>PDF page</span>
+                  <select aria-label="PDF page" value={pdfPage ?? ''} onChange={(e) => setPdfPage(Number(e.target.value) || null)} className="h-8 rounded-md border border-border bg-card px-2 text-xs">
+                    <option value="">choose a page</option>
+                    {pdfPages.map((n) => { const q = bd?.parts.find((x) => x.pdf?.page === n); return <option key={n} value={n}>{n}{q ? ` · ${q.name}` : ''}</option>; })}
+                  </select>
+                  <span className="flex-1" />
+                  {sel && <span className="max-w-[40%] truncate text-xs text-muted-foreground">Selected: <b className="text-foreground">{bd?.parts.find((x) => x.id === sel)?.name || sel}</b></span>}
+                </>
               ) : <span className="muted" style={{ fontSize: 12.5 }}>No redraw: {run.until_stage < 4 ? 'the run did not include the drawing check (add the views file)' : 'no views file or drawing lines'}.</span>}
             </div>
             {rd?.views?.[view] ? <RedrawViewer view={rd.views[view]} levels={levels} selected={sel} onSelect={setSel} isolate={isolate}
                 info={(pid) => { const q = bd?.parts.find((x) => x.id === pid); return q ? `${q.name} · ${q.T} × ${q.W} × ${q.L}${q.qty > 1 ? ` ×${q.qty}` : ''}` : pid; }}
                 seen={seenPart} />
-              : <div className="canvas" />}
+              : pdfImg ? <div className="canvas grid place-items-center overflow-auto bg-white"><img src={pdfImg} alt={`PDF page ${pdfPage}`} className="max-h-full max-w-full object-contain" /></div>
+              : <div className="canvas">{pdfPages.length ? <p className="muted p-4 text-sm">Pick a part, or a page above, to see its sheet.</p> : null}</div>}
           </section>
 
           <aside className="pane right">
@@ -456,6 +490,12 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                       <span>Finishing{partCost[sp.id].fin_code ? ` (${partCost[sp.id].fin_code})` : ''}</span><span>{usd(partCost[sp.id].finishing_usd, 3)}</span></>}
                   </div>
                 </div>
+                {sp.pdf && (
+                  <div>
+                    <h5><span>From the PDF drawing set</span><span>page {sp.pdf.page}</span></h5>
+                    <ul className="reasons">{pdfLines(sp.pdf).map((r, i) => <li key={i}>{r}</li>)}</ul>
+                  </div>
+                )}
                 {sp.proof && (
                   <div>
                     <h5><span>Proven by the drawing</span><span>{3 - toCheck(sp.proof).length} of 3</span></h5>
@@ -509,11 +549,11 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                     {compares.map((k) => <Link key={k.id} to={`/compare/${k.id}`} className="mb-1 block text-sm">Comparison {k.id}: {k.diff_pct == null ? STATUS_TEXT[k.status] || k.status : `price ${k.diff_pct > 0 ? '+' : ''}${k.diff_pct} %, parts ${Math.round((k.part_score || 0) * 100)} %`}</Link>)}
                     {me.permissions.includes('rnd.upload') ? (
                       <div className="grid gap-1.5">
-                        <p className="!m-0 text-xs text-muted-foreground">Upload R&amp;D's MBF (Excel) for this product: the platform shows where the engine differs, costliest first.</p>
+                        <p className="!m-0 text-xs text-muted-foreground">Upload R&amp;D's MBF (Excel) for this product: the platform shows where the engine differs, costliest first. Or R&amp;D's working-drawing PDF: parts and sizes compared, no price.</p>
                         <label className="grid gap-0.5 !text-[11px]">Sheet with the costing<Input className="h-8 text-xs" value={sheet} onChange={(e) => setSheet(e.target.value)} /></label>
                         <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-3 py-1.5 text-sm font-semibold text-foreground hover:bg-secondary">
-                          <GitCompareArrows className="size-4" />Choose the manual costing (.xlsx)
-                          <input type="file" accept=".xlsx,.xlsm" hidden onChange={(e) => { compare(e.target.files?.[0]); e.target.value = ''; }} /></label>
+                          <GitCompareArrows className="size-4" />Choose R&amp;D's costing (.xlsx) or drawing set (.pdf)
+                          <input type="file" accept=".xlsx,.xlsm,.pdf" hidden onChange={(e) => { compare(e.target.files?.[0]); e.target.value = ''; }} /></label>
                       </div>
                     ) : <p className="!m-0 text-xs text-muted-foreground">Only the R&amp;D lead or an admin can upload a manual costing.</p>}
                   </div>

@@ -40,7 +40,7 @@ export async function startRun(actor: User, productId: number, body: Record<stri
   const until = body.until === undefined ? 5 : Number(body.until);
   if (![0, 2, 4, 5].includes(until)) throw new HttpError(400, 'Stop after stage 0, 2, 4 or 5.');
   if (body.use_llm !== undefined && typeof body.use_llm !== 'boolean') throw new HttpError(400, 'use_llm must be true or false.');
-  const useLlm = body.use_llm === true;
+  let useLlm = body.use_llm === true;
   const run = await tx(async (c) => {
     const p = (await c.query('SELECT id::int FROM product WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [productId])).rows[0];
     if (!p) throw new HttpError(404, 'This product does not exist or was deleted.');
@@ -51,11 +51,17 @@ export async function startRun(actor: User, productId: number, body: Record<stri
         WHERE product_id = $1 AND deleted_at IS NULL AND status = 'ready' AND kind NOT IN ('other', 'output')
         ORDER BY kind, id DESC`, [productId]);
     const files: Record<string, number> = Object.fromEntries(cur.rows.map((x) => [x.kind, x.id]));
+    // D-67: an R&D working-drawing PDF gives the parts by code: no parts file, views file or AI is needed (or used)
+    if (files.pdf && !files.parts && !files.key_numbers) useLlm = false;
     const drafted = useLlm && !files.parts && !files.key_numbers;           // D-20: Claude drafts the parts and the views
-    const missing = [!files.dwg && 'the drawing (DWG)', until > 0 && !files.parts && !files.key_numbers && !drafted && 'the parts file (or key numbers)',
-                     until >= 4 && !files.views && !drafted && 'the views file'].filter(Boolean);
+    const fromPdf = !!files.pdf && !files.parts && !files.key_numbers;
+    const missing = [!files.dwg && !files.pdf && 'the drawing (DWG, or a working-drawing PDF)',
+                     until > 0 && !files.parts && !files.key_numbers && !drafted && !fromPdf && 'the parts file (or key numbers)',
+                     until >= 4 && !files.views && !drafted && !fromPdf && 'the views file'].filter(Boolean);
     if (missing.length) throw new HttpError(409, `Upload ${missing.join(' and ')} first.`);
-    if (files.rnd_workbook && until === 5) {
+    const rndIsPdf = files.rnd_workbook
+      ? /\.pdf$/i.test((await c.query('SELECT file_name FROM product_file WHERE id = $1', [files.rnd_workbook])).rows[0]?.file_name || '') : false;
+    if (files.rnd_workbook && until === 5 && !rndIsPdf) {          // R&D's PDF (D-67) has no sheet to name
       const sheet = (await c.query('SELECT rnd_sheet FROM product WHERE id = $1', [productId])).rows[0].rnd_sheet;
       if (!sheet) throw new HttpError(409, "Enter the R&D sheet name on the product (which sheet of R&D's workbook holds this product), or delete the workbook.");
     }

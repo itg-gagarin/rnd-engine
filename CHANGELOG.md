@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.42, 18 Dec 2026: cost R&D's working-drawing sets from their PDF
+- **Drop R&D's working-drawing set as a PDF** (plotted from AutoCAD, so its text is real text) on the home screen. Each component sheet's title block gives the part's name, quantity and material; its bold numbers give the finished sizes. The costing runs straight to the MBF **with no AI**, so it costs nothing in AI spend.
+- **The Costing page shows each part's own sheet:** pick a part and its PDF page appears in the drawing pane, with "From the PDF drawing set": sheet, page, which sizes agree with their dimension line, premilling (cut) size and sheet yield when written. The top card shows what was read (sheets, pieces, sizes checked, sheets unclear). **"PDF as read (.xlsx)"** lists every sheet for checking.
+- **What is not guessed:** a sheet with unclear sizes, no quantity or a material the MBF cannot cost (for example engineered stone) is kept in the list, not costed, and asked as a question. Edge veneer written on a sheet is asked too (not costed yet). Packing assemblies are no longer given finishing.
+- **Compare with R&D now also takes R&D's working-drawing PDF** as the answer key: parts, sizes, materials and quantities are compared; the price is not (a PDF has none).
+- **Engine settings > Reading the drawing > "PDF drawing sets"**: finished or premilling size, quantity per product or per set, the material names, the dimension-line check.
+
 ## 1.41, 18 Dec 2026: sizes written as plain numbers count as proof
 - **"Proven 1:1" now also accepts a size written as a plain number** (for example from an exported drawing whose dimensions became text, or "18 3/8 [467]" inches with the mm in brackets) when the number equals the size, sits between the part's two drawn edges, and both edges are drawn in that view.
 

@@ -86,7 +86,14 @@ Rule conflicts to settle before S4 and S5 (CLAUDE.md "This app"):
   The evidence is thin: four products with R&D sheets, three of them one buyer (BJS). A rule that looks useless on them may be
   needed for the next buyer, so S5 shows the evidence and the owner decides rule by rule.
 
-## PDF reader for R&D working-drawing sets (proposed 18 Dec 2026, waiting for the owner's approval)
+## PDF reader for R&D working-drawing sets (owner approved F1-F5 on 18 Dec 2026: "f1 to f5 all"; built the same day, engine 1.42)
+Status: F1-F5 built and tested (engine tests on a made-up PDF set, platform tests, worker test). The questions below are
+answered by defaults until the owner decides: Q1 total per product (setting pdf.qty_is_total), Q2 finished size (pdf.size),
+Q3 stone and fittings not costed, asked as a question, Q4 PDF gives the parts when both are dropped, Q5 only this form.
+Results on the first real set (local only, numbers not in this public repository): every one of the 36 component and
+assembly sheets read exactly as written (checked by eye against the sheets), 81% of the distinct sizes agree with their
+own dimension line, the rest are on parts drawn shortened to fit the sheet or with arrows outside, which are listed, not
+flagged.
 Why: R&D's own knock-down drawing sets (one sheet per component) cannot be read from the DWG (their views are Mechanical Desktop
 objects), but a vector PDF plotted from AutoCAD carries every sheet as lines and text, and each title block states the component:
 COMP. NAME, QTY / UNIT, MATERIAL, with the finished sizes in bold. Tested on the vanity (#01.194, local only): code read all 36
@@ -111,8 +118,8 @@ Risks and limits:
 - New library: pdfplumber (MIT, maintained; already used locally for the test). Real PDFs stay out of the public repository.
 
 Questions for the owner (the answers go into docs/SPEC.md):
-- Q1 Is QTY / UNIT on a component sheet the total for one product? (The vanity says yes: PANEL PINTU 2 for its 2 doors.)
-- Q2 When a sheet gives both a finished size and a premilling (cut) size (door 612 finish / 616 premilling), which one is costed?
+- Q1 Is QTY / UNIT on a component sheet the total for one product? (The first set read suggests yes: a door panel's quantity equals the number of doors.)
+- Q2 When a sheet gives both a finished size and a premilling (cut) size (e.g. a door panel cut a few mm over and trimmed after assembly), which one is costed?
 - Q3 Stone top, backsplash, sink and fittings: cost lines in the MBF (which block), or left out with a note?
 - Q4 Proposed default: when a DWG and a PDF are dropped together, the parts come from the PDF and the DWG gives the drawing pictures.
 - Q5 Is the title-block form above the same on every R&D drawing set, or are there others to support?

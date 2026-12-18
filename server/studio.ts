@@ -15,8 +15,8 @@ import type { User } from './auth.js';
 
 export function nameFromFile(fileName: unknown): string {
   const base = typeof fileName === 'string' ? fileName.split(/[\\/]/).pop()! : '';
-  const name = base.replace(/\.(dwg|dxf)$/i, '').replace(/[_\s]+/g, ' ').trim().slice(0, 56).trim();
-  if (!name) throw new HttpError(400, 'Drop a DWG file to start (the costing is named after it).');
+  const name = base.replace(/\.(dwg|dxf|pdf)$/i, '').replace(/[_\s]+/g, ' ').trim().slice(0, 56).trim();
+  if (!name) throw new HttpError(400, 'Drop a DWG or a working-drawing PDF to start (the costing is named after it).');
   return name;
 }
 

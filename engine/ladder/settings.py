@@ -148,6 +148,16 @@ SPEC = {
         'joint_max_mm': (30.0, 0, 80, 'A longer dimension that covers a part\'s length by up to this much at the ends marks it "jointed?" (dovetail, tenon, groove) for the inspector.'),
         'inspector_list': (True, None, None, 'Give the AI inspector the sizes the drawing does not prove (one view only, not proven, jointed?, contradicted) as work items; it may settle them only with evidence, else they stay questions.'),
     },
+    'pdf': {
+        'on': (True, None, None, 'Cost an R&D working-drawing set from its vector PDF (code, no AI; D-67): each component sheet\'s title block gives the name, quantity and material, its bold numbers the finished sizes.'),
+        'size': ('finished', None, None, 'Which size is costed when a sheet gives both: "finished" (the bold size) or "premilling" (the cut size written next to the word Premilling).'),
+        'qty_is_total': (True, None, None, 'QTY / UNIT on a component sheet is the quantity for one whole product (on: as on the first R&D set read). Off: it is per assembly set, multiplied by the assembly sheet\'s SET quantity.'),
+        'materials': ('MDF=m, MAHONI=M, MAHOGANY=M, MIXWOOD=MX, MIX WOOD=MX, LVL=l, PB=p, PARTICLE BOARD=p, PARTIKEL=p', None, None, 'Material written on a sheet = the MBF code (M solid, MX mixwood, m MDF, p particle board, l LVL), separated by commas. A material not listed is not costed and becomes a question.'),
+        'assembly_words': ('RAKITAN, ASSY, ASSEMBLY', None, None, 'A sheet whose name starts with one of these words (or whose unit is SET) is an assembly sheet: its parts are on the component sheets.'),
+        'check_drawn': (True, None, None, 'Check every bold size against its own dimension line on the sheet: the line\'s length at the sheet\'s scale must give the same number (a number typed over a dimension is flagged).'),
+        'drawn_tol_mm': (1.0, 0.1, 10, 'A bold size agrees with its dimension line when they differ by at most this.'),
+        'page_pictures': (True, None, None, 'Save a picture of every PDF page with the costing, shown on the Costing page.'),
+    },
     'confidence': {
         'high_support': (0.95, 0.5, 1, 'Confidence "high" needs at least this share of the part\'s outline on drawn lines, in each counted view (strict since 17 Dec 2026).'),
         'high_views': (2, 1, 3, 'Confidence "high" needs the outline on drawn lines in at least this many views (2: the third size is confirmed by a second view).'),
@@ -190,6 +200,7 @@ def validate(data):
                 elif sec == 'llm' and (k == 'model' or k.startswith('model_')) and v not in MODELS + (() if k == 'model' else ('same',)):
                     errs.append(f'"llm.{k}" must be one of {", ".join(MODELS + (() if k == "model" else ("same",)))}')
                 elif (sec, k) == ('llm', 'flow') and v not in ('revise', 'resolve', 'crew'): errs.append('"llm.flow" must be revise, resolve or crew')
+                elif (sec, k) == ('pdf', 'size') and v not in ('finished', 'premilling'): errs.append('"pdf.size" must be finished or premilling')
             elif not isinstance(v, (int, float)) or isinstance(v, bool):
                 errs.append(f'"{sec}.{k}" must be a number (got {v!r})')
             elif (lo is not None and v < lo) or (hi is not None and v > hi):

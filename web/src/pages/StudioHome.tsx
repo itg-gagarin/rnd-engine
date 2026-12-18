@@ -103,7 +103,7 @@ export function StudioHome({ me }: { me: Me }) {
   const [pv, setPv] = useState<Preview | null>(null);
   const [rndSizing, setRndSizing] = useState(false);  // the owner's switch, off by default (17 Dec 2026): the sizes as read from the drawing; on adds R&D's general allowances
   const [compares, setCompares] = useState<{ part_score: number | null; status: string }[]>([]);
-  const dwgName = files.find((f) => f.kind === 'dwg')?.file.name;
+  const dwgName = (files.find((f) => f.kind === 'dwg') || files.find((f) => f.kind === 'pdf'))?.file.name;   // the costing is named after the drawing
   useEffect(() => {          // the name and buyer the studio will use, shown before starting
     if (!dwgName) { setPv(null); return; }
     api<Preview>('/studio/preview', { method: 'POST', body: { file_name: dwgName } })
@@ -134,14 +134,15 @@ export function StudioHome({ me }: { me: Me }) {
   const start = async () => {
     setError('');
     try {
-      const dwg = files.find((f) => f.kind === 'dwg')!;
+      const dwg = (files.find((f) => f.kind === 'dwg') || files.find((f) => f.kind === 'pdf'))!;
+      const pdfOnly = files.some((f) => f.kind === 'pdf') && !files.some((f) => f.kind === 'parts' || f.kind === 'key_numbers');
       setBusy('Creating the costing…');
       const { product } = await api<{ product: { id: number } }>('/studio/start', { method: 'POST', body: { file_name: dwg.file.name, buyer_table: 'none', price_book: 'none', rnd_sizing: rndSizing } });
       for (const f of files.filter((x) => x.kind !== 'skip')) {
         await uploadFile(product.id, f.kind, f.file, (share) => setBusy(`Uploading ${f.file.name} ${Math.round(share * 100)}%`));
       }
       setBusy('Starting the engine…');
-      const { run } = await api<{ run: { id: number } }>(`/products/${product.id}/runs`, { method: 'POST', body: { until: p.until, use_llm: useLlm } });
+      const { run } = await api<{ run: { id: number } }>(`/products/${product.id}/runs`, { method: 'POST', body: { until: p.until, use_llm: useLlm && !pdfOnly } });
       nav(`/products/${product.id}?tab=costing&run=${run.id}`);
     } catch (e) { setError((e as Error).message); setBusy(''); }
   };
@@ -175,8 +176,8 @@ export function StudioHome({ me }: { me: Me }) {
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex-row items-center justify-between">
-            <div><CardTitle>New costing</CardTitle><CardDescription>Drop the buyer drawing.</CardDescription></div>
-            <Badge variant="success">DWG → breakdown → MBF</Badge>
+            <div><CardTitle>New costing</CardTitle><CardDescription>Drop the buyer drawing, or R&amp;D's working-drawing set as PDF.</CardDescription></div>
+            <Badge variant="success">DWG or PDF → breakdown → MBF</Badge>
           </CardHeader>
           <CardContent className="grid gap-4">
             {canRun ? (
@@ -185,14 +186,14 @@ export function StudioHome({ me }: { me: Me }) {
                   onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
                   className={cn('grid place-items-center gap-2 rounded-2xl border-2 border-dashed border-[#c9d6cd] bg-[#f6f8f6] px-6 py-8 text-center transition-colors', over && 'border-primary bg-accent')}>
                   <span className="grid size-12 place-items-center rounded-full bg-card text-primary shadow-sm"><FileUp className="size-5" /></span>
-                  <div className="text-[15px] font-semibold">Drop the buyer DWG here</div>
-                  <div className="text-xs text-muted-foreground">.dwg, plus the engine's parts and views .json files if you have them</div>
+                  <div className="text-[15px] font-semibold">Drop the buyer DWG or the working-drawing PDF here</div>
+                  <div className="text-xs text-muted-foreground">.dwg (with the engine's parts and views .json files if you have them), or R&amp;D's vector .pdf set: its sheets give the parts, no AI</div>
                   <div className="mt-1 flex gap-2">
                     <Button variant="outline" onClick={() => input.current?.click()} disabled={!!busy}>Choose files</Button>
                     {files.length > 0 && <Button onClick={start} disabled={!p.ok || !!busy}><Sparkles />Start costing</Button>}
                     {files.length > 0 && !busy && <Button variant="ghost" onClick={() => setFiles([])}>Clear</Button>}
                   </div>
-                  <input ref={input} type="file" multiple accept=".dwg,.json" hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+                  <input ref={input} type="file" multiple accept=".dwg,.pdf,.json" hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
                 </div>
                 <label className="!flex !cursor-pointer items-start gap-3 rounded-xl bg-secondary p-3 !text-sm !text-foreground">
                   <Checkbox checked={useLlm} onCheckedChange={(v) => setUseLlm(v === true)} className="mt-0.5" />

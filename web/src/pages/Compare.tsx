@@ -81,8 +81,8 @@ function UploadManual({ me }: { me: Me }) {
             </label>
             <label className={cn('inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90',
               (!chosen || busy) && 'pointer-events-none opacity-50')}>
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}3. Upload manual costing (.xlsx)
-              <input type="file" accept=".xlsx,.xlsm" hidden onChange={(e) => { start(e.target.files?.[0]); e.target.value = ''; }} />
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}3. Upload R&amp;D's costing (.xlsx) or drawing set (.pdf)
+              <input type="file" accept=".xlsx,.xlsm,.pdf" hidden onChange={(e) => { start(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
           </div>
         )}

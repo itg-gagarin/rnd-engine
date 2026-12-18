@@ -20,18 +20,18 @@ interface Data { schema: Record<string, Record<string, Spec>>; values: Record<st
 // the engine's sections, combined into five groups (S4)
 const GROUPS = [
   { key: 'ai', title: 'AI agents & budget', sub: 'Which flow drafts the breakdown, models, turns, and the spend cap per costing', icon: Cpu, sections: ['llm'] },
-  { key: 'drawing', title: 'Reading the drawing', sub: 'Lining up views, measuring the draft, explaining drawn lines, sections and fasteners', icon: Ruler, sections: ['proof', 'register', 'measure', 'reconcile', 'snap', 'confidence', 'conventions', 'hardware'] },
+  { key: 'drawing', title: 'Reading the drawing', sub: 'Lining up views, measuring the draft, explaining drawn lines, sections and fasteners', icon: Ruler, sections: ['pdf', 'proof', 'register', 'measure', 'reconcile', 'snap', 'confidence', 'conventions', 'hardware'] },
   { key: 'costing', title: 'Costing', sub: 'Finishing defaults, the draft check before the MBF, and when a size is trusted', icon: Calculator, sections: ['finishing', 'draft_check', 'checks'] },
   { key: 'rules', title: 'Rules', sub: 'How often the rules run, and when a habit seen on R&D sheets is used', icon: ScrollText, sections: ['ladder', 'habits'] },
   { key: 'quality', title: 'Quality checks', sub: 'Scoring against R&D costings and the merge gate', icon: ShieldCheck, sections: ['score', 'gate'] },
 ] as const;
 const SECTION: Record<string, string> = {
-  llm: 'AI agents', proof: 'Prove every size (1:1)', confidence: 'Confidence', register: 'Lining up the views', reconcile: 'Redraw and reconcile', measure: 'Measure the AI draft', snap: 'Snap to dimensions', conventions: 'Sections and X-boxes',
+  llm: 'AI agents', pdf: 'PDF drawing sets (R&D working drawings)', proof: 'Prove every size (1:1)', confidence: 'Confidence', register: 'Lining up the views', reconcile: 'Redraw and reconcile', measure: 'Measure the AI draft', snap: 'Snap to dimensions', conventions: 'Sections and X-boxes',
   hardware: 'Fasteners on the drawing', finishing: 'Finishing', draft_check: 'Draft check', checks: 'Checks', ladder: 'Rule passes', habits: 'Habits', score: 'Comparison scoring', gate: 'Merge gate',
 };
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
 const AGENT_MODELS = Object.fromEntries(['reader', 'planner', 'builder', 'inspector', 'drafter', 'revision', 'resolver'].map((a) => [`llm.model_${a}`, ['same', ...MODELS]]));
-const CHOICES: Record<string, string[]> = { ...AGENT_MODELS, 'llm.model': MODELS, 'llm.flow': ['crew', 'revise', 'resolve'], 'llm.draft_mode': ['as_drawn', 'costing'], 'llm.effort': ['low', 'medium', 'high', 'xhigh', 'max'], 'llm.simple_effort': ['low', 'medium', 'high', 'xhigh', 'max'] };
+const CHOICES: Record<string, string[]> = { ...AGENT_MODELS, 'llm.model': MODELS, 'llm.flow': ['crew', 'revise', 'resolve'], 'llm.draft_mode': ['as_drawn', 'costing'], 'pdf.size': ['finished', 'premilling'], 'llm.effort': ['low', 'medium', 'high', 'xhigh', 'max'], 'llm.simple_effort': ['low', 'medium', 'high', 'xhigh', 'max'] };
 const human = (k: string) => k.replace(/_/g, ' ').replace(/\bmm\b/, '(mm)').replace(/\busd\b/, '(USD)').replace(/^./, (c) => c.toUpperCase());
 const plain = (t: string) => t.replace(/\s*\((?:[^()]*?[;,]\s*)?D-\d+[^()]*\)/g, '').replace(/[;,]?\s*\bD-\d+\b/g, '');
 const show = (v: unknown) => (typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));

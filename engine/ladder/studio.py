@@ -37,6 +37,17 @@ def confidence(p, support, flags, checked):
     if p['role'] == 'assembly':
         return None, [], []
     own = [_msg(f)[:160] for f in _part_flags(flags, p)[:4]]
+    pdf = p.get('pdf') if isinstance(p.get('pdf'), dict) else None
+    if pdf:                                    # D-67: a part read from an R&D working-drawing sheet (PDF): its title block and bold sizes
+        drawn = pdf.get('drawn') or {}
+        on_line = [k for k, v in drawn.items() if v == 'drawn']
+        reasons = [f"R&D working drawing, sheet {pdf.get('sheet') or '?'} (PDF page {pdf.get('page')}): name, quantity and material from its title block, "
+                   f"sizes from its bold numbers"]
+        if drawn: reasons.append(f"{len(on_line)} of {len(drawn)} sizes agree with their own dimension line" +
+                                 (' (' + '; '.join(f'{k} {v}' for k, v in drawn.items() if v != 'drawn') + ')' if len(on_line) < len(drawn) else ''))
+        bad = list(pdf.get('flags') or []) + ([] if p.get('qty') else ['not costed'])
+        if bad: return 'low', reasons + bad[:3], own
+        return 'high', reasons, own
     if not checked:
         return 'not checked', ['the run stopped before the drawing check (stages 3-4)'], own
     reasons = []
@@ -94,7 +105,9 @@ def breakdown(bom, support_rows, flags, log, checked):
                           support=(sup.get(p['id']) or {}).get('best'), confidence=level, reasons=reasons, open=own,
                           dimensioned=(sup.get(p['id']) or {}).get('dimensioned') or {},
                           changes=changes.get(p['name'], []) + changes.get(p['id'], []), note=(p.get('note') or '')[:600],
-                          **({'proof': p['proof']} if p.get('proof') else {})))
+                          **({'proof': p['proof']} if p.get('proof') else {}),
+                          **({'pdf': {k: p['pdf'].get(k) for k in ('page', 'sheet', 'drawn', 'premilling', 'size_from', 'flags', 'yield', 'material', 'qty')}}
+                             if isinstance(p.get('pdf'), dict) else {})))
     general = [_msg(f)[:240] for f in flags or [] if isinstance(f, dict) and f.get('sev') in ('FLAG', 'BLOCK') and not f.get('part')]
     return dict(parts=parts, counts=count, open_general=general[:30], checked=checked,
                 rule=dict(high=f'a written dimension states its size, or support >= {HIGH_SUPPORT}', medium=f'support {ST.get("reconcile", "part_support_flag_below")} - {HIGH_SUPPORT}',

@@ -1,0 +1,156 @@
+"""D-67: an R&D working-drawing set read from its vector PDF (code, no AI), on a made-up set (tests/synthetic_pdf.py)."""
+import copy, os, sys, tempfile, unittest
+sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+import synthetic_pdf as SP
+from ladder import pdf_sheets as P, settings as ST
+
+
+def _set(tmp, sheets, name='set.pdf'):
+    return SP.write(os.path.join(tmp, name), sheets)
+
+
+class Settings:
+    """run a block with some pdf settings changed, then put them back"""
+    def __init__(self, **kw): self.kw = kw
+
+    def __enter__(self):
+        self.was = copy.deepcopy(ST.S['pdf']); ST.S['pdf'].update(self.kw)
+
+    def __exit__(self, *a):
+        ST.S['pdf'] = self.was
+
+
+def assembly(name='RAKITAN LACI', qty='2 SET', sheet=1):
+    s = SP.Sheet().title(name, qty, None, sheet)
+    s.dim_h(120, 480, 20, 0.5, bold=True).dim_h(260, 480, 300, 0.5, bold=True).dim_v(460, 150, 500, 0.5, bold=True).dim_h(120, 560, 100, 0.5)
+    return s
+
+
+class ReadTheSheets(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def test_title_block_and_bold_sizes_give_name_quantity_material_and_sizes(self):
+        r = P.read(_set(self.tmp, [assembly(), SP.component('PANEL LACI', '4', 'MDF', 15, 300, 640, 2),
+                                   SP.component('KAKI', '4', 'MAHONI', 40, 40, 700, 3)]))
+        parts = {p['name']: p for p in r['bom']['parts']}
+        self.assertEqual(set(parts), {'RAKITAN LACI', 'PANEL LACI', 'KAKI'})
+        p = parts['PANEL LACI']
+        # the length is written vertically: read in its own direction (640, not 046)
+        self.assertEqual((p['T'], p['W'], p['L'], p['qty'], p['mat']), (15, 300, 640, 4, 'm'))
+        self.assertEqual(p['pdf']['page'], 2)
+        self.assertEqual(p['asm'], 'RAKITAN LACI')                     # shares a word with the assembly sheet before it
+        k = parts['KAKI']                                                # 40 written twice: a square section
+        self.assertEqual((k['T'], k['W'], k['L'], k['mat'], k['asm']), (40, 40, 700, 'M', None))
+        a = parts['RAKITAN LACI']
+        self.assertEqual((a['role'], a['qty'], a['T'], a['W'], a['L']), ('assembly', 2, 20, 300, 500))
+        self.assertEqual(r['summary']['pieces'], 8)
+        self.assertEqual(r['product']['code'], '99.001')
+        self.assertTrue(all(p['locked'] for p in r['bom']['parts'] if p['role'] != 'assembly'))
+
+    def test_unclear_sizes_and_unknown_material_are_flagged_never_guessed(self):
+        four = SP.component('RAK', '1', 'PLYWOOD', 12, 300, 600, 1, extra=[lambda s: s.dim_h(400, 480, 250, 0.5, bold=True)])
+        r = P.read(_set(self.tmp, [four]))
+        p = r['bom']['parts'][0]
+        self.assertIsNone(p['T'])
+        self.assertEqual(p['mat'], 'PLYWOOD')                            # the written text stays: the draft check holds the part
+        msgs = ' '.join(f['msg'] for f in r['flags'])
+        self.assertIn('4 different bold sizes', msgs)
+        self.assertIn("'PLYWOOD' has no MBF code", msgs)
+
+    def test_premilling_is_read_and_costed_only_when_the_setting_says_so(self):
+        pre = SP.component('PANEL A', '2', 'MDF', 15, 280, 540, 1,
+                           extra=[lambda s: s.dim_h(260, 620, 284, 0.5, label='Premilling')])
+        path = _set(self.tmp, [pre])
+        p = P.read(path)['bom']['parts'][0]
+        self.assertEqual(p['pdf']['premilling'], [284])
+        self.assertEqual(p['W'], 280)
+        with Settings(size='premilling'):
+            p = P.read(path)['bom']['parts'][0]
+        self.assertEqual((p['W'], p['pdf']['size_from']), (284, 'premilling'))
+
+    def test_quantity_per_set_when_the_owner_says_so(self):
+        path = _set(self.tmp, [assembly(), SP.component('PANEL LACI', '2', 'MDF', 15, 300, 640, 2)])
+        self.assertEqual(P.read(path)['bom']['parts'][1]['qty'], 2)
+        with Settings(qty_is_total=False):
+            self.assertEqual(P.read(path)['bom']['parts'][1]['qty'], 4)
+
+    def test_a_bold_size_typed_over_its_dimension_is_not_shown_as_drawn(self):
+        typed = SP.component('PANEL', '1', 'MDF', 15, 300, 600, 1)
+        typed2 = SP.Sheet().title('PANEL B', '1', 'MDF', 2)
+        typed2.dim_h(120, 480, 15, 0.5, bold=True).dim_h(260, 480, 300, 0.5, bold=True).dim_h(120, 560, 100, 0.5).dim_h(300, 560, 200, 0.5)
+        typed2.text(460, 150, '600', size=12, bold=True, vertical=True)  # 600 written on a line drawn for 500
+        typed2.line(463, 160 - 125, 463, 160 + 125)
+        r = P.read(_set(self.tmp, [typed, typed2]))
+        b = r['bom']['parts'][1]['pdf']['drawn']
+        self.assertEqual(b['300'], 'drawn')
+        self.assertTrue(b['600'].startswith('not to scale (its line reads 500'), b)
+
+    def test_answer_key_lines_have_the_compare_shape(self):
+        r = P.read(_set(self.tmp, [assembly(), SP.component('PANEL LACI', '4', 'MDF', 15, 300, 640, 2)]))
+        k = P.answer_key(r)
+        self.assertEqual(len(k), 1)
+        self.assertEqual(k[0]['v'][1:], (15, 300, 640, 4))
+        self.assertEqual(k[0]['row'], 2)
+
+    def test_a_scan_and_a_pdf_without_title_blocks_stop_with_a_clear_message(self):
+        scan = SP.Sheet().line(10, 10, 500, 500)
+        with self.assertRaises(P.PdfUnreadable):
+            P.read(_set(self.tmp, [scan], 'scan.pdf'))
+        plain = SP.Sheet().text(100, 100, 'A BUYER DRAWING WITH A FEW WORDS AND NUMBERS 1200 800')
+        with self.assertRaises(P.PdfNotASheetSet):
+            P.read(_set(self.tmp, [plain], 'plain.pdf'))
+
+    def test_material_names_map_to_mbf_codes(self):
+        self.assertEqual(P.material_code('MDF'), 'm')
+        self.assertEqual(P.material_code('mdf e1'), 'm')
+        self.assertEqual(P.material_code('MAHONI'), 'M')
+        self.assertEqual(P.material_code('MIX WOOD'), 'MX')
+        self.assertIsNone(P.material_code('ENGINEERED STONE'))
+
+    def test_report_workbook_is_written(self):
+        r = P.read(_set(self.tmp, [SP.component('PANEL', '1', 'MDF', 15, 300, 600, 1)]), pictures_dir=os.path.join(self.tmp, 'pages'))
+        x = os.path.join(self.tmp, 'pdf_read.xlsx')
+        P.to_xlsx(r, x)
+        self.assertTrue(os.path.getsize(x) > 1000)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, 'pages', 'page_01.png')))
+
+
+class CostFromThePdf(unittest.TestCase):
+    """F2: a PDF alone runs to the MBF by code (no AI), every component sheet a costed line"""
+    def test_a_pdf_set_is_costed_without_any_ai_call(self):
+        import json, shutil
+        from ladder import run_product as RP
+        tmp = tempfile.mkdtemp()
+        asm = assembly('RAKITAN LACI', '1 SET', 1)
+        sheets = [asm, SP.component('PANEL LACI', '2', 'MDF', 15, 300, 640, 2), SP.component('KAKI LACI', '4', 'MAHONI', 40, 40, 700, 3),
+                  SP.component('BATU', '1', 'STONE', 18, 400, 600, 4)]
+        _set(tmp, sheets, 'set.pdf')
+        json.dump(dict(name='synthetic pdf set', pdf='set.pdf', out='out'), open(os.path.join(tmp, 'product.json'), 'w'))
+        was = copy.deepcopy(ST.S)
+        try:
+            S = RP.run(os.path.join(tmp, 'product.json'), use_llm=True)      # asked for the AI: a PDF costing still calls none
+        finally:
+            ST.S.clear(); ST.S.update(was)
+        self.assertIsNone(S['blocked'])
+        self.assertNotIn('llm_usage', S)
+        self.assertEqual(S['stages']['0p read the PDF sheets (code)']['pieces'], 7)
+        final = json.load(open(os.path.join(tmp, 'out', 'bom_final.json')))
+        costed = {p['name']: (p['T'], p['W'], p['L'], p['qty'], p['mat']) for p in final['parts'] if p['role'] != 'assembly' and p['qty']}
+        self.assertEqual(costed, {'PANEL LACI': (15, 300, 640, 2, 'm'), 'KAKI LACI': (40, 40, 700, 4, 'M')})
+        self.assertTrue(any('BATU' in q and 'not costed' in q for q in S['questions']))     # stone: asked, not guessed
+        self.assertTrue(os.path.exists(os.path.join(tmp, 'out', 'pdf_read.xlsx')))
+        if shutil.which('soffice') or shutil.which('libreoffice'):
+            self.assertEqual(S['stages']['5 cost']['formula_errors'], 0)
+            self.assertGreater(S['stages']['5 cost']['totals']['selling'], 0)
+        # F5: the costing compared part by part with the PDF as R&D's answer key (no price on a PDF)
+        from ladder import compare as CMP
+        c = CMP.compare_pdf(final, os.path.join(tmp, 'out', 'MBF_costing.xlsx'), os.path.join(tmp, 'set.pdf'))
+        self.assertEqual((c['score']['n_rd'], c['score']['n_mine']), (3, 2))       # the stone is R&D's line the engine does not cost
+        self.assertEqual([x['manual'] for x in c['missing']], ['BATU'])
+        self.assertIn('no prices', c['warning'])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -153,6 +153,17 @@ What to read after a run: "Proven 1:1" and its hover list on the Costing page, `
 the boxes moved), and `inspector_log.json` (what the inspector changed and why). A size left "to check" is a question the
 drawing does not settle: answer it, do not tune it away.
 
+## PDF drawing sets: settings (D-67, 18 Dec 2026)
+| Setting | Default | What it does |
+|---|---|---|
+| `pdf.on` | true | Cost an R&D working-drawing PDF by code (no AI). |
+| `pdf.size` | finished | `premilling` costs the cut size written next to "Premilling" instead of the bold finished size. |
+| `pdf.qty_is_total` | true | QTY / UNIT on a component sheet is per product; off multiplies it by the assembly sheet's SET quantity. |
+| `pdf.materials` | MDF=m, MAHONI=M, ... | Material words on the sheets and their MBF codes. A word not listed is not costed and is asked. Add e.g. `SUNGKAI=M` here, not in code. |
+| `pdf.assembly_words` | RAKITAN, ASSY, ASSEMBLY | Sheet names that are assembly sheets. |
+| `pdf.check_drawn`, `pdf.drawn_tol_mm` | true, 1 | Check every bold size against its own dimension line. |
+| `pdf.page_pictures` | true | Keep a grey picture of every page (about 1 MB for 43 pages; kept for the newest 3 costings of a product) for the Costing page. |
+
 ## House rules (`house_rules.json`)
 
 R&D construction values seen on at least two R&D sheets. Keys today: `carcass_plus`, `skin_plus`, `verticals_use_carcass_height`, `cross_members_use_inner_width`, `depth_members_use_inner_depth_plus`, `counterweight_full_back`, `counterweight_cover_qty`, `counterweight_cover_T`, `counterweight_frame_T`, `drawer_front_minus`, `drawer_height_minus`, `drawer_side_minus_depth`, `drawer_bottom_minus`, `drawer_corner_klos_per_drawer`, `drawer_klos150_per_drawer`, `drawer_face_T`, `top_skin_T`, `top_core_T`, `top_core_layers`, `small_klos_section`, `klos350_qty`, `corner_blocks_at_base`, `visible_solid`, `hidden_solid`, `hidden_core_board`, `hardware_block`, `price_factors`, `tekel_kg_each`, `tekel_price`, `vboard_price_per_mm`, `material_list_scope`, `stock_T`, `prices_idr`, `rnd_sheet_formulas`.

@@ -377,9 +377,10 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         from . import proof as PF
         mark('5f prove the sizes (code)')
         from dtxt import get as _dget
-        pdims = PF.dims_from_raw(_dget(dwg_json[:-len('.json')])[2])
+        _, ptexts, praw = _dget(dwg_json[:-len('.json')])
+        pdims = PF.dims_from_raw(praw)
         b = copy.deepcopy(b)
-        pr, ps, moved = PF.run(b, views, segs, pdims, do_snap=not b.get('proof_snapped'))
+        pr, ps, moved = PF.run(b, views, segs, pdims, do_snap=not b.get('proof_snapped'), texts=ptexts)
         b['proof_snapped'] = True
         for p in b['parts']:
             if p['id'] in pr: p['proof'] = {f: dict(status=x['status'], by=x['by'][:2], size=x['size']) for f, x in pr[p['id']].items()}

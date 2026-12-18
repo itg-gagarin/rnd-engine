@@ -60,6 +60,17 @@ class Prove(unittest.TestCase):
         self.assertTrue(any('T 18 not proven' in w for w in s['work']))
 
 
+    def test_a_size_written_as_plain_text_between_the_drawn_edges_proves_it(self):
+        # an exported drawing whose dimensions became text: '500' written under the part, between its edges
+        bom = dict(size=SIZE, parts=[part('P1', [100, 600, 0, 18, 300, 360])])
+        segs = rect(100, 300, 600, 360)
+        pr = PF.prove(bom, FRONT, segs, [], texts=[((350, 280), '500'), ((900, 280), '500'), ((80, 330), '18 3/8 [60]')])['P1']
+        self.assertEqual(pr['L']['status'], 'dimension text')
+        self.assertEqual(pr['W']['status'], 'dimension text')               # the mm in brackets after inches
+        pr2 = PF.prove(bom, FRONT, segs, [], texts=[((900, 280), '500')])['P1']
+        self.assertNotEqual(pr2['L']['status'], 'dimension text')          # a number outside the part's span proves nothing
+
+
 class Snap(unittest.TestCase):
     def test_a_misplaced_copy_moves_onto_its_lines_and_keeps_its_size(self):
         bom = dict(size=SIZE, parts=[part('P1', [100, 600, 0, 18, 300, 360]), part('P2', [100, 118, 0, 18, 360, 700])])

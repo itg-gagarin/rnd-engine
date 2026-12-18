@@ -25,7 +25,7 @@ from . import reconcile as RC, redraw as RDW, settings as ST
 
 AX = {'X': 0, 'Y': 1, 'Z': 2}
 SIZE = {'X': 'W', 'Y': 'D', 'Z': 'H'}
-PROVEN = ('dimension', 'dimension line', 'two views', 'edge to edge', 'own outline')
+PROVEN = ('dimension', 'dimension text', 'dimension line', 'two views', 'edge to edge', 'own outline')
 ORDER = PROVEN + ('jointed?', 'one view', 'not proven', 'contradicted')
 
 
@@ -40,6 +40,20 @@ def dims_from_raw(dims_raw):
     return out
 
 
+def _numbers(texts):
+    """(x, y, mm) of every text that is a size: '467', '467 mm', or inches with the mm in brackets '18 3/8 [467]'"""
+    import re
+    out = []
+    for t in texts or []:
+        if isinstance(t, dict): x, y, txt = (t.get('at') or [None, None])[0], (t.get('at') or [None, None])[1], t.get('text')
+        else: (x, y), txt = t[0][:2], t[1]
+        if x is None or txt is None: continue
+        c = re.sub(r'\\[A-Za-z][^;\\{}]*;', '', str(txt)); c = re.sub(r'[{}]', '', c).strip()
+        m = re.search(r'\[(\d+(?:[.,]\d+)?)\]', c) or re.fullmatch(r'[^\d]{0,2}(\d+(?:[.,]\d+)?)\s*(?:mm)?', c)
+        if m: out.append((float(x), float(y), float(m.group(1).replace(',', '.'))))
+    return out
+
+
 def _stated(d):
     """the number a dimension states: its text when the text is a plain number (an override), else its measured value"""
     import re
@@ -51,7 +65,7 @@ def _stated(d):
 class Drawing:
     """the drawn lines of each view and the dimensions with measured points, prepared once"""
 
-    def __init__(self, bom, views, segs, dims):
+    def __init__(self, bom, views, segs, dims, texts=None):
         self.views, self.size = views, bom['size']
         self.memo = {}                                  # part boxes -> its proof (the inspector re-checks after every fix)
         self.tol = ST.get('reconcile', 'line_tol_mm')
@@ -67,6 +81,12 @@ class Drawing:
                 if not all(x0 - 60 <= x <= x1 + 60 for x in (a0, a1)) or not all(y0 - 60 <= y <= y1 + 60 for y in (b0, b1)): continue
                 rows.append((a0, b0, a1, b1, d['value'], _stated(d), d['id']))
             self.dims[vn] = rows
+        # numbers written as plain text (an exported or exploded dimension: 18 Dec 2026, the vanity's buyer sheet had 49 dimension
+        # objects and its other sizes as text): (x, y, value) inside each view
+        self.nums = {}
+        for vn, v in views.items():
+            x0, y0, x1, y1 = RC.view_product_box(v, bom['size'])
+            self.nums[vn] = [(x, y, val) for x, y, val in _numbers(texts) if x0 - 200 <= x <= x1 + 200 and y0 - 200 <= y <= y1 + 200]
 
     def support(self, vn, horiz, c, t0, t1):
         H, V = self.lines[vn]
@@ -76,7 +96,7 @@ class Drawing:
 def _part_proof(p, dw, only_axes=None):
     """{axis: dict(dim, contra, line, aligned, closed, cover, span)} for one part over all its boxes and views"""
     tol, sup_min, jmax = ST.get('proof', 'dim_tol_mm'), ST.get('proof', 'edge_support'), ST.get('proof', 'joint_max_mm')
-    st = {k: {n: set() for n in ('dim', 'contra', 'line', 'aligned', 'closed', 'cover', 'span')} for k in 'XYZ'}
+    st = {k: {n: set() for n in ('dim', 'contra', 'line', 'aligned', 'closed', 'cover', 'span', 'dtext')} for k in 'XYZ'}
     for b in p.get('geo') or []:
         if len(b) != 6: continue
         for vn, v in dw.views.items():
@@ -89,7 +109,13 @@ def _part_proof(p, dw, only_axes=None):
                 st[a]['closed'].add(vn); st[c]['closed'].add(vn)
             for ax, lo, hi, plo, phi, horiz, f0, f1 in ((a, x0, x1, y0, y1, True, e4[0], e4[1]), (c, y0, y1, x0, x1, False, e4[2], e4[3])):
                 if hi - lo < 0.5 or (only_axes and ax not in only_axes): continue
-                if f0 >= sup_min and f1 >= sup_min: st[ax]['line'].add(vn)
+                if f0 >= sup_min and f1 >= sup_min:
+                    st[ax]['line'].add(vn)
+                    # a written number equal to the size, placed between the two drawn edges (a dimension's text)
+                    for tx, ty, val in dw.nums.get(vn, ()):
+                        along, across = (tx, ty) if horiz else (ty, tx)
+                        if abs(val - (hi - lo)) <= tol and lo - tol <= along <= hi + tol and plo - 250 <= across <= phi + 250:
+                            st[ax]['dtext'].add(f'{val:g} in {vn}')
                 A = H if horiz else V                     # a line along this axis drawn from one edge exactly to the other
                 if len(A) and ((np.abs(A[:, 1] - lo) <= tol) & (np.abs(A[:, 2] - hi) <= tol) & (A[:, 0] >= plo - tol) & (A[:, 0] <= phi + tol)).any():
                     st[ax]['span'].add(vn)
@@ -108,9 +134,9 @@ def _part_proof(p, dw, only_axes=None):
     return st
 
 
-def prove(bom, views, segs, dims, only=None, dw=None):
+def prove(bom, views, segs, dims, only=None, dw=None, texts=None):
     """{part id: {'T'|'W'|'L': dict(status, axis, size, by)}} for every part with a drawn box"""
-    dw = dw or Drawing(bom, views, segs, dims)
+    dw = dw or Drawing(bom, views, segs, dims, texts)
     out = {}
     for p in bom['parts']:
         if p.get('role') == 'assembly' or not p.get('qty') or not p.get('geo'): continue
@@ -126,6 +152,7 @@ def prove(bom, views, segs, dims, only=None, dw=None):
             s = st[k]
             if f == 'L' and s['cover'] and not s['dim']: status, by = 'jointed?', sorted(s['cover'])
             elif s['dim']: status, by = 'dimension', sorted(s['dim'])
+            elif s['dtext']: status, by = 'dimension text', sorted(s['dtext'])
             elif s['contra']: status, by = 'contradicted', sorted(s['contra'])
             elif s['aligned'] and s['line']: status, by = 'dimension line', sorted(s['aligned'])
             elif len(s['line']) >= 2: status, by = 'two views', sorted(s['line'])
@@ -237,9 +264,9 @@ def summary(pr, bom, limit=60):
                 copies_short=len(short), work=work[:limit], short=short[:limit])
 
 
-def run(bom, views, segs, dims, do_snap=True):
+def run(bom, views, segs, dims, do_snap=True, texts=None):
     """snap (when on) then prove; the bom's boxes may move (sizes never change). Returns (proof, summary, moves)."""
-    dw = Drawing(bom, views, segs, dims)
+    dw = Drawing(bom, views, segs, dims, texts)
     moves = snap(bom, views, segs, dims, dw=dw) if do_snap and ST.get('proof', 'snap_on') else []
     pr = prove(bom, views, segs, dims, dw=dw)
     return pr, summary(pr, bom), moves

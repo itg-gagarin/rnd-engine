@@ -349,7 +349,7 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
         # work item for the inspector (proof.py)
         from .. import proof as PF
         mark('5a prove the sizes (code)')
-        geo.proof = PF.Drawing(bom, views, segs, ent.get('dims'))
+        geo.proof = PF.Drawing(bom, views, segs, ent.get('dims'), ent.get('texts'))
         moved = PF.snap(bom, views, segs, None, dw=geo.proof) if ST.get('proof', 'snap_on') else []
         bom['proof_snapped'] = True                    # run_product proves again at the end but does not move the boxes twice
         s0 = PF.summary(PF.prove(bom, views, segs, None, dw=geo.proof), bom)

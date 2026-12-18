@@ -1,6 +1,9 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.41, 18 Dec 2026: sizes written as plain numbers count as proof
+- **"Proven 1:1" now also accepts a size written as a plain number** (for example from an exported drawing whose dimensions became text, or "18 3/8 [467]" inches with the mm in brackets) when the number equals the size, sits between the part's two drawn edges, and both edges are drawn in that view.
+
 ## 1.40, 18 Dec 2026: drawings kept on a layout sheet are read
 - **A drawing whose model space is (almost) empty is now read from the layout sheet that holds the most lines** (the run log says which sheet). A vanity file exported from Rhino kept the buyer's whole drawing on its "SAMPLE" sheet; before, the engine found nothing.
 - **Old-style 2D/3D polylines (written by Rhino and other exporters) are now read as lines.**

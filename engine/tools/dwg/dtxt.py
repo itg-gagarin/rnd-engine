@@ -3,16 +3,40 @@ from jrender import *
 def clean(s):
     s=re.sub(r'\\[ACcfFHQTWpL][^;\\{}]*;','',s); s=re.sub(r'\\[Pp]',' | ',s); s=re.sub(r'\\S([^;]*)#([^;]*);',r'\1/\2',s)
     return re.sub(r'[{}]','',s).strip()
+MIN_MODEL_LINES=50
+def space(n):
+    """the entities the drawing is drawn in, and where: model space, or, when model space holds (almost) no lines, the layout
+    sheet that holds the most (18 Dec 2026: a vanity file kept the buyer's drawing on its 'SAMPLE' layout and only hatches in
+    model space). Returns (entities, name)."""
+    import json as _j
+    objs,byh,owned=load(n+'.json')
+    side=n+'.space'
+    if os.path.exists(side):
+        name=open(side).read()
+        if name=='model': return model(objs),'model'
+        lay=[o for o in objs if o.get('object')=='LAYOUT' and o.get('layout_name')==name]
+        if lay: return owned.get(H(lay[0]['block_header']),[]),'layout '+name
+    segs=[]; walk(model(objs),I,byh,owned,segs,[],[])
+    best=('model',model(objs),len(segs))
+    if len(segs)<MIN_MODEL_LINES:
+        for o in objs:
+            if o.get('object')!='LAYOUT' or o.get('layout_name')=='Model' or o.get('block_header') is None: continue
+            ents=owned.get(H(o['block_header']),[]); ss=[]
+            walk(ents,I,byh,owned,ss,[],[])
+            if len(ss)>best[2]: best=(o.get('layout_name'),ents,len(ss))
+    try: open(side,'w').write(best[0])
+    except OSError: pass
+    return best[1],('model' if best[0]=='model' else 'layout '+best[0])
 def hatches(n):
     """hatched regions in drawing coordinates, with every block's placement applied: [dict(pattern, box)]"""
     objs,byh,owned=load(n+'.json')
     opts={'hatch_list': []}
-    walk(model(objs),I,byh,owned,[],[],[],0,opts)
+    walk(space(n)[0],I,byh,owned,[],[],[],0,opts)
     return opts['hatch_list']
 def get(n):
     objs,byh,owned=load(n+'.json')
     segs,texts,dims=[],[],[]
-    walk(model(objs),I,byh,owned,segs,texts,dims)
+    walk(space(n)[0],I,byh,owned,segs,texts,dims)
     return segs,texts,dims
 if __name__=='__main__':
     n=sys.argv[1]; pat=sys.argv[2] if len(sys.argv)>2 else '.'

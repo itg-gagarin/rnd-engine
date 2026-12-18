@@ -30,3 +30,29 @@ class EmptyDrawing(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DrawingOnALayout(unittest.TestCase):
+    def test_a_drawing_kept_on_a_layout_sheet_is_read_from_that_sheet(self):
+        # model space holds one hatch only; the layout 'SAMPLE' holds the drawing as lines and one old-style polyline
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'dwg'))
+        import dtxt
+        objs = [dict(object='LAYOUT', layout_name='Model', block_header=1, handle=10),
+                dict(object='LAYOUT', layout_name='SAMPLE', block_header=2, handle=11),
+                dict(object='LAYOUT', layout_name='EMPTY', block_header=3, handle=12)]
+        objs += [dict(entity='LINE', entmode=0, ownerhandle=2, handle=100 + i, start=[0, i * 10], end=[500, i * 10]) for i in range(60)]
+        objs += [dict(entity='POLYLINE_2D', entmode=0, ownerhandle=2, handle=300, flag=1),
+                 dict(entity='VERTEX_2D', ownerhandle=300, handle=301, point=[0, 0, 0]), dict(entity='VERTEX_2D', ownerhandle=300, handle=302, point=[100, 0, 0]),
+                 dict(entity='VERTEX_2D', ownerhandle=300, handle=303, point=[100, 50, 0])]
+        objs += [dict(entity='HATCH', entmode=2, ownerhandle=1, handle=400)]
+        byh = {o['handle']: o for o in objs}
+        owned = {}
+        for o in objs:
+            if 'entity' in o: owned.setdefault(o.get('ownerhandle'), []).append(o)
+        d = tempfile.mkdtemp(); n = os.path.join(d, 'drawing')
+        open(n + '.json', 'w').write('{}')
+        pickle.dump((objs, byh, owned), open(n + '.json.pkl', 'wb'))
+        ents, where = dtxt.space(n)
+        self.assertEqual(where, 'layout SAMPLE')
+        segs, _, _ = dtxt.get(n)
+        self.assertEqual(len(segs), 60 + 3)                     # 60 lines + the closed polyline's 3 sides

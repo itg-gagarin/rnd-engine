@@ -56,6 +56,13 @@ def walk(ents, M, byh, owned, segs, texts, dims, depth=0, opts=None):
                 closed = o.get('flag', 0) & 512 or o.get('flag', 0) & 1
                 for i in range(len(pts) - 1): segs.append((pts[i], pts[i + 1]))
                 if closed and len(pts) > 2: segs.append((pts[-1], pts[0]))
+            elif t in ('POLYLINE_2D', 'POLYLINE_3D'):
+                # old-style polyline: its vertices are separate entities it owns (Rhino and ODA exports write these;
+                # 18 Dec 2026: a vanity drawing saved from Rhino had its sheets' outlines as POLYLINE_2D only)
+                vs = [v for v in owned.get(H(o.get('handle')), []) if str(v.get('entity', '')).startswith('VERTEX')]
+                pts = [tf(v['point'], M) for v in vs if v.get('point') is not None and not (v.get('flag', 0) & 16)]
+                for i in range(len(pts) - 1): segs.append((pts[i], pts[i + 1]))
+                if (o.get('flag', 0) & 1) and len(pts) > 2: segs.append((pts[-1], pts[0]))
             elif t in ('ARC', 'CIRCLE'):
                 c = o['center']; r = o['radius']
                 a0 = o.get('start_angle', 0); a1 = o.get('end_angle', 2 * math.pi)

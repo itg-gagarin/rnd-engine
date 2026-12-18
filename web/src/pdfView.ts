@@ -18,7 +18,7 @@ export function pdfLines(p: PartPdf): string[] {
   const out = [`Sheet ${p.sheet ?? '?'} (PDF page ${p.page}): name, quantity${p.qty ? ` "${p.qty}"` : ''} and material${p.material ? ` "${p.material}"` : ''} from its title block`];
   out.push(`Sizes: the sheet's bold numbers${p.size_from === 'premilling' ? ', with the premilling (cut) size where written' : ' (finished size)'}`);
   const d = Object.entries(p.drawn || {});
-  for (const [v, s] of d) out.push(s === 'drawn' ? `${v}: agrees with its own dimension line` : `${v}: ${s}`);
+  for (const [v, s] of d) out.push(s === 'drawn' ? `${v}: read as written, and its drawn dimension line agrees` : `${v}: read as written; ${s.startsWith('not to scale') ? 'drawn shortened, so its line cannot confirm it' : 'no dimension line to confirm it'}`);
   if (p.premilling?.length) out.push(`Premilling (cut) size written: ${p.premilling.join(', ')}`);
   if (p.yield) out.push(`Sheet yield: ${p.yield.sheets} board gives ${p.yield.pieces} pieces`);
   for (const f of p.flags || []) out.push(`Unclear: ${f}`);
@@ -29,6 +29,6 @@ export function pdfLines(p: PartPdf): string[] {
 export function pdfSummaryLine(s: PdfSummary): string {
   const checked = s.sizes_drawn + s.sizes_not_checked;
   return `${s.component_sheets} component sheets · ${s.pieces} pieces · ${s.assembly_sheets} assemblies · ` +
-    `${checked ? `${s.sizes_drawn} of ${checked} sizes agree with their dimension line` : 'sizes not checked against lines'}` +
+    `every size read as written${checked ? `; ${s.sizes_drawn} of ${checked} also confirmed by their drawn dimension line (the others are drawn shortened or with arrows outside, not wrong)` : ''}` +
     `${s.unclear ? ` · ${s.unclear} sheet${s.unclear === 1 ? '' : 's'} unclear` : ''}`;
 }

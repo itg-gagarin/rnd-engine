@@ -192,14 +192,16 @@ def _merge(segs, axis):
 
 
 def _dim_line(w, H, V):
-    """the dimension line a number is written on: parallel to the text, just beside it, running past its middle"""
+    """the dimension line a number is written on: parallel to the text, just beside it, running past its middle. How far
+    'beside' is grows with the text size (a sheet plotted at a large paper size has large text: 1:1 model plots)"""
+    a, b = 0.15 * max(w['size'], 10), 0.4 * max(w['size'], 10)
     if not w['vertical']:
         cx = (w['x0'] + w['x1']) / 2
-        c = [s for s in H if w['bottom'] - 1.5 <= s[0] <= w['bottom'] + 4 and s[1] < cx < s[2] and s[2] - s[1] > (w['x1'] - w['x0'])]
+        c = [s for s in H if w['bottom'] - a <= s[0] <= w['bottom'] + b and s[1] < cx < s[2] and s[2] - s[1] > (w['x1'] - w['x0'])]
         return max(c, key=lambda s: -abs(s[0] - w['bottom']), default=None)
     cy = (w['top'] + w['bottom']) / 2
-    c = [s for s in V if w['x1'] - 1.5 <= s[0] <= w['x1'] + 4 and s[1] < cy < s[2] and s[2] - s[1] > (w['bottom'] - w['top'])]
-    c += [s for s in V if w['x0'] - 4 <= s[0] <= w['x0'] + 1.5 and s[1] < cy < s[2] and s[2] - s[1] > (w['bottom'] - w['top'])]
+    c = [s for s in V if w['x1'] - a <= s[0] <= w['x1'] + b and s[1] < cy < s[2] and s[2] - s[1] > (w['bottom'] - w['top'])]
+    c += [s for s in V if w['x0'] - b <= s[0] <= w['x0'] + a and s[1] < cy < s[2] and s[2] - s[1] > (w['bottom'] - w['top'])]
     return max(c, key=lambda s: s[2] - s[1], default=None)
 
 
@@ -370,7 +372,9 @@ def read(pdf_path, pictures_dir=None):
     comps = [s for s in sheets if s['kind'] == 'component']
     if not comps:
         raise PdfNotASheetSet('No component sheet found: no page has a title block with COMP. NAME, QTY / UNIT and MATERIAL filled in. '
-                              'The PDF reader reads R&D working-drawing sets on form FR/IG/ITG/IN/RNDV/022; for a buyer drawing upload the DWG.')
+                              'The PDF reader reads R&D working-drawing sets on form FR/IG/ITG/IN/RNDV/022 (one sheet per part). This looks like a mock-up '
+                              'or buyer drawing (views with dimensions): its breakdown has to be worked out from the views, which PDFs cannot do yet '
+                              '(plan F6). Upload its DWG for the AI flow.')
     product = _product(all_words)
     return dict(product=product, sheets=sheets, **_parts(sheets, product, asm_words))
 

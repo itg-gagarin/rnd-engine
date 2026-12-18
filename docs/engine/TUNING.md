@@ -132,6 +132,27 @@ The Claude reviser. See CLAUDE_API.md.
 - `score.*`: change these only when R&D agrees a new definition of "right"; old and new scores are then not comparable.
 - `llm.auto_apply` (false): keep false until Claude's proposals have been reviewed on several products.
 
+## Prove every size: settings to start with (D-62, 18 Dec 2026)
+For the first platform tests of "Proven 1:1". Change them on the Engine settings page; each save runs the regression check.
+
+| Setting | Value | Why |
+|---|---|---|
+| AI agents > Model (default) | claude-opus-5-5 | "same" then means Opus for planner, builder and inspector |
+| AI agents > Model reader | claude-sonnet-5-5 | readers only quote notes; cheaper |
+| AI agents > Model planner / builder / inspector | same (Opus) | the inspector now makes the judgement calls (joints, labels, repeated drawers); try Sonnet only after Opus results exist |
+| AI agents > Effort | medium | high spent more with no measured gain (Sonnet trial, D-58) |
+| AI agents > Crew turns (builder) | 16 | room to finish on a dense drawing |
+| AI agents > Crew inspect rounds | 1 | then compare 2 on one dense drawing (DR1) before raising it |
+| AI agents > Crew inspect turns | 12 | the work list is longer now (dense drawings: 20-30 sizes to check) |
+| AI agents > Budget (USD) per run | 5 | an Opus run cost about 3.4 USD before; the inspector's extra turns need room |
+| Prove every size > On / Snap on / Inspector list | on / on / on | the new step; switch "Inspector list" off to see the code proof alone at no extra AI cost |
+| Prove every size > tolerances | 1 mm, 0.8, 12 mm, 0.5, 1.5, 30 mm (defaults) | set on four drawings; change one at a time |
+| Product > R&D sizing rules | off | 1:1 with the drawing; the comparison still scores the sizes as drawn |
+
+What to read after a run: "Proven 1:1" and its hover list on the Costing page, `proof.json` (every size, how it is proven,
+the boxes moved), and `inspector_log.json` (what the inspector changed and why). A size left "to check" is a question the
+drawing does not settle: answer it, do not tune it away.
+
 ## House rules (`house_rules.json`)
 
 R&D construction values seen on at least two R&D sheets. Keys today: `carcass_plus`, `skin_plus`, `verticals_use_carcass_height`, `cross_members_use_inner_width`, `depth_members_use_inner_depth_plus`, `counterweight_full_back`, `counterweight_cover_qty`, `counterweight_cover_T`, `counterweight_frame_T`, `drawer_front_minus`, `drawer_height_minus`, `drawer_side_minus_depth`, `drawer_bottom_minus`, `drawer_corner_klos_per_drawer`, `drawer_klos150_per_drawer`, `drawer_face_T`, `top_skin_T`, `top_core_T`, `top_core_layers`, `small_klos_section`, `klos350_qty`, `corner_blocks_at_base`, `visible_solid`, `hidden_solid`, `hidden_core_board`, `hardware_block`, `price_factors`, `tekel_kg_each`, `tekel_price`, `vboard_price_per_mm`, `material_list_scope`, `stock_T`, `prices_idr`, `rnd_sheet_formulas`.

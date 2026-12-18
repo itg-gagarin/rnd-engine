@@ -675,6 +675,71 @@ const schema = {
       "meaning": "Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves."
     }
   },
+  "proof": {
+    "on": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "Prove every size of an AI costing against the drawing (code, no AI; D-62): a dimension on both edges, edges drawn in two views, a line drawn edge to edge, or the part's own outline. The share proven is shown as \"Proven 1:1\"."
+    },
+    "snap_on": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "Before proving, move each assembly copy (its touching boxes together) onto the drawn lines: sizes never change, a box never leaves the product, a move that loses a proven size is undone. Unlike D-25 (off), no single box is resized or moved far."
+    },
+    "snap_reach_mm": {
+      "type": "number",
+      "default": 12.0,
+      "min": 0,
+      "max": 40,
+      "meaning": "An assembly copy moves at most this far along one axis."
+    },
+    "snap_step_mm": {
+      "type": "number",
+      "default": 0.5,
+      "min": 0.1,
+      "max": 5,
+      "meaning": "Step of the snapping search."
+    },
+    "snap_fine_mm": {
+      "type": "number",
+      "default": 1.5,
+      "min": 0,
+      "max": 5,
+      "meaning": "Afterwards each box alone moves at most this far (drawing rounding)."
+    },
+    "dim_tol_mm": {
+      "type": "number",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 5,
+      "meaning": "A dimension's end point must be this close to a part's edge, and its number this close to the size."
+    },
+    "edge_support": {
+      "type": "number",
+      "default": 0.8,
+      "min": 0.5,
+      "max": 1,
+      "meaning": "An edge counts as drawn when at least this share of it lies on drawn lines."
+    },
+    "joint_max_mm": {
+      "type": "number",
+      "default": 30.0,
+      "min": 0,
+      "max": 80,
+      "meaning": "A longer dimension that covers a part's length by up to this much at the ends marks it \"jointed?\" (dovetail, tenon, groove) for the inspector."
+    },
+    "inspector_list": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "Give the AI inspector the sizes the drawing does not prove (one view only, not proven, jointed?, contradicted) as work items; it may settle them only with evidence, else they stay questions."
+    }
+  },
   "confidence": {
     "high_support": {
       "type": "number",

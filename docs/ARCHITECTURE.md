@@ -197,7 +197,7 @@ code checks the sources and the spend (2.40 USD cap). Step-by-step before / afte
 `docs/ARCHITECTURE_BEFORE_AFTER.md`. Measurements: `docs/APPROACH_90.md` sections 0c and 0d. Code: `engine/ladder/crew/`.
 
 
-## 12. Prove every size (proposed, 17 Dec 2026; tested offline on 4 drawings with this session as the AI, not in the platform)
+## 12. Prove every size (tested offline 17 Dec 2026 with this session as the AI; built 18 Dec 2026 as D-62: steps 6, 7 and 9 in code, the inspector gets the residue)
 Owner's aim: the breakdown 1:1 with the drawing first (parts, sizes, quantities), then about 85 % against R&D. The crew (section
 11) cannot show 1:1: its "vs drawing" score measures coverage (lines explained, parts on lines), so a part on the wrong lines
 still scores, and a size the AI cited is not checked against the edges it should measure. This approach makes the drawing prove
@@ -310,3 +310,14 @@ The new score makes a fair trial possible: the same tools and the same 4 drawing
   the key in GitHub secrets; its host allowed in the network. Prices and data terms need live verification at that time.
 - Expected effect: the model choice changes the cost of the residue, which this approach already makes small; the larger gain is
   in the code steps (medium confidence).
+
+### 12.7 As built (D-62, 18 Dec 2026)
+- `engine/ladder/proof.py`: `snap()` (assembly copies, then single boxes by at most 1.5 mm), `prove()` (status per size),
+  `summary()` (share proven, per status, parts short of copies, the work list). Settings: section `proof` (Engine settings >
+  Reading the drawing > Prove every size). Tests: `engine/tests/test_proof.py`.
+- In the crew (`crew/team.py`): step "5a prove the sizes (code)" after the builder and the piece snap; `verify()` counts every
+  size the drawing does not prove as an issue, so the inspector (prompt inspector-3) works them and a fix is kept only when the
+  count falls.
+- In the costing (`run_product.py`): step "5f prove the sizes (code)" on the final breakdown of an AI draft: `proof.json`, the
+  summary in the run as `proof`, each part's proof in `breakdown.json`; the Costing screen shows "Proven 1:1" and the sizes to check.
+- Recommended settings for the first platform tests: see `docs/engine/TUNING.md` section "Prove every size: settings to start with".

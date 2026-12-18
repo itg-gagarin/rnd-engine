@@ -93,7 +93,8 @@ def breakdown(bom, support_rows, flags, log, checked):
                           mat=p.get('mat'), visible=p.get('visible'), evidence=p.get('evidence'), drawn=p.get('geo') or [],
                           support=(sup.get(p['id']) or {}).get('best'), confidence=level, reasons=reasons, open=own,
                           dimensioned=(sup.get(p['id']) or {}).get('dimensioned') or {},
-                          changes=changes.get(p['name'], []) + changes.get(p['id'], []), note=(p.get('note') or '')[:600]))
+                          changes=changes.get(p['name'], []) + changes.get(p['id'], []), note=(p.get('note') or '')[:600],
+                          **({'proof': p['proof']} if p.get('proof') else {})))
     general = [_msg(f)[:240] for f in flags or [] if isinstance(f, dict) and f.get('sev') in ('FLAG', 'BLOCK') and not f.get('part')]
     return dict(parts=parts, counts=count, open_general=general[:30], checked=checked,
                 rule=dict(high=f'a written dimension states its size, or support >= {HIGH_SUPPORT}', medium=f'support {ST.get("reconcile", "part_support_flag_below")} - {HIGH_SUPPORT}',

@@ -204,8 +204,16 @@ def verify(board, geo, bom):
         try: q = int(round(float(p.get('qty') or 0)))
         except (TypeError, ValueError): q = 0
         if p.get('geo') is not None and 0 < len(p.get('geo') or []) < q: short.append(f"{p['id']} {p.get('name')}: {len(p['geo'])} of {q} pieces drawn")
-    n = (g['n'] if not g['stopped'] else 10 ** 6) + len(unsourced) + len(wrong) + len(short)
-    return dict(n=n, geometry=g, unsourced=unsourced, wrong=wrong, unused=unused, short=short)
+    unproven = []
+    if getattr(geo, 'proof', None) is not None and ST.get('proof', 'inspector_list'):
+        from .. import proof as PF                       # D-62: a size the drawing does not prove is a problem to settle or ask
+        names = {p['id']: p.get('name') for p in parts}
+        for pid, r in PF.prove(bom, None, None, None, dw=geo.proof).items():
+            for f, x in r.items():
+                if x['status'] not in PF.PROVEN:
+                    unproven.append(f"{pid} {names.get(pid)}: {f} {x['size']:g} {x['status']}" + (f" ({', '.join(x['by'][:2])})" if x['by'] else ''))
+    n = (g['n'] if not g['stopped'] else 10 ** 6) + len(unsourced) + len(wrong) + len(short) + len(unproven)
+    return dict(n=n, geometry=g, unsourced=unsourced, wrong=wrong, unused=unused, short=short, unproven=unproven)
 
 
 def _issue_text(v, limit=40):
@@ -213,6 +221,7 @@ def _issue_text(v, limit=40):
     rows += [f'size with no source: {x}' for x in v['unsourced'][:limit]]
     rows += [f'wrong source: {x}' for x in v['wrong'][:limit]]
     rows += [f'pieces missing from the redraw: {x}' for x in v.get('short', [])[:limit]]
+    rows += [f'size the drawing does not prove: {x}' for x in v.get('unproven', [])[:limit]]
     rows += [f'measured piece no part uses (a question unless it is a member): {sid}' for sid in v['unused'][:limit]]
     return '\n'.join(rows)
 
@@ -335,6 +344,17 @@ def run(J, base, work, out, inv, segs, dwg_json, dwg_sha, gw, rules, std, log, v
         fill_instances(final, bom['parts'], pl['size'])
         stages['4 builder (crew)'].update(snapped_to_pieces=len(snapped), examples=[f"{x['name']}: {x['was']} -> {x['now']}" for x in snapped[:8]])
     geo = AG.Geometry(views, segs, dwg_json, rules, std, inv, res, cres)
+    if ST.get('proof', 'on'):
+        # D-62: move whole assembly copies onto the drawn lines (sizes kept), then every size the drawing does not prove is a
+        # work item for the inspector (proof.py)
+        from .. import proof as PF
+        mark('5a prove the sizes (code)')
+        geo.proof = PF.Drawing(bom, views, segs, ent.get('dims'))
+        moved = PF.snap(bom, views, segs, None, dw=geo.proof) if ST.get('proof', 'snap_on') else []
+        bom['proof_snapped'] = True                    # run_product proves again at the end but does not move the boxes twice
+        s0 = PF.summary(PF.prove(bom, views, segs, None, dw=geo.proof), bom)
+        stages['5a prove the sizes (code)'] = dict(copies_moved=len(moved), proven_pct=s0['pct'], not_proven=s0['sizes'] - s0['proven'])
+        mark('5a prove the sizes (code)', 'done', proven_pct=s0['pct'])
     mark('5 verify and inspect (crew)')
     v = verify(board, geo, bom)
     rounds = []

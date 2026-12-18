@@ -18,11 +18,12 @@ import { cn } from '@/lib/utils';
 import { STATUS_TEXT } from './Run';
 import { previewSummary } from '../costPreview';
 import { partMatches, partText } from '../partSearch';
+import { proofLine, toCheck, type PartProof } from '../proofView';
 
 type Level = 'high' | 'medium' | 'low' | 'not checked';
 interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string; visible?: boolean | null;
   drawn: number[][]; support: number | null; confidence: Level | null; reasons: string[]; changes: { rule: string; field: string; old: unknown; new: unknown }[]; note: string;
-  open?: string[]; dimensioned?: Record<string, string[]> }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
+  open?: string[]; dimensioned?: Record<string, string[]>; proof?: PartProof }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
 interface CLine { kind: string; name: string; asm?: string | null; material_usd: number | null; finishing_usd: number | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
 // material codes as words (owner, 17 Dec 2026: 'just write the material: mixwood, mahony, sengon or PB'); a solid wood code
@@ -155,6 +156,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const draft: Draft | undefined = run.summary?.draft;
   const questions: string[] = run.summary?.questions || [];
   const canAccept = me.permissions.includes('products.edit');
+  const proofS = run.summary?.proof as { sizes: number; proven: number; pct: number | null; copies_short?: number; work?: string[] } | undefined;
   const vsD = run.summary?.vs_drawing as { score: number; lines_explained: number; parts_backed: number; parts: number; copies_drawn?: number; copies_missing?: string[] } | undefined;
   const rnd = compares.filter((k) => k.part_score != null).sort((a, b) => b.id - a.id)[0];
   const aiRun = run.use_llm && !(run as any).input_files?.parts && !(run as any).input_files?.key_numbers;
@@ -224,6 +226,11 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
             <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
             <div className="text-xs text-muted-foreground">{typeof vsD?.score === 'number' ? `average of: parts on drawn lines ${vsD.parts_backed} % · share of all drawn lines the parts explain ${vsD.lines_explained} %${vsD.copies_drawn != null ? ` · pieces drawn ${vsD.copies_drawn} %` : ''}` : 'not checked'}</div>
             {!!vsD?.copies_missing?.length && <div className="text-xs text-amber-700" title={vsD.copies_missing.join('\n')}>Not on the redraw: {vsD.copies_missing.slice(0, 3).join(' · ')}{vsD.copies_missing.length > 3 ? ` +${vsD.copies_missing.length - 3} more` : ''}</div>}
+            {proofS?.pct != null && (
+              <div className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground" title={(proofS.work || []).join('\n') || 'every size is proven by the drawing'}>
+                <b className="text-sm text-foreground">Proven 1:1: {proofS.pct} %</b> of sizes ({proofS.proven} of {proofS.sizes}) · {proofS.sizes - proofS.proven} to check{proofS.copies_short ? ` · ${proofS.copies_short} parts with copies not placed` : ''}
+              </div>
+            )}
           </Card>
           <Card className="p-5">
             <div className="text-[13px] text-muted-foreground">vs R&amp;D</div>
@@ -321,7 +328,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                       return (
                         <button key={p.id} id={`prow-${p.id}`} className={`prow ${sel === p.id ? 'sel' : ''}`} onClick={() => setSel(sel === p.id ? null : p.id)}>
                           <span className={`dot ${lvKey(p.confidence)}`} title={p.confidence || ''} />
-                          <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}{p.open?.length ? <span className="ml-1.5 rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length}</span> : null}</span>
+                          <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}{toCheck(p.proof).length ? <span className="ml-1.5 rounded bg-[#eef0f6] px-1 text-[10px] font-semibold text-[#4a5a8a]" title={'Not proven by the drawing:\n' + toCheck(p.proof).join('\n')}>check {toCheck(p.proof).map((x) => x.split(' ')[0]).join(' ')}</span> : null}{p.open?.length ? <span className="ml-1.5 rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length}</span> : null}</span>
                           <span className="c">{c != null ? usd(c) : ''}</span>
                           <span className="sub">{p.T} × {p.W} × {p.L} · {matName(p.mat, cost?.species)}</span>
                         </button>
@@ -449,6 +456,12 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                       <span>Finishing{partCost[sp.id].fin_code ? ` (${partCost[sp.id].fin_code})` : ''}</span><span>{usd(partCost[sp.id].finishing_usd, 3)}</span></>}
                   </div>
                 </div>
+                {sp.proof && (
+                  <div>
+                    <h5><span>Proven by the drawing</span><span>{3 - toCheck(sp.proof).length} of 3</span></h5>
+                    <ul className="reasons">{(['T', 'W', 'L'] as const).filter((f) => sp.proof![f]).map((f) => <li key={f}>{proofLine(f, sp.proof![f]!)}</li>)}</ul>
+                  </div>
+                )}
                 <div>
                   <h5><span>Why this confidence</span></h5>
                   <ul className="reasons">{sp.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>

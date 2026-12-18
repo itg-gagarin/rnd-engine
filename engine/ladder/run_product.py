@@ -332,6 +332,21 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
 
     # ---------------- stages 3-4: redraw + reconcile
     stage4_block = []
+    if views and segs and S.get('draft') and dwg_json and ST.get('proof', 'on'):
+        # D-62: an AI draft's sizes proven against the drawing (code). Snapping moves whole assembly copies (sizes kept) when the
+        # crew has not already done it; the proof of every part goes into the breakdown and proof.json, the share into "Proven 1:1"
+        from . import proof as PF
+        mark('5f prove the sizes (code)')
+        from dtxt import get as _dget
+        pdims = PF.dims_from_raw(_dget(dwg_json[:-len('.json')])[2])
+        b = copy.deepcopy(b)
+        pr, ps, moved = PF.run(b, views, segs, pdims, do_snap=not b.get('proof_snapped'))
+        b['proof_snapped'] = True
+        for p in b['parts']:
+            if p['id'] in pr: p['proof'] = {f: dict(status=x['status'], by=x['by'][:2], size=x['size']) for f, x in pr[p['id']].items()}
+        json.dump(dict(summary=ps, parts=pr, moves=moved), open(os.path.join(out, 'proof.json'), 'w'), indent=1, default=str)
+        S['proof'] = dict({k: ps[k] for k in ('sizes', 'proven', 'pct', 'by_status', 'copies_short')}, work=ps['work'][:30])
+        done('5f prove the sizes (code)', proven_pct=ps['pct'], not_proven=ps['sizes'] - ps['proven'], copies_moved=len(moved))
     if views and segs:
         mark('3 redraw')
         RD.write_dxf(b, views, os.path.join(out, 'redraw.dxf')); RD.draw_png(b, views, segs, os.path.join(out, 'redraw_vs_dwg.png'), S['product'])

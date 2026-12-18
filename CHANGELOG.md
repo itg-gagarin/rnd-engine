@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.38, 18 Dec 2026: "Proven 1:1": every size checked against the drawing
+- **A new figure on the Costing page, "Proven 1:1"** (under "vs drawing"): the share of part sizes the drawing itself proves: a written dimension on both edges, the edges drawn in two views, a line drawn edge to edge, or the part's own outline. Hover it for the sizes still to check.
+- **Each part in the list shows "check W one view" (for example) when a size is not proven,** and the part's detail says how each size is proven, with the dimension that proves it.
+- **Parts the AI placed a few mm off the drawing are moved onto its lines** before the check (sizes never change). On the replayed console this also raised "vs drawing" from 85 to 87 %.
+- **The AI inspector now works through the sizes the drawing does not prove.** It may change one only with evidence from the drawing; otherwise it stays as a question.
+- **Engine settings > Reading the drawing > "Prove every size (1:1)"** holds the switches and tolerances.
+
 ## 1.37, 17 Dec 2026: an AI costing is the drawing's own breakdown, nothing from other products
 - **No more "rule A12 / N18 / N19 wants ... kept the drawing size" messages.** Those rules were learnt from R&D's costings of other products and buyers (nightstands, BJS). They no longer run on an AI costing at all; a parts file a person writes still gets them.
 - **Each remaining message is shown once** (some were shown twice).

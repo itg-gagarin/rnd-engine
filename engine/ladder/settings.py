@@ -137,6 +137,17 @@ SPEC = {
         'model_resolver': ('same', None, None, 'Resolver (old flow "resolve" only, not used by the crew flow). "same" = the default model.'),
         'resolve_rounds': (2, 0, 5, 'Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves.'),
     },
+    'proof': {
+        'on': (True, None, None, 'Prove every size of an AI costing against the drawing (code, no AI; D-62): a dimension on both edges, edges drawn in two views, a line drawn edge to edge, or the part\'s own outline. The share proven is shown as "Proven 1:1".'),
+        'snap_on': (True, None, None, 'Before proving, move each assembly copy (its touching boxes together) onto the drawn lines: sizes never change, a box never leaves the product, a move that loses a proven size is undone. Unlike D-25 (off), no single box is resized or moved far.'),
+        'snap_reach_mm': (12.0, 0, 40, 'An assembly copy moves at most this far along one axis.'),
+        'snap_step_mm': (0.5, 0.1, 5, 'Step of the snapping search.'),
+        'snap_fine_mm': (1.5, 0, 5, 'Afterwards each box alone moves at most this far (drawing rounding).'),
+        'dim_tol_mm': (1.0, 0.1, 5, 'A dimension\'s end point must be this close to a part\'s edge, and its number this close to the size.'),
+        'edge_support': (0.8, 0.5, 1, 'An edge counts as drawn when at least this share of it lies on drawn lines.'),
+        'joint_max_mm': (30.0, 0, 80, 'A longer dimension that covers a part\'s length by up to this much at the ends marks it "jointed?" (dovetail, tenon, groove) for the inspector.'),
+        'inspector_list': (True, None, None, 'Give the AI inspector the sizes the drawing does not prove (one view only, not proven, jointed?, contradicted) as work items; it may settle them only with evidence, else they stay questions.'),
+    },
     'confidence': {
         'high_support': (0.95, 0.5, 1, 'Confidence "high" needs at least this share of the part\'s outline on drawn lines, in each counted view (strict since 17 Dec 2026).'),
         'high_views': (2, 1, 3, 'Confidence "high" needs the outline on drawn lines in at least this many views (2: the third size is confirmed by a second view).'),

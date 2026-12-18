@@ -4,6 +4,7 @@ Each entry says what users will notice.
 ## 1.40, 18 Dec 2026: drawings kept on a layout sheet are read
 - **A drawing whose model space is (almost) empty is now read from the layout sheet that holds the most lines** (the run log says which sheet). A vanity file exported from Rhino kept the buyer's whole drawing on its "SAMPLE" sheet; before, the engine found nothing.
 - **Old-style 2D/3D polylines (written by Rhino and other exporters) are now read as lines.**
+- **For such a drawing, only the notes on that sheet (and in the blocks placed on it) are read.** The vanity file's other 42 sheets had produced 1,301 notes for the AI to acknowledge; now 227 (36 distinct texts).
 
 ## 1.39, 18 Dec 2026: a drawing the engine cannot read stops at once, with what to do
 - **A drawing with (almost) no readable lines now stops at the first step, before any AI is used,** with the reason and the fix: for example "its views are Autodesk Mechanical Desktop drawing views ... turn them into plain AutoCAD lines and drop it again", or "the reader read only the file header: AUDIT, save as 2018 DWG". Before, such a file reached the AI agents as an empty drawing.

@@ -56,3 +56,22 @@ class DrawingOnALayout(unittest.TestCase):
         self.assertEqual(where, 'layout SAMPLE')
         segs, _, _ = dtxt.get(n)
         self.assertEqual(len(segs), 60 + 3)                     # 60 lines + the closed polyline's 3 sides
+
+
+class NotesOfTheDrawingSheet(unittest.TestCase):
+    def test_only_the_drawing_sheet_and_its_blocks_give_notes(self):
+        from ladder import inventory as INV
+        objs = [dict(object='LAYOUT', layout_name='Model', block_header=1, handle=10),
+                dict(object='LAYOUT', layout_name='SAMPLE', block_header=2, handle=11),
+                dict(object='LAYOUT', layout_name='OTHER', block_header=3, handle=12),
+                dict(object='BLOCK_HEADER', name='TITLE', handle=50), dict(object='BLOCK_HEADER', name='UNUSED', handle=51),
+                dict(entity='INSERT', ownerhandle=2, block_header=50, handle=60, ins_pt=[0, 0]),
+                dict(entity='MTEXT', ownerhandle=2, handle=70, text='Material: MDF with oak veneer, see note', ins_pt=[0, 0]),
+                dict(entity='MTEXT', ownerhandle=50, handle=71, text='Finish note: NC lacquer on every visible face', ins_pt=[0, 0]),
+                dict(entity='MTEXT', ownerhandle=3, handle=72, text='Material note of another sheet entirely', ins_pt=[0, 0]),
+                dict(entity='MTEXT', ownerhandle=51, handle=73, text='Material note in a block placed nowhere', ins_pt=[0, 0])]
+        d = tempfile.mkdtemp(); p = os.path.join(d, 'drawing.json')
+        json.dump({'OBJECTS': objs}, open(p, 'w'))
+        texts = {n['text'] for n in INV.inventory(p, layout='SAMPLE')['notes']}
+        self.assertEqual(texts, {'Material: MDF with oak veneer, see note', 'Finish note: NC lacquer on every visible face'})
+        self.assertEqual(len(INV.inventory(p)['notes']), 4)                     # a drawing in model space keeps every note

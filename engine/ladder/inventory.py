@@ -51,9 +51,23 @@ def dxf_mtext(dxf_path):
     return out
 
 
-def inventory(json_path, img_dir=None, dxf_path=None):
+def inventory(json_path, img_dir=None, dxf_path=None, layout=None):
+    """layout: the sheet the drawing is read from when model space is empty (dtxt.space): only the texts on that sheet and in
+    the blocks placed on it are read (18 Dec 2026: a vanity file's 43 sheets gave 1,301 notes to acknowledge, mostly other
+    sheets' title blocks and blocks placed nowhere on the drawing's sheet)"""
     objs = load(json_path)
     byh = {_h(o.get('handle')): o for o in objs if o.get('handle') is not None}
+    keep = None                                 # owners whose texts belong to the drawing's sheet
+    if layout:
+        sheet = next((_h(o.get('block_header')) for o in objs if o.get('object') == 'LAYOUT' and o.get('layout_name') == layout), None)
+        if sheet is not None:
+            placed = collections.defaultdict(set)
+            for o in objs:
+                if o.get('entity') == 'INSERT' and o.get('block_header') is not None: placed[_h(o.get('ownerhandle'))].add(_h(o.get('block_header')))
+            keep, todo = {sheet}, [sheet]
+            while todo:
+                for b in placed.get(todo.pop(), ()):
+                    if b not in keep: keep.add(b); todo.append(b)
     types = collections.Counter(o.get('entity') or o.get('object') for o in objs)
     inserts = collections.defaultdict(list)
     for o in objs:
@@ -71,6 +85,7 @@ def inventory(json_path, img_dir=None, dxf_path=None):
     for o in objs:
         t = o.get('entity')
         txt = None
+        if keep is not None and o.get('entity') and _h(o.get('ownerhandle')) not in keep: continue
         if t in ('MTEXT', 'TEXT'):
             txt = o.get('text') or o.get('text_value')
         elif t == 'ATTRIB':

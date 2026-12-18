@@ -76,7 +76,11 @@ def convert(dwg, work, log):
             log(f'converted the DWG; {n} damaged values in the reader output were set to empty (the lines they belong to are skipped)')
         else:
             log('converted the DWG')
-    inv = INV.inventory(base + '.json', os.path.join(work, 'img'), base + '.dxf' if os.path.exists(base + '.dxf') else None)
+    from dtxt import space
+    where = space(base)[1]                     # model space, or the layout sheet that holds the drawing (D-64)
+    if where != 'model': log(f'model space is empty: the drawing is read from {where}')
+    inv = INV.inventory(base + '.json', os.path.join(work, 'img'), base + '.dxf' if os.path.exists(base + '.dxf') else None,
+                        layout=where[len('layout '):] if where.startswith('layout ') else None)
     from dtxt import get
     segs, _, _ = get(base)
     segs = [(tuple(a[:2]), tuple(b[:2])) for a, b in segs]

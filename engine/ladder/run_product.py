@@ -111,10 +111,9 @@ def empty_drawing_reason(json_path, n_segs):
                 'section table is outside the reader\'s limits: damaged, or saved by another CAD program). Open it in AutoCAD, '
                 'run AUDIT and fix the errors, save it as AutoCAD 2018 DWG and drop it again.')
     if unknown and (app or unknown > 10 * max(1, n_segs)):
-        return (f'Could not read the drawing: its views are {unknown} {app or "special (proxy) objects"} that only that '
-                'Autodesk software can draw, so the engine sees no lines. In that software, turn the views into plain AutoCAD '
-                'lines (export to plain AutoCAD, or explode the drawing views), save as AutoCAD 2018 DWG and drop it again. '
-                'Nothing was sent to the AI.')
+        return (f'Could not read the drawing: its views are {unknown} {app or "special (proxy) objects"} that the engine\'s '
+                'reader cannot draw, so it sees no lines. Open the file in a program that shows them (the Autodesk program that '
+                'made it, or Rhino), save or export it as AutoCAD 2018 DWG with plain lines, and drop it again. Nothing was sent to the AI.')
     return (f'Could not read the drawing: only {n_segs} drawn lines were found in model space. If the views are in a layout '
             '(paper space) or in an external reference, bind or copy them into model space, save as AutoCAD 2018 DWG and drop it again.')
 

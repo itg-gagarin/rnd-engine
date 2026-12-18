@@ -97,6 +97,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const [pdfPage, setPdfPage] = useState<number | null>(null);          // D-67: the PDF page shown in the drawing pane
   const [pdfImg, setPdfImg] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);                                   // PDF page zoom (1 = whole page)
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);  // the page picture's own size
   const pane = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; l: number; t: number } | null>(null);
   const [compares, setCompares] = useState<{ id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[]>([]);
@@ -174,6 +175,11 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const questions: string[] = run.summary?.questions || [];
   const canAccept = me.permissions.includes('products.edit');
   const pdfS = run.summary?.pdf as PdfSummary | undefined;
+  const pageAt = (z: number): React.CSSProperties => {      // the page at z x its whole-page size (studio.css pins .canvas img to the pane)
+    const cw = pane.current?.clientWidth || 800, ch = pane.current?.clientHeight || 600;
+    const fitW = nat ? Math.min(cw, ch * (nat.w / nat.h)) : cw;
+    return { position: 'static', inset: 'auto', margin: '0 auto', display: 'block', width: `${Math.round(fitW * z)}px`, height: 'auto', maxWidth: 'none', maxHeight: 'none' };
+  };
   const pdfPages = outputs.filter((o) => o.file_name.startsWith('pdf_pages/')).map((o) => Number(o.file_name.replace(/\D/g, ''))).sort((a, b) => a - b);
   const proofS = run.summary?.proof as { sizes: number; proven: number; pct: number | null; copies_short?: number; work?: string[] } | undefined;
   const vsD = run.summary?.vs_drawing as { score: number; lines_explained: number; parts_backed: number; parts: number; copies_drawn?: number; copies_missing?: string[] } | undefined;
@@ -455,7 +461,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                   <div className="seg" aria-label="Zoom">
                     <button onClick={() => setZoom((z) => Math.max(1, Math.round((z / 1.5) * 10) / 10))} disabled={zoom <= 1} title="Zoom out">−</button>
                     <button onClick={() => setZoom(1)} className={zoom === 1 ? 'on' : ''} title="Whole page">{Math.round(zoom * 100)} %</button>
-                    <button onClick={() => setZoom((z) => Math.min(8, Math.round(z * 1.5 * 10) / 10))} disabled={zoom >= 8} title="Zoom in">+</button>
+                    <button onClick={() => setZoom((z) => Math.min(4, Math.round(z * 1.5 * 10) / 10))} disabled={zoom >= 4} title="Zoom in">+</button>
                   </div>
                   <span className="flex-1" />
                   {sel && <span className="max-w-[40%] truncate text-xs text-muted-foreground">Selected: <b className="text-foreground">{bd?.parts.find((x) => x.id === sel)?.name || sel}</b></span>}
@@ -466,14 +472,15 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                 info={(pid) => { const q = bd?.parts.find((x) => x.id === pid); return q ? `${q.name} · ${q.T} × ${q.W} × ${q.L}${q.qty > 1 ? ` ×${q.qty}` : ''}` : pid; }}
                 seen={seenPart} />
               : pdfImg ? (
-                <div ref={pane} className={cn('canvas overflow-auto bg-white', zoom > 1 ? 'cursor-grab' : 'grid place-items-center')}
-                  onWheel={(e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom((z) => Math.min(8, Math.max(1, Math.round(z * (e.deltaY < 0 ? 1.25 : 0.8) * 10) / 10))); }}
+                <div ref={pane} className={cn('canvas overflow-auto bg-white', zoom > 1 ? 'cursor-grab' : '')}
+                  onWheel={(e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom((z) => Math.min(4, Math.max(1, Math.round(z * (e.deltaY < 0 ? 1.25 : 0.8) * 10) / 10))); }}
                   onPointerDown={(e) => { if (zoom <= 1 || !pane.current) return; drag.current = { x: e.clientX, y: e.clientY, l: pane.current.scrollLeft, t: pane.current.scrollTop }; }}
                   onPointerMove={(e) => { const d = drag.current; if (!d || !pane.current) return; pane.current.scrollLeft = d.l - (e.clientX - d.x); pane.current.scrollTop = d.t - (e.clientY - d.y); }}
                   onPointerUp={() => { drag.current = null; }} onPointerLeave={() => { drag.current = null; }}
                   title="Ctrl + wheel to zoom, drag to move">
-                  <img src={pdfImg} alt={`PDF page ${pdfPage}`} draggable={false} className="select-none object-contain"
-                    style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: 'none' } : { maxHeight: '100%', maxWidth: '100%' }} />
+                  <img src={pdfImg} alt={`PDF page ${pdfPage}`} draggable={false} className="select-none"
+                    onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+                    style={zoom > 1 ? pageAt(zoom) : undefined} />
                 </div>)
               : <div className="canvas">{pdfPages.length ? <p className="muted p-4 text-sm">Pick a part, or a page above, to see its sheet.</p> : null}</div>}
           </section>

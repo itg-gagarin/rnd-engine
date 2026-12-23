@@ -107,6 +107,25 @@ class ReadTheSheets(unittest.TestCase):
         r = P.read(_set(self.tmp, [over, SP.component('PANEL', '1', 'MDF', 15, 300, 600, 2)]))
         self.assertEqual(r['product']['size'], dict(W=1200, D=500, H=800))
 
+    def test_a_bold_note_is_not_a_size_and_an_empty_title_block_is_still_a_part(self):
+        noted = SP.component('PANEL SUPPORT', '2', 'MDF', 15, 600, 610, 1)
+        noted.text(120, 640, 'NOTE :', bold=True).text(130, 656, '1', bold=True).text(140, 656, 'LEMBAR JADI', bold=True).text(220, 656, '8', bold=True).text(232, 656, 'PCS', bold=True)
+        blank = SP.Sheet().title(None, None, None, 7)
+        blank.dim_h(120, 480, 16, 0.5, bold=True).dim_h(260, 480, 452, 0.5, bold=True).dim_v(460, 150, 576, 0.5, bold=True).dim_h(120, 560, 100, 0.5)
+        r = P.read(_set(self.tmp, [noted, blank]))
+        parts = {p['name']: p for p in r['bom']['parts']}
+        self.assertEqual((parts['PANEL SUPPORT']['T'], parts['PANEL SUPPORT']['W'], parts['PANEL SUPPORT']['L']), (15, 600, 610))   # not 1 or 8
+        e = parts['SHEET 7 (TITLE BLOCK EMPTY)']
+        self.assertEqual((e['T'], e['W'], e['L'], e['qty']), (16, 452, 576, None))
+        self.assertTrue(any('title block empty' in f for f in e['pdf']['flags']))
+
+    def test_veneer_written_with_the_material(self):
+        r = P.read(_set(self.tmp, [SP.component('PANEL SHELF', '1', 'MDF + VENEER', 16, 452, 576, 1), SP.component('RAIL', '1', 'PINUS + VENEER', 25, 40, 700, 2),
+                                   SP.component('KLOS', '4', 'MAHONI', 18, 18, 100, 3)]))
+        v = {p['name']: p.get('veneer') for p in r['bom']['parts']}
+        self.assertEqual((v['PANEL SHELF'], v['RAIL'], v['KLOS']), ([1, 1], [1, 0], None))
+        self.assertTrue(any('R&D: confirm the sides' in q for q in r['questions']))
+
     def test_material_names_map_to_mbf_codes(self):
         self.assertEqual(P.material_code('MDF'), 'm')
         self.assertEqual(P.material_code('mdf e1'), 'm')

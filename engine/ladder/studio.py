@@ -106,6 +106,7 @@ def breakdown(bom, support_rows, flags, log, checked):
                           dimensioned=(sup.get(p['id']) or {}).get('dimensioned') or {},
                           changes=changes.get(p['name'], []) + changes.get(p['id'], []), note=(p.get('note') or '')[:600],
                           **({'proof': p['proof']} if p.get('proof') else {}),
+                          **({'edited': True} if any('edited on screen' in str(v) for v in (p.get('locked') or {}).values()) else {}),
                           **({'pdf': {k: p['pdf'].get(k) for k in ('page', 'sheet', 'drawn', 'premilling', 'size_from', 'flags', 'yield', 'material', 'qty')}}
                              if isinstance(p.get('pdf'), dict) else {})))
     general = [_msg(f)[:240] for f in flags or [] if isinstance(f, dict) and f.get('sev') in ('FLAG', 'BLOCK') and not f.get('part')]
@@ -169,7 +170,10 @@ def costing(xlsx, sheet=None):
         material = (total * sp['usd_per_m3'] if sp and total is not None and sp.get('usd_per_m3') else None) if wood else total
         lines.append(dict(row=r, kind='part', asm=asm, name=name, T=T, W=W, L=L, qty=qty, wood=wood, board=board,
                           volume_m3=total if wood else None, material_usd=round(material, 4) if material is not None else None,
-                          finishing_usd=fin, fin_code=ws[f'V{r}'].value))
+                          finishing_usd=fin, fin_code=ws[f'V{r}'].value,
+                          # what the screen needs to cost an edited size at once (owner, 23 Dec 2026): a board's USD per sheet (L)
+                          # and pieces per sheet (O), the finishing rate per m2 (X)
+                          sheet_usd=num(ws[f'L{r}'].value), per_sheet=num(ws[f'O{r}'].value), fin_rate=num(ws[f'X{r}'].value)))
     summary = [dict(key=k, label=lab, usd=num(ws[cells[k][0]].value) if cells[k][0] else None,
                     factor=num(ws[cells[k][1]].value) if cells[k][1] else None) for r, k, lab in SUMMARY_ROWS]
     for x in summary:                                  # 'Direct material' means the whole of it on both revisions of the form
@@ -186,7 +190,26 @@ def costing(xlsx, sheet=None):
         qty, price, total = num(ws[f'G{r}'].value), num(ws[f'H{r}'].value), num(ws[f'L{r}'].value)
         hardware.append(dict(row=r, name=str(name), qty=qty, price_idr=price, total_idr=total,
                              usd=round(total / fx * (1 + up), 4) if total is not None and fx else None, note=ws[f'AC{r}'].value))
-    return dict(lines=lines, hardware=hardware, summary=wood_rows + summary, fx_idr_per_usd=num(ws['W276'].value), dm_share=num(ws['T278'].value), species=species)
+    return dict(lines=lines, hardware=hardware, summary=wood_rows + summary, fx_idr_per_usd=num(ws['W276'].value), dm_share=num(ws['T278'].value), species=species,
+                board_prices=_board_prices(wb, ws))
+
+
+def _board_prices(wb, ws):
+    """USD per sheet of each board the form prices, by board code and thickness, for the costing's month (Matrix Price D7:AC145,
+    the columns the form's L column looks up): an edited thickness is priced on screen before the costing is made again"""
+    if 'Matrix Price' not in wb.sheetnames: return {}
+    mp = wb['Matrix Price']
+    month = ws['AC2'].value
+    col = next((c for c in range(4, 30) if month is not None and mp.cell(4, c).value == month), None)
+    if col is None: return {}
+    names = {str(mp.cell(1, c).value).strip().lower(): str(mp.cell(2, c).value).strip() for c in range(4, 11) if mp.cell(1, c).value and mp.cell(2, c).value}
+    out = {}
+    for r in range(7, 146):
+        b, t, v = mp.cell(r, 2).value, mp.cell(r, 3).value, mp.cell(r, col).value
+        if b is None or not isinstance(t, (int, float)) or not isinstance(v, (int, float)): continue
+        for code, name in names.items():
+            if str(b).strip() == name: out.setdefault(code, {})[f'{float(t):g}'] = v
+    return out
 
 
 def write(out, bom, views=None, segs=None, support_rows=None, flags=None, log=None, checked=False, xlsx=None):

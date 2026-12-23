@@ -257,8 +257,10 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         # name, quantity, material and three sizes, exactly as written. A material the MBF cannot cost is still read; a sheet whose
         # sizes or quantity are unclear is not counted.
         comps = [p for p in pr['bom']['parts'] if p['role'] != 'assembly']
-        full = [p for p in comps if not any(f.startswith(('sizes unclear', 'quantity', 'no material')) for f in p['pdf']['flags'])]
+        full = [p for p in comps if not any(f.startswith(('sizes unclear', 'quantity', 'no material', 'title block empty')) for f in p['pdf']['flags'])]
+        empty = sum(1 for p in comps if any(f.startswith('title block empty') for f in p['pdf']['flags']))
         S['vs_drawing'] = dict(score=round(100 * len(full) / len(comps)) if comps else 0, by='pdf sheets', sheets_read=len(full), sheets=len(comps),
+                               title_blocks_empty=empty,
                                sizes_confirmed_by_line=pr['summary']['sizes_drawn'], sizes_checked=pr['summary']['sizes_drawn'] + pr['summary']['sizes_not_checked'])
         from . import draft_check as DC                  # only values the MBF can cost (stocked boards, known materials); no size rule
         bom, dc = DC.check(bom, pb_path, apply_rules=False)

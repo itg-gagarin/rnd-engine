@@ -386,7 +386,8 @@ def r2_veneer(b, ctx):
         # a board skin by another role name (an AI draft's 'base_skin', 'divider_skin') is veneered like the other skins
         # (17 Dec 2026: the console's bottom skins had no veneer row because the role was not in the table)
         rule = VENEER_RULE.get(p['role']) or (VENEER_RULE['side_skin'] if str(p['role']).endswith('_skin') else None)
-        if (rule or p.get('veneer')) and p['mat'] in ('m', 'p') and p['qty']:
+        # a part read from an R&D sheet carries the veneer the sheet writes, on any material (solid PINUS + VENEER, D-72)
+        if (rule or p.get('veneer')) and (p['mat'] in ('m', 'p') or (p.get('pdf') and p.get('veneer'))) and p['qty']:
             g, m = p.get('veneer') or rule
             rows.append([p['name'], p['W'] + 20, p['L'] + 20, round(g * p['qty']), round(m * p['qty'])])
     rows += [list(x) for x in b.get('veneer_extra', [])]

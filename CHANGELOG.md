@@ -1,6 +1,14 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.47, 23 Dec 2026: edits priced at once; volume and veneer on the Costing page; Haven's missing parts
+- **Edit a part's size, quantity or material and its line cost changes at once**, with Direct material and the selling price below it; the part shows **"edited"**. "Save and cost again" keeps it in the costing and the Excel; the part keeps its "edited" mark there.
+- **Fixed: saving an edit on a PDF costing was refused** (it asked for a views file a PDF costing does not have), so nothing changed.
+- **"No finishing" in the cost summary now shows Finishing 0 and the new selling price at once.**
+- **Volume by material (m³) on the Costing page**, and each part's volume in its detail.
+- **Veneer on PDF costings:** a part whose sheet says "MDF + VENEER" (or "+ VEN") gets its veneer line (board: face and back; solid wood: one face; asked to R&D).
+- **PDF sheets (Haven 60):** a bold note ("1 LEMBAR JADI 8 PCS") is no longer read as a size (the sink support panel was "unclear"); a vertical size keeps its decimals ("576.5"; the shelf frame was "unclear"); a sheet whose title block was left empty is listed with its sizes and a question instead of disappearing (16 such sheets on Haven, e.g. the right shelf panel and the pallet frames). Fill in their quantity and material on the part to cost them.
+
 ## 1.46, 23 Dec 2026: volume by material in every comparison; a PDF pallet is costed again
 - **Compare with R&D now shows the volume (m³) per material on both sides** (every line's T x W x L x qty), so you can see whether a price difference comes from the material or from something else. The Excel download has the same table on its Summary sheet and m³ per line (manual, engine, difference) on the line sheets.
 - **Fixed: on a PDF costing, parts longer than the product (a pallet's 1715 mm frames) were left out of the costing** once the product's size was read correctly. A size read from an R&D sheet is now always costed; the check still holds an AI-drafted part longer than the product.

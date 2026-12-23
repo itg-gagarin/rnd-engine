@@ -57,19 +57,27 @@ def _vertical_words(chars):
     """vertical numbers and words from rotated characters: characters in one column, touching, same font; read in the
     text's own direction (rotated anticlockwise = read upwards, so the lowest character on the page comes first)"""
     cols = {}
-    for c in chars:
-        cols.setdefault((round(c['x0'] * 2) / 2, c['fontname'], round(c['size'], 1)), []).append(c)
+    for c in chars:          # not keyed by size: a '.' in '576.5' is a smaller character than the digits (Haven, 23 Dec 2026)
+        cols.setdefault((round(c['x0'] * 2) / 2, c['fontname']), []).append(c)
     out = []
-    for (x0, font, size), cs in cols.items():
+    for (x0, font), cs in cols.items():
         cs.sort(key=lambda c: c['top'])
         run = [cs[0]]
         for c in cs[1:] + [None]:
+            size = max(ch['size'] for ch in run)
             if c is not None and c['top'] - run[-1]['bottom'] <= 0.35 * max(size, 1):
                 run.append(c); continue
             m = run[0].get('matrix') or (0, 1, -1, 0, 0, 0)
             seq = run[::-1] if m[1] > 0 else run          # anticlockwise (b > 0): read from the bottom up
-            out.append(dict(text=''.join(ch['text'] for ch in seq), x0=min(ch['x0'] for ch in run), x1=max(ch['x1'] for ch in run),
-                            top=run[0]['top'], bottom=run[-1]['bottom'], size=size, bold=_bold(font), vertical=True))
+            piece = []
+            for ch in seq + [None]:                        # one word per space-separated piece: '506 Finish + Edging' -> 506, Finish ...
+                if ch is not None and ch['text'].strip():
+                    piece.append(ch); continue
+                if piece:
+                    out.append(dict(text=''.join(x['text'] for x in piece), x0=min(x['x0'] for x in piece), x1=max(x['x1'] for x in piece),
+                                    top=min(x['top'] for x in piece), bottom=max(x['bottom'] for x in piece),
+                                    size=max(x['size'] for x in piece), bold=_bold(font), vertical=True))
+                piece = []
             if c is not None: run = [c]
     return out
 
@@ -151,6 +159,27 @@ def _premilling(ws, area_top):
             near = [n for n in nums if not n['vertical'] and abs(n['top'] - m['top']) < 3 and 0 <= m['x0'] - n['x1'] < 15]
         if near: out.append(_f(min(near, key=lambda n: abs(n['x0'] - m['x0']) + abs(n['top'] - m['top']))['text']))
     return sorted({v for v in out if v})
+
+
+def _note_rows(ws, area_top):
+    """the rows of the NOTE block (its heading and the lines under it, as far as they keep its left edge): (rows, left)"""
+    rows = _rows([w for w in ws if w['top'] < area_top])
+    start = next((i for i, r in enumerate(rows) if r[0]['text'].upper().startswith('NOTE')), None)
+    if start is None: return [], None
+    left = rows[start][0]['x0']
+    out = [rows[start]]
+    for r in rows[start + 1:start + 12]:
+        prev = out[-1]
+        h = max(w['bottom'] - w['top'] for w in prev)
+        # a note is a run of closely spaced lines: it ends at a wider gap (Haven page 49 has its NOTE above the drawing)
+        if r[0]['x0'] < left - 5 or r[0]['top'] - max(w['bottom'] for w in prev) > 1.0 * h: break
+        out.append(r)
+    return out, left
+
+
+def _in_notes(w, note_rows, left):
+    """a word of the NOTE block ('1 LEMBAR JADI 8 PCS' written in bold is not a size: Haven, 23 Dec 2026)"""
+    return left is not None and not w['vertical'] and w['x0'] >= left - 5 and any(abs(r[0]['top'] - w['top']) <= 2 for r in note_rows)
 
 
 def _notes(ws, area_top):
@@ -340,18 +369,26 @@ def read(pdf_path, pictures_dir=None):
             sheet_no = None
             lab = next((w for w in ws if not w['vertical'] and w['text'].upper() == 'SHEET'), None)
             if lab:
-                below = [w for w in ws if not w['vertical'] and NUM.match(w['text']) and 0 < w['top'] - lab['bottom'] < 40 and abs(w['x0'] - lab['x0']) < 25]
+                below = [w for w in ws if not w['vertical'] and re.fullmatch(r'\d+[A-Za-z]?', w['text']) and 0 < w['top'] - lab['bottom'] < 40 and abs(w['x0'] - lab['x0']) < 25]
                 if below: sheet_no = min(below, key=lambda w: w['top'])['text']
             area_top = _title_top(ws, page.height)
             s = dict(page=i + 1, sheet=sheet_no, name=name, qty_text=qty_t, material_text=mat_t if mat_t and mat_t.strip('. ') else None,
                      kind='other', flags=[])
+            blank = False
+            if not name and any(not w['vertical'] and w['text'].upper() == 'COMP.' for w in ws):
+                # the form's title block with nothing written in it (Haven sheet 19b, 23 Dec 2026: the right shelf panel was drawn but
+                # its name, quantity and material were left out, and the part disappeared): a drawing with sizes is still a part
+                nrows, nleft = _note_rows(ws, area_top)
+                if len({_f(w['text']) for w in ws if w['bold'] and w['top'] < area_top and NUM.match(w['text']) and _f(w['text']) and not _in_notes(w, nrows, nleft)}) >= 2:
+                    name = s['name'] = f"SHEET {sheet_no or i + 1} (TITLE BLOCK EMPTY)"; blank = True
             if name:
                 up = name.upper()
                 m = re.match(r'^\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z]*)', qty_t or '')
                 s['qty'] = _f(m.group(1)) if m else None
                 s['unit'] = (m.group(2).upper() if m and m.group(2) else 'PCS') if m else None
                 s['kind'] = 'assembly' if (s['unit'] in ('SET', 'SETS') or any(up.startswith(a) for a in asm_words)) else 'component'
-                bold = [w for w in ws if w['bold'] and w['top'] < area_top and NUM.match(w['text']) and _f(w['text'])]
+                nrows, nleft = _note_rows(ws, area_top)
+                bold = [w for w in ws if w['bold'] and w['top'] < area_top and NUM.match(w['text']) and _f(w['text']) and not _in_notes(w, nrows, nleft)]
                 s['bold'] = [_f(w['text']) for w in bold]
                 mat0 = material_code(s['material_text'], mats) if s['kind'] == 'component' else None
                 twl, why = _sizes(s['bold'], mat0)
@@ -366,6 +403,9 @@ def read(pdf_path, pictures_dir=None):
                     s['mat'] = material_code(s['material_text'], mats)
                     if not s['material_text']: s['flags'].append('no material written')
                     elif s['mat'] is None: s['flags'].append(f"material {s['material_text']!r} has no MBF code (setting pdf.materials): not costed")
+                if blank:          # one clear question instead of three: the sheet itself has no name, quantity or material
+                    s['flags'] = [f for f in s['flags'] if f.startswith('sizes unclear')] + [
+                        'title block empty: the sheet gives no name, quantity or material (sizes read from its drawing) - not costed until R&D fills them in']
                 if check and bold:
                     s['drawn'] = {f'{k:g}': v for k, v in drawn_check(page, ws, area_top, bold).items()}
             elif any(w['text'].upper() == 'PRODUCT' for w in ws):
@@ -394,7 +434,7 @@ def _parts(sheets, product, asm_words):
     use_pre = ST.get('pdf', 'size') == 'premilling'
     total = ST.get('pdf', 'qty_is_total')
     skip = set(asm_words) | {'PANEL', 'FRAME', 'KLOS', 'LIS', 'PROFIL', 'DEPAN', 'BELAKANG', 'ATAS', 'BAWAH', 'TEGAK', 'DATAR', 'KECIL'}
-    parts, flags, current, names = [], [], None, Counter()
+    parts, flags, current, names, veneered = [], [], None, Counter(), []
     for s in sheets:
         names[s['name']] += 1 if s.get('name') else 0
     for s in sheets:
@@ -429,6 +469,12 @@ def _parts(sheets, product, asm_words):
                           bold=s.get('bold'), premilling=s.get('premilling'), size_from=size_from, notes=s.get('notes'),
                           drawn=s.get('drawn'), flags=why, **({'yield': s['yield']} if s.get('yield') else {})),
                  locked={k: f"R&D working drawing, sheet {s.get('sheet') or s['page']}" for k in ('T', 'W', 'L')})
+        # veneer written with the material ('MDF + VENEER', 'PINUS + VEN'; owner, 23 Dec 2026: 'where is the veneer?'): a board is
+        # costed with face and back (as R&D costs a veneered core), solid wood with one face; the sides are not on the sheet, so asked
+        if re.search(r'\bVEN(EER)?\b', str(s.get('material_text') or ''), re.I) and p['mat'] not in ('?', None):
+            p['veneer'] = [1, 1] if p['mat'] in ('m', 'p', 'l', 'y') else [1, 0]
+            p['note'] = (p['note'] + f"; veneer: {'face and back' if p['veneer'] == [1, 1] else 'one face'} (the sheet says {s['material_text']})")[:480]
+            veneered.append(p['name'])
         parts.append(p)
         for f in why: flags.append(dict(page=s['page'], part=s['name'], msg=f))
     for n, c in names.items():
@@ -440,6 +486,8 @@ def _parts(sheets, product, asm_words):
     questions = []
     if loose: questions.append(f"{len(loose)} parts have no assembly sheet of their own ({', '.join(loose[:10])}): they are costed without "
                                'assembly finishing. R&D: which assembly do they finish with?')
+    if veneered: questions.append(f"Veneer is written with the material on {', '.join(veneered[:10])}{' ...' if len(veneered) > 10 else ''}: costed on face and back "
+                                  'for boards, one face for solid wood (the sheet does not say which sides). R&D: confirm the sides.')
     if edge: questions.append(f"Edge veneer is written on {', '.join(edge)}: the PDF reader does not cost edge veneer yet. R&D: add it.")
     sz = dict(product.get('size') or {})
     if not sz:                                     # no PRODUCT SIZE line: the largest part, so the size checks have a bound (said below)

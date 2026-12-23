@@ -62,9 +62,12 @@ export async function startRun(actor: User, productId: number, body: Record<stri
     // reads like a DWG (a mock-up or buyer drawing): no parts or views file is needed either way
     const drafted = useLlm && !files.parts && !files.key_numbers;           // D-20: Claude drafts the parts and the views
     const fromPdf = !!files.pdf && !files.parts && !files.key_numbers;
+    // a PDF costing has no views file: parts edited on screen and costed again (a parts file now) still need none (owner, 23 Dec 2026:
+    // 'when I revise the part sizing it is not saved' - the run was refused for a missing views file)
+    const pdfParts = !!files.pdf && !!files.parts;
     const missing = [!files.dwg && !files.pdf && 'the drawing (DWG or PDF)',
                      until > 0 && !files.parts && !files.key_numbers && !drafted && !fromPdf && 'the parts file (or key numbers)',
-                     until >= 4 && !files.views && !drafted && !fromPdf && 'the views file'].filter(Boolean);
+                     until >= 4 && !files.views && !drafted && !fromPdf && !pdfParts && 'the views file'].filter(Boolean);
     if (missing.length) throw new HttpError(409, `Upload ${missing.join(' and ')} first.`);
     const rndIsPdf = files.rnd_workbook
       ? /\.pdf$/i.test((await c.query('SELECT file_name FROM product_file WHERE id = $1', [files.rnd_workbook])).rows[0]?.file_name || '') : false;

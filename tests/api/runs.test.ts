@@ -41,6 +41,15 @@ describe('runs', () => {
     expect(r.data.run.input_files.pdf_set).toEqual([g, f]);   // by file name
   });
 
+  it('a PDF costing edited on screen (PDF + parts file) is costed again without a views file (owner, 23 Dec 2026)', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const id = await product(c);
+    await upload(c, id, 'pdf', 'set.pdf', Buffer.from('%PDF-1.4 made-up'));
+    await upload(c, id, 'parts', 'p.json', parts);
+    const r = await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 5 } });
+    expect(r.status).toBe(201);
+  });
+
   it('records the exact files used; a later upload does not change an earlier run', async () => {
     const c = cookieFor(await addUser('admin'));
     const id = await product(c);

@@ -16,17 +16,17 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { STATUS_TEXT } from './Run';
-import { previewSummary } from '../costPreview';
+import { lineFinishingUsd, lineMaterialUsd, previewSummary, volumeM3, type PriceLine, type Sizes } from '../costPreview';
 import { partMatches, partText } from '../partSearch';
 import { proofLine, toCheck, type PartProof } from '../proofView';
 import { pagePicture, pdfLines, pdfSummaryLine, type PartPdf, type PdfSummary } from '../pdfView';
 
 type Level = 'high' | 'medium' | 'low' | 'not checked';
 interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string; visible?: boolean | null;
-  drawn: number[][]; support: number | null; confidence: Level | null; reasons: string[]; changes: { rule: string; field: string; old: unknown; new: unknown }[]; note: string;
+  drawn: number[][]; support: number | null; edited?: boolean; confidence: Level | null; reasons: string[]; changes: { rule: string; field: string; old: unknown; new: unknown }[]; note: string;
   open?: string[]; dimensioned?: Record<string, string[]>; proof?: PartProof; pdf?: PartPdf }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
-interface CLine { kind: string; name: string; asm?: string | null; material_usd: number | null; finishing_usd: number | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
+interface CLine extends PriceLine { kind: string; name: string; asm?: string | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
 // material codes as words (owner, 17 Dec 2026: 'just write the material: mixwood, mahony, sengon or PB'); a solid wood code
 // takes the species the costing priced it as (M is the product's main wood: mahogany on most, sungkai on the console)
 const BOARD: Record<string, string> = { m: 'MDF', m1: 'MDF', p: 'PB', p1: 'PB', l: 'LVL sengon', y: 'Plywood', asm: '' };
@@ -40,7 +40,7 @@ function matName(code: string | null | undefined, species?: Record<string, { nam
 const FACTOR: Record<string, 'DLC' | 'FOH' | 'MARGIN' | 'DEFECT'> = { dlc: 'DLC', foh: 'FOH', margin: 'MARGIN', defect: 'DEFECT' };   // cost-summary lines a person may change
 interface HwLine { row: number; name: string; qty: number | null; price_idr: number | null; total_idr: number | null; usd: number | null; note?: string | null }
 const FIN_SYSTEMS = ['ME', 'NC Solid High', 'NC Solid Low', 'NC Stn 3-Stp High', 'NC Stn 3-Stp Low', 'NC Stn 4-Stp High', 'NC Stn 4-Stp Low', 'Solid lead content'];
-interface Costing { finishing_system?: string | null; species?: Record<string, { name: string | null }>; lines: CLine[]; hardware?: HwLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
+interface Costing { board_prices?: Record<string, Record<string, number>>; finishing_system?: string | null; species?: Record<string, { name: string | null; usd_per_m3?: number | null }>; lines: CLine[]; hardware?: HwLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
 interface Step { step: string; status: string; at: string; info?: Record<string, unknown> }
 interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; progress: Step[] | null; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
   outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string; rnd_sizing?: boolean; supplier?: string | null }; llm_calls: LlmCall[] }
@@ -161,9 +161,31 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const { run, outputs, product } = d;
   const totals = run.summary?.stages?.['5 cost']?.totals;
   // the % typed in the cost summary, as fractions; the USD lines follow them at once (preview of the form's own formulas)
+  // the sizes a part has with the edits typed on screen, and its line cost at those sizes (owner, 23 Dec 2026: dynamic)
+  const sizesOf = (p: BPart): Sizes => {
+    const e = edits[p.id] || {};
+    const n = (k: 'T' | 'W' | 'L' | 'qty') => (e[k] !== undefined && e[k] !== '' ? Number(e[k]) : Number(p[k]));
+    return { T: n('T'), W: n('W'), L: n('L'), qty: n('qty'), mat: e.mat !== undefined && e.mat !== '' ? String(e.mat) : p.mat };
+  };
+  const isEdited = (p: BPart) => Object.values(edits[p.id] || {}).some((v) => v !== undefined && v !== '');
+  const livePart = (p: BPart): { usd: number | null; delta: number; known: boolean } => {
+    const l = partCost[p.id];
+    const old = l ? (l.material_usd || 0) + (l.finishing_usd || 0) : 0;
+    if (!isEdited(p)) return { usd: l ? old : null, delta: 0, known: true };
+    const s = sizesOf(p);
+    const base: PriceLine = l || { T: p.T, W: p.W, L: p.L, qty: p.qty, material_usd: 0, finishing_usd: 0 };
+    const m = lineMaterialUsd(base, s, cost?.species, cost?.board_prices);
+    if (m == null) return { usd: null, delta: 0, known: false };
+    const f = l ? lineFinishingUsd(base, s) || 0 : 0;
+    return { usd: m + f, delta: m + f - old, known: true };
+  };
+  const edDelta = (bd?.parts || []).filter((p) => p.role !== 'assembly' && isEdited(p)).reduce((n, p) => n + livePart(p).delta, 0);
+  const unknownEdits = (bd?.parts || []).filter((p) => p.role !== 'assembly' && isEdited(p) && !livePart(p).known).map((p) => p.name);
   const typed = Object.fromEntries(Object.entries(factorEdits).filter(([, v]) => v !== undefined && v.trim() !== '').map(([k, v]) => [k, Number(v) / 100]));
   const typedBad = Object.values(typed).some((v) => !Number.isFinite(v) || v < 0 || v > 0.6) ? 'Each % must be a number from 0 to 60.' : '';
-  const preview = cost && !cost.error && Object.keys(typed).length && !typedBad ? previewSummary(cost.summary, typed) : null;
+  const noFin = (finEdit ?? cost?.finishing_system) === 'none' && (cost?.summary.find((x) => x.key === 'finishing')?.usd || 0) > 0;
+  const preview = cost && !cost.error && !typedBad && (Object.keys(typed).length || Math.abs(edDelta) > 1e-9 || noFin)
+    ? previewSummary(cost.summary, typed, { dmDelta: edDelta, noFinishing: noFin }) : null;
   const out = (n: string) => outputs.find((o) => o.file_name === n);
   const dl = (n: string) => { const f = out(n); if (f) downloadFile(f).catch((e) => setError(e.message)); };
   const parts = (bd?.parts || []).filter((p) => p.role !== 'assembly');
@@ -171,7 +193,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const asms = [...new Set(shown.map((p) => p.asm || 'Loose parts'))];
   const sp = bd?.parts.find((p) => p.id === sel) || null;
   const seenPart = (pid: string) => !!bd?.parts.find((x) => x.id === pid)?.visible;     // plain function: this sits after an early return
-  const lineCost = (pid: string) => { const l = partCost[pid]; return l ? (l.material_usd || 0) + (l.finishing_usd || 0) : null; };
+  const lineCost = (pid: string) => { const p = bd?.parts.find((x) => x.id === pid); return p ? livePart(p).usd : null; };
   const step: 'queued' | 'running' | 'done' = run.status === 'queued' ? 'queued' : run.status === 'running' ? 'running' : 'done';
   const draft: Draft | undefined = run.summary?.draft;
   const questions: string[] = run.summary?.questions || [];
@@ -253,6 +275,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
               <div className="text-[13px] text-muted-foreground">vs drawing · PDF sheets read in full (code, no AI)</div>
               <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
               <div className="text-xs text-muted-foreground">{pdfSummaryLine(pdfS)}</div>
+              {!!(vsD as any)?.title_blocks_empty && <div className="text-xs text-amber-700">{(vsD as any).title_blocks_empty} sheet{(vsD as any).title_blocks_empty === 1 ? '' : 's'} with an empty title block: name, quantity and material are not written, so those parts are not costed until they are filled in (edit the part).</div>}
             </>) : <>
             <div className="text-[13px] text-muted-foreground">vs drawing</div>
             <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
@@ -364,9 +387,9 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                       return (
                         <button key={p.id} id={`prow-${p.id}`} className={`prow ${sel === p.id ? 'sel' : ''}`} onClick={() => setSel(sel === p.id ? null : p.id)}>
                           <span className={`dot ${lvKey(p.confidence)}`} title={p.confidence || ''} />
-                          <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}{toCheck(p.proof).length ? <span className="ml-1.5 rounded bg-[#eef0f6] px-1 text-[10px] font-semibold text-[#4a5a8a]" title={'Not proven by the drawing:\n' + toCheck(p.proof).join('\n')}>check {toCheck(p.proof).map((x) => x.split(' ')[0]).join(' ')}</span> : null}{p.open?.length ? <span className="ml-1.5 rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length}</span> : null}</span>
-                          <span className="c">{c != null ? usd(c) : ''}</span>
-                          <span className="sub">{p.T} × {p.W} × {p.L} · {matName(p.mat, cost?.species)}</span>
+                          <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}{toCheck(p.proof).length ? <span className="ml-1.5 rounded bg-[#eef0f6] px-1 text-[10px] font-semibold text-[#4a5a8a]" title={'Not proven by the drawing:\n' + toCheck(p.proof).join('\n')}>check {toCheck(p.proof).map((x) => x.split(' ')[0]).join(' ')}</span> : null}{p.open?.length ? <span className="ml-1.5 rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length}</span> : null}{isEdited(p) || p.edited ? <span className="ml-1.5 rounded bg-[#e3efe7] px-1 text-[10px] font-semibold text-[#2f6b45]" title={isEdited(p) ? 'Edited on screen: save and cost again to keep it' : 'Edited on screen in an earlier costing'}>edited</span> : null}</span>
+                          <span className={cn('c', isEdited(p) && 'font-semibold text-[#5d8169]')}>{c != null ? usd(c) : isEdited(p) ? '?' : ''}</span>
+                          <span className="sub">{(() => { const z = sizesOf(p); return `${z.T} × ${z.W} × ${z.L} · ${matName(z.mat, cost?.species)}`; })()}</span>
                         </button>
                       );
                     })}
@@ -432,9 +455,24 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                       </tr>);
                   })}
                 </tbody></table>
-                {preview && <p className="muted mt-1 text-xs">Green values follow the % you typed. "Save and cost again" keeps them in the costing and the download.</p>}
+                {preview && <p className="muted mt-1 text-xs">Green values follow your edits (sizes, finishing, %). "Save and cost again" keeps them in the costing and the Excel download.</p>}
+                {!!unknownEdits.length && <p className="mt-1 text-xs text-amber-700">Priced when costed again (no price on screen for that wood or thickness): {unknownEdits.slice(0, 4).join(', ')}</p>}
                 {finEdit !== undefined && <p className="muted mt-1 text-xs">Finishing {finEdit === 'none' ? 'removed' : `as ${finEdit}`}: "Save and cost again" applies it.</p>}
                 {typedBad && <p className="mt-1 text-xs text-red-700">{typedBad}</p>}
+                {(() => {        // volume by material, with the sizes as edited on screen (owner, 23 Dec 2026: 'I want the cubic shown on the platform')
+                  const vol: Record<string, number> = {};
+                  for (const p of parts) { const z = sizesOf(p); if (!(z.qty > 0)) continue; const k = matName(z.mat, cost?.species) || z.mat; vol[k] = (vol[k] || 0) + volumeM3(z); }
+                  const rows = Object.entries(vol).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+                  if (!rows.length) return null;
+                  return (<>
+                    <h5 className="mt-3"><span>Volume by material</span><span>m³</span></h5>
+                    <table className="sum"><tbody>
+                      {rows.map(([k, v]) => <tr key={k}><td>{k}</td><td>{v.toFixed(5)}</td></tr>)}
+                      <tr className="tot"><td>Total</td><td>{rows.reduce((n, [, v]) => n + v, 0).toFixed(5)}</td></tr>
+                    </tbody></table>
+                    <p className="muted mt-1 text-[11px]">T × W × L × qty of every costed part (the form prices solid wood by this volume; boards by sheets).</p>
+                  </>);
+                })()}
               </div>
             )}
             {cost && !cost.error && (
@@ -504,12 +542,12 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                 </div>
                 {canEdit && (
                   <div>
-                    <h5><span>Edit this part</span><span><Pencil className="inline size-3" /> then save and cost again</span></h5>
+                    <h5><span>Edit this part</span><span><Pencil className="inline size-3" /> priced at once; save and cost again to keep it</span></h5>
                     <div className="grid grid-cols-5 gap-1.5">
                       {(['T', 'W', 'L', 'qty', 'mat'] as const).map((k) => (
                         <label key={k} className="grid gap-0.5 !text-[11px]">{k === 'qty' ? 'Qty' : k === 'mat' ? 'Mat' : k}
-                          <Input className="h-8 px-2 text-xs" value={edits[sp.id]?.[k] ?? String(sp[k])}
-                            onChange={(e) => setEdits({ ...edits, [sp.id]: { ...edits[sp.id], [k]: e.target.value === String(sp[k]) ? undefined : e.target.value } })} /></label>
+                          <Input className="h-8 px-2 text-xs" value={edits[sp.id]?.[k] ?? (sp[k] == null ? '' : String(sp[k]))}
+                            onChange={(e) => setEdits({ ...edits, [sp.id]: { ...edits[sp.id], [k]: e.target.value === (sp[k] == null ? '' : String(sp[k])) ? undefined : e.target.value } })} /></label>
                       ))}
                     </div>
                     <p className="!mt-1 !mb-0 text-[11px] text-muted-foreground">M mahogany · MX mixwood · P pine · SU sungkai · m MDF · p particle board · l LVL</p>
@@ -518,10 +556,13 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                 <div>
                   <h5><span>Costing size</span><span>mm</span></h5>
                   <div className="kv">
-                    <span>T × W × L</span><span>{sp.T} × {sp.W} × {sp.L}</span>
-                    <span>Quantity</span><span>{sp.qty}</span>
-                    <span>Material</span><span>{matName(sp.mat, cost?.species)} <span className="muted">({sp.mat})</span></span>
-                    {partCost[sp.id] && <><span>Line cost</span><span><b>{usd((partCost[sp.id].material_usd || 0) + (partCost[sp.id].finishing_usd || 0), 3)} USD</b></span></>}
+                    {(() => { const z = sizesOf(sp); const lv = livePart(sp); const ed = isEdited(sp); return (<>
+                      <span>T × W × L</span><span className={ed ? 'font-semibold text-[#5d8169]' : ''}>{z.T} × {z.W} × {z.L}</span>
+                      <span>Quantity</span><span className={ed ? 'font-semibold text-[#5d8169]' : ''}>{z.qty}</span>
+                      <span>Material</span><span>{matName(z.mat, cost?.species)} <span className="muted">({z.mat})</span></span>
+                      <span>Volume</span><span>{volumeM3(z).toFixed(5)} m³</span>
+                      {(partCost[sp.id] || ed) && <><span>Line cost</span><span><b className={ed ? 'text-[#5d8169]' : ''}>{lv.usd != null ? `${usd(lv.usd, 3)} USD` : 'priced when costed again'}</b>{ed && lv.known && partCost[sp.id] ? <span className="muted"> (was {usd((partCost[sp.id].material_usd || 0) + (partCost[sp.id].finishing_usd || 0), 3)})</span> : null}</span></>}
+                    </>); })()}
                     {partCost[sp.id] && <><span>Material cost</span><span>{usd(partCost[sp.id].material_usd, 3)}{partCost[sp.id].volume_m3 ? ` (${partCost[sp.id].volume_m3} m³)` : ''}</span>
                       <span>Finishing{partCost[sp.id].fin_code ? ` (${partCost[sp.id].fin_code})` : ''}</span><span>{usd(partCost[sp.id].finishing_usd, 3)}</span></>}
                   </div>

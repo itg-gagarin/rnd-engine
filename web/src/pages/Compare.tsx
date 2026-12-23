@@ -31,7 +31,8 @@ function Held({ p }: { p: P }) {
 interface C { totals: Record<string, { label: string; engine: number | null; manual: number | null; diff: number | null; diff_pct: number | null }>; warning?: string | null;
   summary: Record<string, { label: string; engine?: number; manual?: number; diff?: number }>; score: Record<string, number>;
   parts: P[]; missing: P[]; extra: { engine: string; cost_engine: number | null }[]; biggest: P[]; sheet: string;
-  by_confidence?: Record<string, { paired: number; exact: number }> }
+  by_confidence?: Record<string, { paired: number; exact: number }>;
+  volumes?: { material: string; engine_m3: number; manual_m3: number; diff_m3: number; diff_pct: number | null; engine_lines: number; manual_lines: number }[] }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);   // stored values can be text ("#VALUE!")
 const money = (v: unknown, d = 2) => (isNum(v) ? `$${v.toFixed(d)}` : '-');
@@ -208,6 +209,21 @@ export function Compare({ cmpId }: { cmpId?: number } = {}) {
               <div className="text-[20px] font-bold">{c.score[k] != null ? pct(c.score[k]) : '-'}</div><div className="text-[11px] text-muted-foreground">{sub}</div></div>))}
         </div>
       </Card>
+
+      {!!c.volumes?.length && (
+        <Card className="p-5">
+          <div className="text-[15px] font-semibold">Volume by material (m³)</div>
+          <div className="text-xs text-muted-foreground">Every line's T × W × L × qty, both sides: a material whose volume differs is where the price comes from (owner, 23 Dec 2026).</div>
+          <table className="mt-3 w-full text-sm"><thead><tr className="text-left text-xs text-muted-foreground">
+            <th className="py-1">Material</th><th className="text-right">Engine</th><th className="text-right">Manual</th><th className="text-right">Difference</th><th className="text-right">%</th></tr></thead>
+            <tbody>{c.volumes.map((v) => (
+              <tr key={v.material} className="border-t">
+                <td className="py-1">{v.material}</td><td className="text-right font-mono">{v.engine_m3.toFixed(5)}</td><td className="text-right font-mono">{v.manual_m3.toFixed(5)}</td>
+                <td className={cn('text-right font-mono', Math.abs(v.diff_m3) > 0.0005 ? (v.diff_m3 < 0 ? 'text-[#a8392d]' : 'text-[#2f6b45]') : 'text-muted-foreground')}>{v.diff_m3 > 0 ? '+' : ''}{v.diff_m3.toFixed(5)}</td>
+                <td className="text-right font-mono text-xs">{v.diff_pct == null ? '-' : `${v.diff_pct > 0 ? '+' : ''}${v.diff_pct} %`}</td></tr>))}
+            </tbody></table>
+        </Card>
+      )}
 
       <CollapsibleCard title="Where it went wrong, costliest first" description="Red = the field that differs. Cost = material + finishing USD of the line in each MBF." meta={`${c.biggest.length} differences`}>
         <DataTable rows={c.biggest} rowKey={(_, i) => i} initialSort={{ key: 'cost', dir: 'asc' }} filterPlaceholder="Filter parts" empty="No difference." cols={[

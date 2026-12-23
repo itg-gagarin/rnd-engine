@@ -1,6 +1,10 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.46, 23 Dec 2026: volume by material in every comparison; a PDF pallet is costed again
+- **Compare with R&D now shows the volume (m³) per material on both sides** (every line's T x W x L x qty), so you can see whether a price difference comes from the material or from something else. The Excel download has the same table on its Summary sheet and m³ per line (manual, engine, difference) on the line sheets.
+- **Fixed: on a PDF costing, parts longer than the product (a pallet's 1715 mm frames) were left out of the costing** once the product's size was read correctly. A size read from an R&D sheet is now always costed; the check still holds an AI-drafted part longer than the product.
+
 ## 1.45, 18 Dec 2026: finishing in the cost summary; installation sheets are not parts
 - **The cost summary now has a finishing choice:** any finishing system of the MBF form, or **No finishing** (for example when R&D's sheet has none). "Save and cost again" applies it with the % you typed for labour, overhead, margin and defect.
 - **PDF sheet sets:** installation sheets (PEMASANGAN ..., for example fitting the sink into the stone top) are read as instructions, not as parts to cost. Serena 60 now reads 61 of 61 component sheets in full (vs drawing 100 %).

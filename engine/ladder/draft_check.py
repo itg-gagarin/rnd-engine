@@ -85,7 +85,10 @@ def check(bom, price_book_path, apply_rules=True):
             fixed.append(dict(id=p['id'], name=p['name'], field='veneer_total', was=p['veneer_total'], now='removed')); p.pop('veneer_total', None)
         dims = {k: _num(p.get(k)) for k in ('T', 'W', 'L')}
         if any(v is None or v <= 0 for v in dims.values()): why.append(f"size {p.get('T')} x {p.get('W')} x {p.get('L')} is not three numbers above 0")
-        elif biggest and max(dims.values()) > biggest + margin: why.append(f"size {p['T']} x {p['W']} x {p['L']} is larger than the product and its carton ({biggest:g} mm)")
+        # a size larger than the product catches an AI misreading; a size read from an R&D sheet is the sheet's own (D-71, 23 Dec
+        # 2026: the Serena pallet's 1715 mm frames were held once the product size, 1524, was read right)
+        elif biggest and max(dims.values()) > biggest + margin and not p.get('pdf'):
+            why.append(f"size {p['T']} x {p['W']} x {p['L']} is larger than the product and its carton ({biggest:g} mm)")
         q = _num(p.get('qty'))
         if q is None or q < 1 or q > max_qty or q != int(q): why.append(f"quantity {p.get('qty')!r} is not a whole number from 1 to {max_qty}")
         if not why and code in st and st[code]:

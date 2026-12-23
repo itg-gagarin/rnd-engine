@@ -29,6 +29,39 @@ def _cost_by_name(costing):
     return out
 
 
+def volumes(parts, theirs_rows=None):
+    """m3 per material, both sides, from each line's T x W x L x qty (owner, 23 Dec 2026: 'their cubic totals, to see where the
+    price went wrong'). parts: the comparison rows (manual_v / engine_v = material, T, W, L, qty); a line held out of the
+    engine's costing counts on R&D's side only. Returns rows sorted by the largest difference first."""
+    tot = {}
+    def add(side, v):
+        if not v or any(x is None for x in v[1:5]): return
+        try: m3 = float(v[1]) * float(v[2]) * float(v[3]) * float(v[4]) / 1e9
+        except (TypeError, ValueError): return
+        t = tot.setdefault(str(v[0] or '?'), dict(material=str(v[0] or '?'), engine_m3=0.0, manual_m3=0.0, engine_lines=0, manual_lines=0))
+        t[side + '_m3'] += m3; t[side + '_lines'] += 1
+    for r in parts:
+        add('manual', r.get('manual_v')); add('engine', r.get('engine_v'))
+    for r in theirs_rows or []:                   # engine parts R&D does not have
+        add('engine', r.get('engine_v'))
+    out = []
+    for t in tot.values():
+        t['engine_m3'], t['manual_m3'] = round(t['engine_m3'], 5), round(t['manual_m3'], 5)
+        t['diff_m3'] = round(t['engine_m3'] - t['manual_m3'], 5)
+        t['diff_pct'] = round(100 * t['diff_m3'] / t['manual_m3'], 1) if t['manual_m3'] else None
+        out.append(t)
+    return sorted(out, key=lambda t: -abs(t['diff_m3']))
+
+
+def _row_m3(rows):
+    for r in rows:
+        for side in ('manual', 'engine'):
+            v = r.get(side + '_v')
+            try: r[side + '_m3'] = round(float(v[1]) * float(v[2]) * float(v[3]) * float(v[4]) / 1e9, 5) if v else None
+            except (TypeError, ValueError): r[side + '_m3'] = None
+    return rows
+
+
 def _held(bom_final, rows):
     """R&D lines the engine has as a part it did not cost (the draft check held it at qty 0: an unknown material, a size
     larger than the product ...). They were listed as "missing in the engine" (owner, 18 Dec 2026: 'the engine clearly has
@@ -78,7 +111,9 @@ def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=No
         parts.append(row)
         if not r['mine']: missing.append(row)
     _held(bom_final, parts)
-    extra = [dict(engine=n, cost_engine=cost_e.get(n)) for n in sc['extra']]
+    mine = {m['name']: m['v'] for m in SC.my_lines(bom_final)}
+    extra = [dict(engine=n, cost_engine=cost_e.get(n), engine_v=list(mine[n]) if n in mine else None) for n in sc['extra']]
+    vols = volumes(_row_m3(parts), _row_m3(extra))
     summ = {}
     for s in (ce or {}).get('summary', []):
         summ.setdefault(s['key'], dict(label=s['label']))['engine'] = s.get('usd')
@@ -103,7 +138,7 @@ def compare(bom_final, engine_xlsx, manual_xlsx, sheet='Tgl - Ket', breakdown=No
         b['paired'] += 1; b['exact'] += 0 if p['differs'] else 1
     warning = None if readable else (f"The manual costing's totals could not be read (selling price {tm.get('selling')}, direct material "
                                      f"{tm.get('dm')} on sheet '{sheet}'): no price difference is shown. Check the sheet name, or that it is an MBF costing sheet.")
-    return dict(totals=totals, warning=warning, summary=summ, score=sc['agg'], parts=parts, missing=missing, extra=extra, biggest=biggest, sheet=sheet,
+    return dict(totals=totals, warning=warning, summary=summ, score=sc['agg'], parts=parts, missing=missing, extra=extra, biggest=biggest, sheet=sheet, volumes=vols,
                 by_confidence=by_conf)
 
 
@@ -130,7 +165,9 @@ def compare_pdf(bom_final, engine_xlsx, pdf_path, breakdown=None):
         parts.append(x)
         if not row['mine']: missing.append(x)
     _held(bom_final, parts)
-    extra = [dict(engine=n, cost_engine=cost_e.get(n)) for n in sc['extra']]
+    mine = {m['name']: m['v'] for m in SC.my_lines(bom_final)}
+    extra = [dict(engine=n, cost_engine=cost_e.get(n), engine_v=list(mine[n]) if n in mine else None) for n in sc['extra']]
+    vols = volumes(_row_m3(parts), _row_m3(extra))
     totals = {k: dict(label=label, engine=te.get(k), manual=None, diff=None, diff_pct=None) for k, label in (('dm', 'Direct material'), ('selling', 'Selling price'))}
     by_conf = {}
     for x in parts:
@@ -138,7 +175,7 @@ def compare_pdf(bom_final, engine_xlsx, pdf_path, breakdown=None):
         b = by_conf.setdefault(x['confidence'], dict(paired=0, exact=0))
         b['paired'] += 1; b['exact'] += 0 if x['differs'] else 1
     biggest = [x for x in parts if x['differs']][:15]
-    return dict(totals=totals, summary={}, score=sc['agg'], parts=parts, missing=missing, extra=extra, biggest=biggest, sheet='PDF',
+    return dict(totals=totals, summary={}, score=sc['agg'], parts=parts, missing=missing, extra=extra, biggest=biggest, sheet='PDF', volumes=vols,
                 by_confidence=by_conf, answer_key='pdf', pdf=r['summary'],
                 warning="R&D's working-drawing PDF has no prices: the parts, sizes, materials and quantities are compared, the price is not. "
                         "Upload R&D's MBF (Excel) to compare the price.")
@@ -193,6 +230,12 @@ def to_xlsx(c, path, title=''):
     ws.append([]); ws.append(['Cost line (USD)', 'Engine', 'Manual', 'Difference']); ws.cell(ws.max_row, 1).font = bold
     for v in (c.get('summary') or {}).values():
         if v.get('engine') or v.get('manual'): ws.append([v['label'], v.get('engine'), v.get('manual'), v.get('diff')])
+    if c.get('volumes'):
+        ws.append([]); ws.append(['Volume by material (m3, T x W x L x qty)', 'Engine', 'Manual', 'Difference', 'Difference %']); ws.cell(ws.max_row, 1).font = bold
+        for v in c['volumes']:
+            ws.append([v['material'], v['engine_m3'], v['manual_m3'], v['diff_m3'], v['diff_pct'] / 100 if v.get('diff_pct') is not None else None])
+            for k in (2, 3, 4): ws.cell(ws.max_row, k).number_format = '0.00000'
+            ws.cell(ws.max_row, 5).number_format = '0.0%'
     if c.get('by_confidence'):
         ws.append([]); ws.append(['Engine confidence', 'Parts paired with R&D', 'Exactly the same', 'Share']); ws.cell(ws.max_row, 1).font = bold
         for lv in ('high', 'medium', 'low', 'not checked'):
@@ -207,7 +250,8 @@ def to_xlsx(c, path, title=''):
         mv, ev = p.get('manual_v') or [None] * 5, p.get('engine_v') or (p['held']['v'] if p.get('held') else [None] * 5)
         eng = p.get('engine') or (f"NOT COSTED in the engine: {p['held']['name']} ({p['held']['why']})" if p.get('held') else 'MISSING in the engine')
         row = [p.get('manual') or '', *mv, eng, *ev, ', '.join(p.get('differs') or []) or 'same',
-               p.get('cost_manual'), p.get('cost_engine'), p.get('cost_diff')]
+               p.get('cost_manual'), p.get('cost_engine'), p.get('cost_diff'), p.get('manual_m3'), p.get('engine_m3'),
+               round((p.get('engine_m3') or 0) - (p.get('manual_m3') or 0), 5) if p.get('engine_m3') is not None or p.get('manual_m3') is not None else None]
         if with_conf: row += [p.get('confidence') or '', ' | '.join(p.get('reasons') or [])]
         ws.append([ILLEGAL_CHARACTERS_RE.sub('', v) if isinstance(v, str) else v for v in row])
         r = ws.max_row
@@ -217,14 +261,15 @@ def to_xlsx(c, path, title=''):
                 if p.get('engine'): ws.cell(r, 8 + i).fill = red
         if not p.get('engine'): ws.cell(r, 7).fill = red; ws.cell(r, 7).font = bold
 
-    cols = ['Manual line', 'Mat', 'T', 'W', 'L', 'Qty', 'Engine part', 'Mat', 'T', 'W', 'L', 'Qty', 'What differs', 'Cost manual', 'Cost engine', 'Cost effect']
-    widths = [34, 6, 7, 7, 7, 6, 34, 6, 7, 7, 7, 6, 26, 12, 12, 12]
+    cols = ['Manual line', 'Mat', 'T', 'W', 'L', 'Qty', 'Engine part', 'Mat', 'T', 'W', 'L', 'Qty', 'What differs', 'Cost manual', 'Cost engine', 'Cost effect',
+            'm3 manual', 'm3 engine', 'm3 difference']
+    widths = [34, 6, 7, 7, 7, 6, 34, 6, 7, 7, 7, 6, 26, 12, 12, 12, 11, 11, 12]
     ws = wb.create_sheet('Where it went wrong'); header(ws, cols, widths)
     for p in c.get('biggest') or []: line(ws, p, False)
     ws = wb.create_sheet('All lines'); header(ws, cols + ['Engine confidence', 'Why this confidence'], widths + [12, 70])
     for p in c.get('parts') or []: line(ws, p, True)
-    ws = wb.create_sheet('Only in the engine'); header(ws, ['Engine part', 'Cost engine (USD)'], [40, 16])
-    for x in c.get('extra') or []: ws.append([ILLEGAL_CHARACTERS_RE.sub('', x['engine'] or ''), x.get('cost_engine')])
+    ws = wb.create_sheet('Only in the engine'); header(ws, ['Engine part', 'Cost engine (USD)', 'm3 engine'], [40, 16, 12])
+    for x in c.get('extra') or []: ws.append([ILLEGAL_CHARACTERS_RE.sub('', x['engine'] or ''), x.get('cost_engine'), x.get('engine_m3')])
     for w in wb.worksheets:
         for row in w.iter_rows():
             for cell in row: cell.alignment = Alignment(vertical='top')

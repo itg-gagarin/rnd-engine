@@ -77,6 +77,9 @@ def fit(C, V, HW, hw_room=HW_ROWS):
     return C, V, HW, notes
 
 
+LOOSE_HEADING = 'PARTS WITHOUT AN ASSEMBLY'
+
+
 def spec_source(b):
     C, asm = [], None
     groups = {}
@@ -94,6 +97,10 @@ def spec_source(b):
                 if b.get('finishing_system') == 'none': p = dict(p, fin=None)     # no finishing on this costing (edited on screen)
                 blank = lambda v: None if not v else v     # an assembly heading without a size: blank cells, never 0 (the form prices a 0 row: #N/A, live DR1 15 Dec 2026)
                 C.append(('asm', p['name'], blank(p.get('T')), blank(p.get('W')), blank(p.get('L')), p['qty'], p.get('fin'), p.get('note', '')))
+        if a is None and any(x['role'] == 'assembly' for x in b['parts']) and any(p['role'] != 'assembly' and p['qty'] for p in ps):
+            # parts with no assembly come last: without a heading of their own the form shows them under the last assembly (Haven:
+            # under RAKITAN PALET, 24 Dec 2026). A heading row with no size costs nothing.
+            C.append(('asm', LOOSE_HEADING, None, None, None, 1, None, 'parts the drawing does not put in an assembly'))
         for p in ps:
             if p['role'] == 'assembly' or not p['qty']: continue
             wood = p['mat'].upper() if WD.is_solid(p['mat']) else None      # any wood the form prices (D-69)

@@ -258,9 +258,11 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         # sizes or quantity are unclear is not counted.
         comps = [p for p in pr['bom']['parts'] if p['role'] != 'assembly']
         full = [p for p in comps if not any(f.startswith(('sizes unclear', 'quantity', 'no material', 'title block empty')) for f in p['pdf']['flags'])]
-        empty = sum(1 for p in comps if any(f.startswith('title block empty') for f in p['pdf']['flags']))
+        tb = [f for p in comps for f in p['pdf']['flags'] if f.startswith('title block empty')]
+        empty = len(tb)
+        filled = sum(1 for f in tb if 'taken from sheet' in f)          # D-72: material and quantity from a twin sheet, to confirm
         S['vs_drawing'] = dict(score=round(100 * len(full) / len(comps)) if comps else 0, by='pdf sheets', sheets_read=len(full), sheets=len(comps),
-                               title_blocks_empty=empty,
+                               title_blocks_empty=empty, title_blocks_filled_from_twin=filled,
                                sizes_confirmed_by_line=pr['summary']['sizes_drawn'], sizes_checked=pr['summary']['sizes_drawn'] + pr['summary']['sizes_not_checked'])
         from . import draft_check as DC                  # only values the MBF can cost (stocked boards, known materials); no size rule
         bom, dc = DC.check(bom, pb_path, apply_rules=False)

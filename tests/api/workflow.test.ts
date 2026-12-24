@@ -90,6 +90,21 @@ describe('cost summary and hardware edits (owner, 16 Dec 2026)', () => {
   });
 });
 
+describe('edits saved as a draft (owner, 24 Dec 2026: they were lost on a refresh)', () => {
+  it('keeps the typed edits on the run, returns them with the run, clears them; checks what may be saved', async () => {
+    const admin = await addUser('admin'); const c = cookieFor(admin);
+    const run = (await finishedRun(c)).run.id;
+    const body = { parts: { P1: { T: '9', mat: 'p' } }, hardware: {}, factors: { MARGIN: '7' }, finishing: 'none' };
+    expect((await call('PUT', `/api/runs/${run}/draft`, { cookie: c, body })).status).toBe(200);
+    const got = (await call('GET', `/api/runs/${run}`, { cookie: c })).data.run.draft_edits;
+    expect([got.parts.P1, got.factors, got.finishing]).toEqual([{ T: '9', mat: 'p' }, { MARGIN: '7' }, 'none']);
+    expect((await call('PUT', `/api/runs/${run}/draft`, { cookie: c, body: { parts: { P1: { price: '1' } } } })).status).toBe(400);
+    expect((await call('PUT', `/api/runs/${run}/draft`, { cookie: cookieFor(await addUser('viewer')), body })).status).toBe(403);
+    expect((await call('PUT', `/api/runs/${run}/draft`, { cookie: c, body: {} })).status).toBe(200);
+    expect((await call('GET', `/api/runs/${run}`, { cookie: c })).data.run.draft_edits).toBeNull();
+  });
+});
+
 describe('compare with a manual costing', () => {
   it('needs the uploaded workbook and a costed run; starts a comparison run; lists it', async () => {
     const c = cookieFor(await addUser('admin'));

@@ -24,5 +24,17 @@ class NoFinishing(unittest.TestCase):
         self.assertIsNone(b['parts'][0]['fin'])
 
 
+class LooseParts(unittest.TestCase):
+    def test_parts_without_an_assembly_get_a_heading_that_costs_nothing(self):
+        b = bom('none'); b['parts'].append(dict(id='P2', asm=None, name='SHELF', role='part', T=15, W=300, L=500, qty=1, mat='m'))
+        C = eval(MBF.spec_source(b).split('\nC = ')[1].split('\nV = ')[0])
+        rows = [c for c in C if c]
+        i = next(k for k, c in enumerate(rows) if c[1] == MBF.LOOSE_HEADING)
+        self.assertEqual(rows[i][:5], ('asm', MBF.LOOSE_HEADING, None, None, None))
+        self.assertEqual(rows[i + 1][0], 'SHELF')
+        b['parts'] = [p for p in b['parts'] if p['role'] != 'assembly']      # no assembly at all: no heading needed
+        self.assertNotIn(MBF.LOOSE_HEADING, MBF.spec_source(b))
+
+
 if __name__ == '__main__':
     unittest.main()

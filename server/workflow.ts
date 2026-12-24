@@ -200,3 +200,25 @@ export async function usage() {
     by_agent: agents, by_run: n(byRun), by_day: n(byDay), trials: n([trials])[0],   // live trials outside costings (included in total)
   };
 }
+
+/** Keep the edits typed on the Costing page as a draft on the run (D-73: they were lost on a page refresh). Nothing is costed;
+ *  an empty draft clears it. Values stay as typed (text): "Save and cost again" checks them as it always did. */
+export async function saveDraft(actor: User, runId: number, body: Record<string, unknown>) {
+  const obj = (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const parts = body.parts ?? {}, hardware = body.hardware ?? {}, factors = body.factors ?? {};
+  if (!obj(parts) || !obj(hardware) || !obj(factors)) throw new HttpError(400, 'Send the draft as {parts: {id: {T, W, L, qty, mat}}, hardware: {...}, factors: {...}}.');
+  const P = parts as Record<string, unknown>;
+  if (Object.keys(P).length > 300 || Object.values(P).some((e) => !obj(e) || Object.entries(e as object).some(([k, v]) => !['T', 'W', 'L', 'qty', 'mat'].includes(k) || (v != null && String(v).length > 20))))
+    throw new HttpError(400, 'Each part edit holds only T, W, L, qty and mat, each at most 20 characters.');
+  if (JSON.stringify(body).length > 100_000) throw new HttpError(400, 'The draft is too large.');
+  if (body.finishing !== undefined && body.finishing !== null && typeof body.finishing !== 'string') throw new HttpError(400, 'finishing must be text.');
+  const empty = !Object.keys(P).length && !Object.keys(hardware as object).length && !Object.keys(factors as object).length && body.finishing == null;
+  const draft = empty ? null : { parts: P, hardware, factors, finishing: body.finishing ?? null, saved_by: actor.id, saved_at: new Date().toISOString() };
+  await tx(async (c) => {
+    const r = await c.query('UPDATE run SET draft_edits = $2, updated_at = now(), updated_by = $3 WHERE id = $1 AND deleted_at IS NULL RETURNING id',
+      [runId, draft ? JSON.stringify(draft) : null, actor.id]);
+    if (!r.rowCount) throw new HttpError(404, 'This run does not exist.');
+    await audit(c, { actor: actor.id, action: 'parts.draft', entity: 'run', entityId: runId, after: { parts: Object.keys(P).length, cleared: empty } });
+  });
+  return draft;
+}

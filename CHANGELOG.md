@@ -1,6 +1,12 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.48, 24 Dec 2026: edits survive a refresh; Haven's parts in their assemblies; loose parts show their cost
+- **"Save edits" button:** part, hardware, % and finishing edits are kept on the costing (a refresh or another computer shows them); the browser warns before leaving with unsaved edits. "Cost again" makes the new costing and Excel from them.
+- **Material is chosen from a list** (MDF, particle board, LVL, plywood and the costing's woods) instead of typed.
+- **Fixed: parts with no assembly showed no line cost** (Haven: 0.00 USD for "Loose parts"). The Excel now lists them under their own heading "PARTS WITHOUT AN ASSEMBLY" instead of under the last assembly.
+- **PDF sheets:** a part whose name words are all in an assembly's name belongs to it (FRAME BELAKANG ATAS in RAKITAN FRAME BELAKANG ATAS; same on Serena, as R&D's sheet has it). A sheet with an empty title block drawn among an assembly's sheets belongs to that assembly; when it has exactly the sizes of a named sheet (the left part drawn again for the right) it is costed with that sheet's material and quantity, marked to confirm. Haven: 5 parts recovered, selling 123.63 -> 143.21 USD; 11 sheets still need quantity and material.
+
 ## 1.47, 23 Dec 2026: edits priced at once; volume and veneer on the Costing page; Haven's missing parts
 - **Edit a part's size, quantity or material and its line cost changes at once**, with Direct material and the selling price below it; the part shows **"edited"**. "Save and cost again" keeps it in the costing and the Excel; the part keeps its "edited" mark there.
 - **Fixed: saving an edit on a PDF costing was refused** (it asked for a views file a PDF costing does not have), so nothing changed.

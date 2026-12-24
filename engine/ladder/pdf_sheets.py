@@ -341,10 +341,44 @@ def _product(pages_words):
     return dict(code=code, name=name, size=size)
 
 
-def _shares_word(a, b, skip):
+def _shares_word(a, b, skip, asm_words=()):
+    """a component belongs to the assembly sheet before it when they share a telling word, or when every word of the component's
+    name is in the assembly's name ('FRAME BELAKANG ATAS' in 'RAKITAN FRAME BELAKANG ATAS': all its words are common ones; Haven)"""
     A = {w for w in re.findall(r'[A-Z]+', a.upper()) if w not in skip and len(w) > 2}
     B = {w for w in re.findall(r'[A-Z]+', b.upper()) if w not in skip and len(w) > 2}
-    return bool(A & B)
+    if A & B: return True
+    all_a = {w for w in re.findall(r'[A-Z]+', a.upper()) if len(w) > 2 and w not in asm_words}
+    all_b = {w for w in re.findall(r'[A-Z]+', b.upper()) if len(w) > 2 and w not in asm_words}
+    return bool(all_a) and all_a <= all_b
+
+
+def _empty_title(s):
+    return any(f.startswith('title block empty') for f in s.get('flags') or [])
+
+
+def _fill_empty(s, current_sheet, named):
+    """an empty-title sheet (Haven, 24 Dec 2026: 16 of 43): the drawing still says something. A named sheet with exactly the same
+    three sizes is its twin (the left part drawn again for the right, title block not filled): its material and quantity are used, and
+    its name with KIRI/KANAN swapped to the assembly's side. Otherwise the assembly sheet's material note ('BAHAN PALET KAYU MAHONI')
+    gives the material; the quantity stays unknown. Everything taken this way is flagged for R&D to confirm."""
+    t = s.get('sizes')
+    twin = next((n for n in named if t and n.get('sizes') == t and n.get('mat')), None) if t else None
+    if twin:
+        name = twin['name']
+        side = (current_sheet or {}).get('name', '').upper()
+        for a, b in (('KANAN', 'KIRI'), ('KIRI', 'KANAN')):
+            if re.search(rf'\b{a}\b', name) and re.search(rf'\b{b}\b', side) and not re.search(rf'\b{a}\b', side):
+                name = re.sub(rf'\b{a}\b', b, name); break
+        s['flags'] = [f'title block empty: material and quantity taken from sheet {twin.get("sheet")} ({twin["name"]}), drawn with the same sizes - R&D: confirm']
+        return dict(name=f"{name} (SHEET {s.get('sheet') or s['page']}, NO TITLE)", mat=twin['mat'], qty=twin.get('qty'), material_text=twin.get('material_text'))
+    mats = _mat_map()
+    for n in (current_sheet or {}).get('notes') or []:
+        if re.search(r'\bBAHAN\b', n, re.I):
+            code = material_code(n, mats)
+            if code:
+                s['flags'] = [f"title block empty: material from the assembly's note ({n.strip()[:60]}); quantity not written - not costed until R&D fills it in"]
+                return dict(name=s['name'], mat=code, qty=None, material_text=n.strip()[:60])
+    return None
 
 
 def read(pdf_path, pictures_dir=None):
@@ -437,8 +471,11 @@ def _parts(sheets, product, asm_words):
     parts, flags, current, names, veneered = [], [], None, Counter(), []
     for s in sheets:
         names[s['name']] += 1 if s.get('name') else 0
+    named = [s for s in sheets if s['kind'] == 'component' and s.get('name') and not _empty_title(s)]
+    current_sheet, chain = None, False         # chain: every component sheet since the assembly sheet belonged to it
     for s in sheets:
         if s['kind'] == 'assembly':
+            current_sheet, chain = s, True
             t = s.get('sizes') or [None, None, None]
             current = dict(id=f"A{s['page']:02d}", asm=s['name'], name=s['name'], role='assembly', T=t[0], W=t[1], L=t[2],
                            qty=s.get('qty') or 1, mat='asm', note=f"PDF sheet {s.get('sheet') or '?'} (page {s['page']})",
@@ -446,7 +483,15 @@ def _parts(sheets, product, asm_words):
             parts.append(current)
             continue
         if s['kind'] != 'component': continue
-        asm = current['asm'] if current and _shares_word(s['name'], current['asm'], skip) else None
+        if _empty_title(s):
+            # no name to match: it belongs to the assembly when it is drawn among that assembly's own sheets
+            asm = current['asm'] if current and chain else None
+            got = _fill_empty(s, current_sheet if asm else None, named)
+            if got:
+                s = dict(s, name=got['name'], mat=got['mat'], qty=got['qty'], material_text=got['material_text'])
+        else:
+            asm = current['asm'] if current and _shares_word(s['name'], current['asm'], skip, set(asm_words)) else None
+        chain = bool(asm)
         t = s.get('sizes')
         size_from = 'finished (bold)'
         if use_pre and t and s.get('premilling'):

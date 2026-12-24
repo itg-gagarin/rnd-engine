@@ -31,6 +31,20 @@ interface CLine extends PriceLine { kind: string; name: string; asm?: string | n
 // takes the species the costing priced it as (M is the product's main wood: mahogany on most, sungkai on the console)
 const BOARD: Record<string, string> = { m: 'MDF', m1: 'MDF', p: 'PB', p1: 'PB', l: 'LVL sengon', y: 'Plywood', asm: '' };
 const SOLID: Record<string, string> = { M: 'Mahony', MX: 'Mixwood', s: 'Sungkai', SU: 'Sungkai', P: 'Pinus', PI: 'Pinus import', K: 'Karet', J: 'Jati', MA: 'Mango', A: 'Akasia', MI: 'Mindi', S: 'Sengon' };
+/** a stable text of the edits, to tell whether what is on screen is saved */
+function draftSig(e: object, h: object, f: object, fin: string | undefined) { return JSON.stringify([clean(e as any), clean(h as any), clean1(f as any), fin ?? null]); }
+function clean1(o: Record<string, string | undefined>) { return Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== undefined && v !== '').sort()); }
+function clean(o: Record<string, Record<string, string | undefined>>) {
+  return Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, clean1(v)]).filter(([, v]) => Object.keys(v as object).length).sort());
+}
+/** materials a part can be set to: the boards the form prices and the woods of this costing (a typed 'MDF' was not a code) */
+function matChoices(species: Record<string, { name: string | null }> | undefined, current?: string | null): [string, string][] {
+  const out: [string, string][] = [['m', 'm · MDF'], ['m1', 'm1 · MDF (M1)'], ['p', 'p · particle board'], ['p1', 'p1 · particle board (P1)'], ['l', 'l · LVL'], ['y', 'y · plywood']];
+  for (const [c, x] of Object.entries(species || {})) out.push([c, `${c} · ${x.name || c}`]);
+  if (current && !out.some(([v]) => v === current)) out.unshift([current, current === '?' ? '? · not written - choose' : `${current} (as read)`]);
+  return out;
+}
+
 function matName(code: string | null | undefined, species?: Record<string, { name: string | null }>): string {
   if (!code) return '';
   const sp = species?.[code]?.name;
@@ -42,7 +56,8 @@ interface HwLine { row: number; name: string; qty: number | null; price_idr: num
 const FIN_SYSTEMS = ['ME', 'NC Solid High', 'NC Solid Low', 'NC Stn 3-Stp High', 'NC Stn 3-Stp Low', 'NC Stn 4-Stp High', 'NC Stn 4-Stp Low', 'Solid lead content'];
 interface Costing { board_prices?: Record<string, Record<string, number>>; finishing_system?: string | null; species?: Record<string, { name: string | null; usd_per_m3?: number | null }>; lines: CLine[]; hardware?: HwLine[]; summary: { key: string; label: string; usd: number | null; factor?: number | null; m3?: number }[]; fx_idr_per_usd: number; dm_share: number; error?: string }
 interface Step { step: string; status: string; at: string; info?: Record<string, unknown> }
-interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; progress: Step[] | null; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string };
+interface Detail { run: { id: number; status: string; until_stage: number; use_llm: boolean; progress: Step[] | null; blocked_reason: string | null; error: string | null; dispatch_note: string | null; summary: any; product_id: number; created_at: string;
+  draft_edits?: { parts?: Record<string, Record<string, string>>; hardware?: Record<string, Record<string, string>>; factors?: Record<string, string>; finishing?: string | null; saved_at?: string } | null };
   outputs: (StoredFile & { size_bytes: number })[]; product: { id: number; code: string; name: string; rnd_sizing?: boolean; supplier?: string | null }; llm_calls: LlmCall[] }
 interface LlmCall { stage: string; task: string; status: string; cache_hit: boolean; input_tokens: number; cache_read_tokens: number; cache_write_tokens: number; output_tokens: number; cost_usd: number | null }
 interface Draft { by: string; accepted: boolean; accepted_by?: string; patterns: string[]; parts: number; unexplained_left: number; resolve_kept: number; resolve_undone: number }
@@ -105,10 +120,21 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const [compares, setCompares] = useState<{ id: number; status: string; diff_pct: number | null; part_score: number | null; source_run_id: number }[]>([]);
   const nav = useNavigate();
 
+  const restored = useRef<string | null>(null);
+  const [savedSig, setSavedSig] = useState('');
   const load = useCallback(async () => {
     try {
       const x = await api<Detail>(`/runs/${id}`);
       setD(x);
+      if (restored.current !== String(x.run.id)) {    // edits saved as a draft come back after a refresh (D-73), once per run
+        restored.current = String(x.run.id);
+        const dr = x.run.draft_edits;
+        if (dr) {
+          setEdits((dr.parts || {}) as any); setHwEdits((dr.hardware || {}) as any); setFactorEdits((dr.factors || {}) as any);
+          setFinEdit(dr.finishing ?? undefined);
+        }
+        setSavedSig(draftSig(dr?.parts || {}, dr?.hardware || {}, dr?.factors || {}, dr?.finishing ?? undefined));
+      }
       if (!['queued', 'running'].includes(x.run.status)) {
         const [b, c, r] = await Promise.all([readJson<Breakdown>(x.outputs, 'breakdown.json'), readJson<Costing>(x.outputs, 'costing.json'), readJson<{ views: RView[] }>(x.outputs, 'redraw.json')]);
         // a studio file the engine could not build holds {error} instead (studio.write): show the message, treat it as missing
@@ -149,6 +175,11 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
     const queue: Record<string, CLine[]> = {};
     for (const l of cost.lines) if (l.kind === 'part') (queue[`${l.asm}|${l.name}`] ||= []).push(l);
     for (const p of bd.parts) { const q = queue[`${p.asm}|${p.name}`]; if (q?.length) m[p.id] = q.shift()!; }
+    // parts with no assembly are listed after the last assembly in the MBF, so the form shows them under it (Haven: under
+    // RAKITAN PALET, and every loose part showed no cost, 24 Dec 2026): match what is left by name
+    const left: Record<string, CLine[]> = {};
+    for (const q of Object.values(queue)) for (const l of q) (left[l.name] ||= []).push(l);
+    for (const p of bd.parts) if (p.role !== 'assembly' && !m[p.id]) { const q = left[p.name]; if (q?.length) m[p.id] = q.shift()!; }
     return m;
   }, [cost, bd]);
   useEffect(() => {
@@ -156,6 +187,13 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
     if (a) setClosedAsm((c) => (c[a.asm || 'Loose parts'] ? { ...c, [a.asm || 'Loose parts']: false } : c));
   }, [sel, bd]);
   const levels = useMemo(() => Object.fromEntries((bd?.parts || []).map((p) => [p.id, p.confidence])), [bd]);
+
+  const dirty = draftSig(edits, hwEdits, factorEdits, finEdit) !== savedSig;
+  useEffect(() => {                                   // a warning before the page is left with edits not saved (D-73)
+    if (!dirty) return;
+    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', h); return () => window.removeEventListener('beforeunload', h);
+  }, [dirty]);
 
   if (!d) return <section style={{ padding: '2rem' }}>{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</section>;
   const { run, outputs, product } = d;
@@ -225,6 +263,15 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
     setError(''); setBusy('Starting again…');
     try { const r = await api<{ run: { id: number } }>(`/runs/${run.id}/rerun`, { method: 'POST' }); nav(`/products/${product.id}?tab=costing&run=${r.run.id}`); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   };
+  const sig = draftSig(edits, hwEdits, factorEdits, finEdit);
+  const unsaved = canEdit && sig !== savedSig;
+  const saveDraft = async () => {
+    setError(''); setBusy('Saving the edits…');
+    try {
+      await api(`/runs/${run.id}/draft`, { method: 'PUT', body: { parts: clean(edits), hardware: clean(hwEdits), factors: clean1(factorEdits), finishing: finEdit ?? null } });
+      setSavedSig(sig);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
+  };
   const recost = async () => {
     setError(''); setBusy('Saving the edits and costing again…');
     try {
@@ -233,7 +280,8 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
       const hw = Object.entries(hwEdits).map(([name, e]) => ({ name, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined && v !== '')) }))
         .filter((h) => Object.keys(h).length > 1);
       const r = await api<{ run: { id: number } }>(`/runs/${run.id}/recost`, { method: 'POST', body: { edits: list, hardware: hw, ...(Object.keys(pf).length ? { price_factors: pf } : {}), ...(finEdit !== undefined ? { finishing: finEdit } : {}) } });
-      setEdits({}); setFactorEdits({}); setHwEdits({}); setFinEdit(undefined); nav(`/products/${product.id}?tab=costing&run=${r.run.id}`);
+      api(`/runs/${run.id}/draft`, { method: 'PUT', body: {} }).catch(() => {});      // the edits now live in the new costing
+      setEdits({}); setFactorEdits({}); setHwEdits({}); setFinEdit(undefined); setSavedSig(draftSig({}, {}, {}, undefined)); nav(`/products/${product.id}?tab=costing&run=${r.run.id}`);
     } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   };
   const compare = async (f: File | undefined) => {
@@ -275,7 +323,10 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
               <div className="text-[13px] text-muted-foreground">vs drawing · PDF sheets read in full (code, no AI)</div>
               <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
               <div className="text-xs text-muted-foreground">{pdfSummaryLine(pdfS)}</div>
-              {!!(vsD as any)?.title_blocks_empty && <div className="text-xs text-amber-700">{(vsD as any).title_blocks_empty} sheet{(vsD as any).title_blocks_empty === 1 ? '' : 's'} with an empty title block: name, quantity and material are not written, so those parts are not costed until they are filled in (edit the part).</div>}
+              {!!(vsD as any)?.title_blocks_empty && (() => { const e = (vsD as any).title_blocks_empty as number, f = ((vsD as any).title_blocks_filled_from_twin || 0) as number; return (
+                <div className="text-xs text-amber-700">{e} of {(vsD as any).sheets} sheets have an empty title block in the PDF itself (no name, quantity or material printed), so they cannot count as read in full: that is the {(vsD as any).score}%.
+                  {f ? ` ${f} of them have the exact sizes of a named sheet (its mirror part): costed with that sheet's material and quantity, marked to confirm.` : ''}
+                  {e - f ? ` ${e - f} are not costed until their quantity and material are filled in (choose them on the part, then Save edits).` : ''}</div>); })()}
             </>) : <>
             <div className="text-[13px] text-muted-foreground">vs drawing</div>
             <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
@@ -312,7 +363,9 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
         {out('drawing_read.png') && <Button variant="outline" onClick={() => dl('drawing_read.png')} title="Each group of lines the engine read as a view, with its dimension values">Views as read (.png)</Button>}
         <span className="flex-1" />
         {busy && <span className="text-sm text-muted-foreground">{busy}</span>}
-        {nEdits > 0 && <Button onClick={recost} disabled={!!busy}><Save />Save {nEdits} edit{nEdits === 1 ? '' : 's'} and cost again</Button>}
+        {unsaved && <Button variant="outline" onClick={saveDraft} disabled={!!busy}><Save />Save edits</Button>}
+        {canEdit && !unsaved && nEdits > 0 && <span className="self-center text-xs text-muted-foreground">Edits saved</span>}
+        {nEdits > 0 && <Button onClick={recost} disabled={!!busy}><RotateCcw />Cost again with {nEdits} edit{nEdits === 1 ? '' : 's'}</Button>}
         {['done', 'blocked', 'failed'].includes(run.status) && me.permissions.includes('runs.start') && <Button variant="outline" onClick={rerun} disabled={!!busy}><RotateCcw />Run again</Button>}
         <Button asChild variant="ghost"><Link to={`/runs/${run.id}`} className="!text-foreground">Run details →</Link></Button>
       </div>}
@@ -544,13 +597,19 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                   <div>
                     <h5><span>Edit this part</span><span><Pencil className="inline size-3" /> priced at once; save and cost again to keep it</span></h5>
                     <div className="grid grid-cols-5 gap-1.5">
-                      {(['T', 'W', 'L', 'qty', 'mat'] as const).map((k) => (
-                        <label key={k} className="grid gap-0.5 !text-[11px]">{k === 'qty' ? 'Qty' : k === 'mat' ? 'Mat' : k}
+                      {(['T', 'W', 'L', 'qty', 'mat'] as const).map((k) => k === 'mat' ? (
+                        <label key={k} className="grid gap-0.5 !text-[11px]">Mat
+                          <select className="h-8 rounded-md border border-input bg-background px-1 text-xs" value={edits[sp.id]?.mat ?? (sp.mat || '')}
+                            onChange={(e) => setEdits({ ...edits, [sp.id]: { ...edits[sp.id], mat: e.target.value === (sp.mat || '') ? undefined : e.target.value } })}>
+                            {matChoices(cost?.species, edits[sp.id]?.mat ?? sp.mat).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                          </select></label>
+                      ) : (
+                        <label key={k} className="grid gap-0.5 !text-[11px]">{k === 'qty' ? 'Qty' : k}
                           <Input className="h-8 px-2 text-xs" value={edits[sp.id]?.[k] ?? (sp[k] == null ? '' : String(sp[k]))}
                             onChange={(e) => setEdits({ ...edits, [sp.id]: { ...edits[sp.id], [k]: e.target.value === (sp[k] == null ? '' : String(sp[k])) ? undefined : e.target.value } })} /></label>
                       ))}
                     </div>
-                    <p className="!mt-1 !mb-0 text-[11px] text-muted-foreground">M mahogany · MX mixwood · P pine · SU sungkai · m MDF · p particle board · l LVL</p>
+                    <p className="!mt-1 !mb-0 text-[11px] text-muted-foreground">Priced at once. "Save edits" keeps them; "Cost again" makes the costing and the Excel.</p>
                   </div>
                 )}
                 <div>

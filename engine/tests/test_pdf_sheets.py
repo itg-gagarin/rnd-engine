@@ -119,6 +119,20 @@ class ReadTheSheets(unittest.TestCase):
         self.assertEqual((e['T'], e['W'], e['L'], e['qty']), (16, 452, 576, None))
         self.assertTrue(any('title block empty' in f for f in e['pdf']['flags']))
 
+    def test_membership_and_twin_sheets(self):
+        # a part whose words are all in the assembly's name belongs to it; an empty-title sheet drawn among an assembly's sheets
+        # belongs to it and, with the same sizes as a named sheet, takes its material and quantity (flagged); made-up sizes
+        blank = SP.Sheet().title(None, None, None, 4)
+        blank.dim_h(120, 480, 18, 0.5, bold=True).dim_h(260, 480, 100, 0.5, bold=True).dim_v(460, 150, 900, 0.5, bold=True)
+        r = P.read(_set(self.tmp, [assembly('RAKITAN FRAME', '1 SET', 1), SP.component('FRAME', '1', 'MAHONI', 18, 100, 900, 2),
+                                   assembly('RAKITAN PALET', '1 SET', 3), blank]))
+        parts = {p['id']: p for p in r['bom']['parts'] if p['role'] != 'assembly'}
+        named, twin = parts['S02'], parts['S04']
+        self.assertEqual(named['asm'], 'RAKITAN FRAME')        # 'FRAME' alone is too common to match on: its words are all in the name
+        self.assertEqual((twin['asm'], twin['mat'], twin['qty'], twin['T'], twin['W'], twin['L']), ('RAKITAN PALET', 'M', 1, 18, 100, 900))
+        self.assertIn('NO TITLE', twin['name'])
+        self.assertTrue(any('confirm' in f for f in twin['pdf']['flags']))
+
     def test_veneer_written_with_the_material(self):
         r = P.read(_set(self.tmp, [SP.component('PANEL SHELF', '1', 'MDF + VENEER', 16, 452, 576, 1), SP.component('RAIL', '1', 'PINUS + VENEER', 25, 40, 700, 2),
                                    SP.component('KLOS', '4', 'MAHONI', 18, 18, 100, 3)]))

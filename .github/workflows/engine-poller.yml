@@ -4,6 +4,8 @@
 # The log shows only run ids and status. Free on a public repository; on a private one it uses about 24 h of Actions minutes
 # a day, so switch to engine-run.yml (dispatch per run) when the repository becomes private.
 name: engine-poller
+# SWITCHED OFF 28 Dec 2026 (D-74): it kept the Neon database awake and used up the free compute allowance. Runs start
+# per costing through engine-run.yml once GITHUB_DISPATCH_TOKEN is set in Vercel. Re-enable only with the owner's say.
 # Always on (owner, 9 Dec 2026): one job at a time polls for up to 5 h 40 min, then starts the next job itself (relay).
 # The schedule is only a backup: GitHub never ran it for this repository (no scheduled run at all, 9-10 Dec 2026). Note: polling keeps the Neon compute awake around the clock (free-plan compute).
 on:

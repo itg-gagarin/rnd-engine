@@ -13,7 +13,7 @@ async function preparePreviewDatabase() {
   const env = process.env.VERCEL_ENV || 'local';
   const demo = env === 'production' && (process.env.DEMO_PRODUCTION || '').toLowerCase() === 'yes';   // D-23: demo production
   if (env !== 'preview' && !demo) { console.log(`database step skipped (VERCEL_ENV=${env}: only preview builds and the demo production migrate)`); return; }
-  if (!process.env.DATABASE_URL) { console.log('database step skipped: DATABASE_URL is not set for Preview in Vercel'); return; }
+  if (!process.env.DATABASE_URL && !process.env.NEON_DATABASE_URL) { console.log('database step skipped: neither DATABASE_URL nor NEON_DATABASE_URL is set in Vercel'); return; }
   const { db, closeDb } = await import('../server/db.js');
   const { migrate } = await import('../server/migrate.js');
   try {

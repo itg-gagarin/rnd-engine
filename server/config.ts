@@ -11,8 +11,12 @@ function need(name: string): string {
   return v;
 }
 
+/** The database: DATABASE_URL, or NEON_DATABASE_URL when Vercel's Neon connection was made with the prefix NEON_ (D-75,
+ *  30 Dec 2026: the replacement database was connected that way and the app found no database). */
 export function databaseUrl(): string {
-  return need('DATABASE_URL');
+  const v = (process.env.DATABASE_URL || process.env.NEON_DATABASE_URL || '').trim();
+  if (!v) throw new ConfigError('The setting DATABASE_URL (or NEON_DATABASE_URL) is missing. Add it to the environment (see .env.example).');
+  return v;
 }
 
 export function sessionSecret(): string {

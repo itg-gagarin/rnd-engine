@@ -201,10 +201,16 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
             kb = RK.load(STD)
             if not kb:
                 S['routing'] = dict(missing='no routing knowledge base uploaded (Standards page, kind "Routing knowledge base")'); return
-            rows = RK.for_parts(json.load(open(bf)), kb)
+            bom_f = json.load(open(bf))
+            rows = RK.for_parts(bom_f, kb)
             json.dump(dict(knowledge=dict(kb.get('built_from') or {}, accuracy=kb.get('accuracy'), step_share=kb.get('step_share'),
                                           neighbours=kb.get('neighbours'), departments=kb.get('departments')), parts=rows),
                       open(os.path.join(out, 'workcenter.json'), 'w'), indent=1, default=str)
+            try:                                       # the same routes as a landscape PDF to print or send (owner, 30 Dec 2026)
+                RK.write_pdf(rows, dict(kb.get('built_from') or {}, accuracy=kb.get('accuracy')), S.get('product') or bom_f.get('product'),
+                             os.path.join(out, 'workcenter.pdf'))
+            except Exception as e:
+                log(f'workcenter.pdf not written: {type(e).__name__}: {e}'[:200])
             from collections import Counter
             S['routing'] = dict(parts=len(rows), by_confidence=dict(Counter(r['confidence'] for r in rows)),
                                 steps=sum(len(r['steps']) for r in rows))

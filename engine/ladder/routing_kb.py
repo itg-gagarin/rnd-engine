@@ -301,3 +301,107 @@ if __name__ == '__main__':
     s = json.dumps(kb, separators=(',', ':'))
     open(sys.argv[2], 'w', encoding='utf-8').write(s)
     print(f"{sys.argv[2]}: {len(s) / 1e6:.2f} MB, {len(kb['types'])} component types, {kb['built_from']}")
+
+
+# ---------------------------------------------------------------- the export: A4 landscape, by assembly (owner, 30 Dec 2026)
+DEPT_COLOR = {'Prep A': '#8a6d3b', 'Veneer': '#b07d2b', 'Prep B': '#a38a55', 'Proses': '#4a6fa5', 'Sanding': '#6b8f71', 'Assembly': '#7a5c99',
+              'Final sanding': '#5d8169', 'Finishing': '#c0504d', 'Packing': '#6b6b6b'}
+LEVEL_COLOR = {'high': '#2f6b45', 'medium': '#8a6417', 'low': '#9b3b30', 'none': '#777777'}
+
+
+def groups(rows):
+    """[(assembly name, its own row or None, [part rows])] in the costing's order; parts with no assembly last ('Loose parts')"""
+    order, by = [], {}
+    for r in rows:
+        g = r.get('asm') or ('' if r.get('role') != 'assembly' else r['name'])
+        if g not in by: by[g] = [None, []]; order.append(g)
+        if r.get('role') == 'assembly' and r['name'] == g: by[g][0] = r
+        else: by[g][1].append(r)
+    order = [g for g in order if g] + ([''] if '' in by else [])
+    return [(g or 'Loose parts', by[g][0], by[g][1]) for g in order]
+
+
+def _wrap(t, n):
+    ws, lines, cur = str(t or '').split(), [], ''
+    for w in ws:
+        if len(cur) + len(w) + (1 if cur else 0) > n and cur: lines.append(cur); cur = w
+        else: cur = f'{cur} {w}'.strip()
+    if cur: lines.append(cur)
+    return lines[:2] if len(lines) <= 2 else [lines[0], (lines[1][:n - 1] + '…')]
+
+
+def write_pdf(rows, knowledge, product, path, per_line=10):
+    """the routes as a landscape PDF a person can print: per assembly, one row per part with its workcenters as milestones"""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+    W, H, M = 11.69, 8.27, 0.45                     # A4 landscape, inches
+    left, step_w = 3.0, (W - 3.0 - M) / per_line
+    acc = (knowledge or {}).get('accuracy') or {}
+    pct = lambda v: '-' if v is None else f'{round(v * 100)}%'
+    pages, fig, y = [], None, 0
+
+    def new_page():
+        nonlocal fig, y
+        fig = plt.figure(figsize=(W, H)); pages.append(fig)
+        ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, W); ax.set_ylim(0, H); ax.axis('off'); fig._ax = ax
+        ax.text(M, H - M, f'Work centers per part · {product or ""}', fontsize=13, fontweight='bold', va='top')
+        k = knowledge or {}
+        import textwrap
+        intro = (f"From the routing knowledge base ({k.get('families', '?')} products, SAP 2024-2025): each part takes the workcenters most of "
+                 f"the most alike products use; the % under a step is the share of them that use it. Accuracy measured on products left out: "
+                 + ', '.join(f"{lv} {pct((acc.get(lv) or {}).get('precision'))} of steps right" for lv in ('high', 'medium', 'low')) + '. No run or setup times.')
+        ax.text(M, H - M - 0.28, '\n'.join(textwrap.wrap(intro, 190)), fontsize=6.5, va='top', color='#555555')
+        x = M
+        for d, c in DEPT_COLOR.items():
+            ax.add_patch(plt.Circle((x + 0.05, H - M - 0.6), 0.045, color=c)); ax.text(x + 0.13, H - M - 0.6, d, fontsize=6.5, va='center', color='#444444')
+            x += 0.32 + 0.065 * len(d)
+        y = H - M - 0.85
+
+    def need(h):
+        if fig is None or y - h < M + 0.25: new_page()
+
+    def part_row(r):
+        nonlocal y
+        steps = r.get('steps') or []
+        lines = max(1, math.ceil(len(steps) / per_line))
+        h = 0.62 * lines + 0.08
+        need(h)
+        ax = fig._ax
+        top = y
+        ax.text(M + 0.1, top - 0.08, str(r['name'])[:38], fontsize=8, fontweight='bold', va='top')
+        sub = 'assembly' if r.get('role') == 'assembly' else f"×{r.get('qty') if r.get('qty') is not None else '?'} · {r.get('mat') or ''}"
+        ax.text(M + 0.1, top - 0.26, f"{sub} · {len(steps)} workcenter{'s' if len(steps) != 1 else ''}", fontsize=6.5, va='top', color='#555555')
+        lv = r.get('confidence') or 'none'
+        a = (r.get('accuracy') or {}).get('precision')
+        ax.text(M + 0.1, top - 0.42, f"{lv}" + (f" · {pct(a)} of steps right" if a is not None else ''), fontsize=6.5, va='top',
+                color=LEVEL_COLOR.get(lv, '#777777'), fontweight='bold')
+        if not steps:
+            ax.text(left, top - 0.2, r.get('basis') or 'no route', fontsize=6.5, va='top', color='#777777')
+        for i, s in enumerate(steps):
+            row, col = divmod(i, per_line)
+            cx, cy = left + (col + 0.5) * step_w, top - 0.13 - 0.62 * row
+            if col > 0: ax.plot([cx - step_w, cx], [cy, cy], color='#d0d0d0', lw=1.2, zorder=1)
+            ax.add_patch(plt.Circle((cx, cy), 0.06, color=DEPT_COLOR.get(s.get('dept'), '#999999'), alpha=0.45 + 0.55 * float(s.get('share') or 0), zorder=2))
+            for j, ln in enumerate(_wrap(s.get('desc') or s.get('code'), 20)):
+                ax.text(cx, cy - 0.12 - 0.1 * j, ln, fontsize=5.6, ha='center', va='top', fontweight='bold' if j == 0 else 'normal')
+            m = s.get('machine') if s.get('machine') not in (None, '', '?') else s.get('dept')
+            ax.text(cx, cy - 0.33, str(m)[:24], fontsize=5, ha='center', va='top', color='#666666')
+            ax.text(cx, cy - 0.43, pct(s.get('share')), fontsize=5, ha='center', va='top', color='#888888')
+        ax.plot([M, W - M], [top - h + 0.04, top - h + 0.04], color='#eeeeee', lw=0.6)
+        y = top - h
+
+    for name, own, parts in groups(rows):
+        need(0.3 + 0.7)
+        ax = fig._ax
+        ax.add_patch(plt.Rectangle((M, y - 0.26), W - 2 * M, 0.26, color='#eef1ec'))
+        ax.text(M + 0.1, y - 0.13, f"{name}  ·  {len(parts)} part{'s' if len(parts) != 1 else ''}", fontsize=8.5, fontweight='bold', va='center', color='#2f4a3a')
+        y -= 0.32
+        for r in ([own] if own else []) + parts: part_row(r)
+    if not pages: new_page()
+    with PdfPages(path) as pdf:
+        for n, f in enumerate(pages, 1):
+            f._ax.text(W - M, M * 0.5, f'page {n} of {len(pages)}', fontsize=6, ha='right', color='#888888')
+            pdf.savefig(f); plt.close(f)
+    return path

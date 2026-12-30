@@ -1,6 +1,10 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.52, 30 Dec 2026: Work centers by assembly, and a PDF to print
+- **The Work centers tab is grouped by assembly**, like the parts breakdown: each assembly opens and closes (with expand all / collapse all), its own route first, then its parts.
+- **PDF (landscape) button:** every costing also writes workcenter.pdf - A4 landscape, by assembly, one row per part with its workcenters as milestones in department colours, the share of alike products under each step, confidence and measured accuracy. Older costings get it when costed again.
+
 ## 1.51, 30 Dec 2026: Work centers per part
 - **New tab on every product: Work centers.** Each part of the latest costing shows the workcenters it goes through, in factory order, as milestone steps (department colour, operation, machine, and the share of alike products that use the step). Open a part to see why: its component type, the most alike products, the steps fewer than half of them use, and the measured accuracy.
 - **Where the routes come from:** a routing knowledge base learned from the SAP routings of 2024-2025 (522 products, 14,264 routed components, 37 customers). Each part takes the workcenters most of the 5 most alike products use (alike = they have the same components, and the same kind of furniture). Customer and product names never become component types.

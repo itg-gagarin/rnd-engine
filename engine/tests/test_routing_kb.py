@@ -55,6 +55,13 @@ class RoutingKb(unittest.TestCase):
         self.assertEqual(rows['S3']['confidence'], 'none')
         self.assertTrue(rows['S1']['references'])
 
+    def test_groups_by_assembly_in_the_costings_order(self):
+        rows = [dict(name='RAKITAN A', role='assembly', asm='RAKITAN A'), dict(name='P1', role='part', asm='RAKITAN A'),
+                dict(name='LOOSE', role='part', asm=None), dict(name='RAKITAN B', role='assembly', asm='RAKITAN B'), dict(name='P2', role='part', asm='RAKITAN B')]
+        g = K.groups(rows)
+        self.assertEqual([(n, own['name'] if own else None, [p['name'] for p in ps]) for n, own, ps in g],
+                         [('RAKITAN A', 'RAKITAN A', ['P1']), ('RAKITAN B', 'RAKITAN B', ['P2']), ('Loose parts', None, ['LOOSE'])])
+
     def test_accuracy_is_measured_with_each_family_left_out(self):
         acc = self.kb['accuracy']
         self.assertEqual(acc['families_tested'], 6)
@@ -87,3 +94,7 @@ class CostingWritesRoutes(unittest.TestCase):
         self.assertEqual({r['name'] for r in w['parts']}, {'RAKITAN SAMPING', 'PANEL'})
         self.assertIn('accuracy', w['knowledge'])
         self.assertEqual(S['routing']['parts'], 2)
+        import pdfplumber                                           # the export: A4 landscape (owner, 30 Dec 2026)
+        page = pdfplumber.open(os.path.join(tmp, 'out', 'workcenter.pdf')).pages[0]
+        self.assertGreater(page.width, page.height)
+        self.assertIn('RAKITAN SAMPING', page.extract_text())

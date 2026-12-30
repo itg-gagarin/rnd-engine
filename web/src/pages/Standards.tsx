@@ -16,6 +16,7 @@ interface L { uploads: Up[]; kinds: Record<string, string>; built_in: { buyer_ta
 
 const HOW: Record<string, string> = {
   house_rules: 'JSON. Construction values every product uses (spares, offsets, klos). Replaces house_rules.json.',
+  routing_kb: 'routing_kb.json, built from the SAP routing exports (python -m ladder.routing_kb build). Gives every part of a costing its workcenters: the Work centers tab of each product, from its next costing on. Upload a new build to replace it.',
   buyer_table: 'JSON named buyer_<NAME>.json. A buyer\'s habits (Tier 2 rules) and prices. Appears in the buyer list on the studio.',
   price_book: 'JSON. Material and labour prices of a month. Appears in the price-book list on the studio.',
   rulebook: 'JSON named rulebook_v<number>.json. The highest version is used. Change rules with care: every costing changes.',

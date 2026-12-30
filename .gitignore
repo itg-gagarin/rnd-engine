@@ -23,3 +23,6 @@ engine/.llm_cache/
 engine/products/*/out_agents_*/
 engine/products/*/product_agents_*.json
 engine/products/*/agent_trial.json
+
+# D-80: the routing knowledge base is the factory's process data (from SAP routings): uploaded on the Standards page, never committed
+engine/standards/routing_kb.json

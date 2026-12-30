@@ -28,7 +28,7 @@ KEEP_OUTPUTS = {'MBF_costing.xlsx', 'redraw.dxf', 'redraw.dwg', 'redraw.json', '
                 'bom_final.json', 'stage4_clusters.png', 'hatch_sections.png', 'notes_facts.json', 'exception_proposals.json',
                 'llm_proposals.json', 'parts_resolved.json', 'views_draft.json', 'facts.json', 'plan.json', 'resolve_log.json',
                 'score.json', 'compare.json', 'compare.xlsx', 'rnd_example.json', 'drawing_read.xlsx', 'drawing_read.png', 'key_numbers_suggestion.json', 'generated_parts.json', 'notes_to_read.md', 'ladder_report.xlsx',
-                'pdf_read.xlsx', 'pdf_read.json', 'parts_from_pdf.json', 'compare_pdf.json', 'compare_pdf.xlsx'}
+                'pdf_read.xlsx', 'pdf_read.json', 'parts_from_pdf.json', 'compare_pdf.json', 'compare_pdf.xlsx', 'workcenter.json'}
 INPUT_NAMES = {'parts': 'parts.json', 'views': 'views.json', 'resolutions': 'resolutions.json', 'conv_resolutions': 'conv_resolutions.json',
                'key_numbers': 'key_numbers.json'}
 

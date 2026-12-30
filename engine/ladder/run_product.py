@@ -192,6 +192,25 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
 
     gw = None
 
+    def routes(S):
+        """D-80: the workcenters each part goes through, from the routing knowledge base (an uploaded standards file); never fails the run"""
+        bf = os.path.join(out, 'bom_final.json')
+        if S.get('blocked') or not os.path.exists(bf): return
+        try:
+            from . import routing_kb as RK
+            kb = RK.load(STD)
+            if not kb:
+                S['routing'] = dict(missing='no routing knowledge base uploaded (Standards page, kind "Routing knowledge base")'); return
+            rows = RK.for_parts(json.load(open(bf)), kb)
+            json.dump(dict(knowledge=dict(kb.get('built_from') or {}, accuracy=kb.get('accuracy'), step_share=kb.get('step_share'),
+                                          neighbours=kb.get('neighbours'), departments=kb.get('departments')), parts=rows),
+                      open(os.path.join(out, 'workcenter.json'), 'w'), indent=1, default=str)
+            from collections import Counter
+            S['routing'] = dict(parts=len(rows), by_confidence=dict(Counter(r['confidence'] for r in rows)),
+                                steps=sum(len(r['steps']) for r in rows))
+        except Exception as e:
+            S['routing'] = dict(error=f'{type(e).__name__}: {str(e)[:200]}')
+
     def finish():
         if S.get('blocked'):
             for e in S['progress']:
@@ -202,6 +221,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                 try: progress(S['progress'])
                 except Exception: pass
         if gw is not None: S['llm_usage'] = gw.summary()
+        routes(S)
         S['seconds'] = round(time.time() - t0)
         json.dump(S, open(os.path.join(out, 'run_summary.json'), 'w'), indent=1, default=str)
         open(os.path.join(out, 'run_summary.md'), 'w', encoding='utf-8').write(summary_md(S))

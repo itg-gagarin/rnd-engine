@@ -1,6 +1,12 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.51, 30 Dec 2026: Work centers per part
+- **New tab on every product: Work centers.** Each part of the latest costing shows the workcenters it goes through, in factory order, as milestone steps (department colour, operation, machine, and the share of alike products that use the step). Open a part to see why: its component type, the most alike products, the steps fewer than half of them use, and the measured accuracy.
+- **Where the routes come from:** a routing knowledge base learned from the SAP routings of 2024-2025 (522 products, 14,264 routed components, 37 customers). Each part takes the workcenters most of the 5 most alike products use (alike = they have the same components, and the same kind of furniture). Customer and product names never become component types.
+- **How accurate:** measured by leaving each product out and predicting it from the others. High confidence: 90% of predicted steps right, 87% of the real steps found; medium 83% / 81%; low 65% / 61%. It is not a time study: the SAP routings have no run or setup times.
+- **To switch it on:** upload routing_kb.json on the Standards page (kind "Routing knowledge base"), then cost the product again. The file is the factory's process data, so it is kept on the platform, not in the code repository.
+
 ## 1.50, 30 Dec 2026: R&D DWGs read sheet by sheet; more PDF sheets read; a newer DWG reader
 - **R&D DWGs now work.** A drawing from AutoCAD Mechanical / Mechanical Desktop (Haven 30) failed: the old DWG reader rejected the file, and the engine looked only at model space, which holds a 3D model. The worker now uses LibreDWG 0.15.9679, and each layout of the DWG is read as one R&D sheet, like the PDF: title block, the parts list (name, quantity, material), the bold dimensions (style "KD bsr"), notes, sheet number and corner mark. Haven 30: 24 part sheets, 8 assemblies, 42 pieces, priced (0 formula errors, 77.94 USD); 2 empty title blocks filled from their mirror sheets; stone top and sink listed as bought-in.
 - **PDF sheets (Bellawyn 72):** sizes written at 45 degrees are read whole (141 and 42 were read as single digits); stone tops, sinks and metal handles are bought-in items listed with the hardware for a price; PLY SENGON / PLYWOOD map to the form's plywood. Bellawyn: unclear sheets 13 -> 7.

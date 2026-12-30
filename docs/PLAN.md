@@ -151,3 +151,8 @@ Questions for the owner:
 - N-Q1 Which selling price is the engine's: the usual one (column W) or "SELLING PRICE NEW FORMULA" (column AD)? Show both?
 - N-Q2 Target price, counter weight, customer service and freight lines: left empty for a person, or filled from somewhere?
 - N-Q3 Sheet name: date of the costing and the product, e.g. 18122026_Vanity_60 (ddmmyyyy_name)?
+
+## Work centers per part (D-80, 30 Dec 2026) - built
+- [x] Knowledge base from SAP routings 2024-2025 (ladder/routing_kb.py), accuracy measured with each product left out
+- [x] Each costing writes workcenter.json; Standards upload kind routing_kb; Work centers tab (milestone steps, confidence, accuracy)
+- [ ] Owner / PPIC: check the routes of 3 products; run and setup times per workcenter (not in SAP) before any hours or capacity

@@ -38,6 +38,7 @@ export const STANDARD_KINDS = {
   rulebook: 'Rulebook version (the rules and their tiers)',
   known_product: 'Known product (a parts file R&D has costed; a pattern for Claude)',
   supplier: 'Supplier master data (ITG supplier list: code and name; Excel, CSV or JSON)',
+  routing_kb: 'Routing knowledge base (routing_kb.json, built from SAP routings with python -m ladder.routing_kb build): the workcenters each part goes through',
   reference: 'Reference document (costing standard, master data; for people)',
 } as const;
 type StdKind = keyof typeof STANDARD_KINDS;
@@ -55,6 +56,7 @@ function targetFor(kind: StdKind, fileName: string): string | null {
       return base;
     case 'price_book': if (!/^[A-Za-z0-9_-]+\.json$/.test(base)) throw new HttpError(400, 'Name a price book <name>.json.'); return `price_books/${base}`;
     case 'rulebook': if (!/^rulebook_v\d+\.json$/.test(base)) throw new HttpError(400, 'Name a rulebook version rulebook_v<number>.json (the highest number is used).'); return base;
+    case 'routing_kb': if (!/\.json$/i.test(base)) throw new HttpError(400, 'Upload the routing knowledge base as routing_kb.json.'); return 'routing_kb.json';
     case 'known_product': if (!/^[A-Za-z0-9_-]+\.json$/.test(base)) throw new HttpError(400, 'Name a known product <code>.json.'); return `known_products/${base}`;
     default: return null;
   }
@@ -130,6 +132,11 @@ export async function uploadStandard(actor: User, body: Record<string, unknown>)
       }
     }
     if (kind === 'rulebook' && !Array.isArray(j.rules)) throw new HttpError(400, 'A rulebook needs a "rules" list.');
+    if (kind === 'routing_kb') {                         // D-80: the knowledge base the engine classifies workcenters with
+      if (!Array.isArray(j.families) || !Array.isArray(j.steps) || !Array.isArray(j.types)) throw new HttpError(400, 'A routing knowledge base needs "families", "steps" and "types" (build it with python -m ladder.routing_kb build).');
+      const b = j.built_from || {};
+      Object.assign(meta, { families: String(b.families ?? j.families.length), parts: String(b.parts ?? ''), high_precision: String(j.accuracy?.high?.precision ?? '') });
+    }
   }
   const note = typeof body.note === 'string' ? body.note.slice(0, 500) : null;
   return tx(async (c) => {

@@ -7,7 +7,7 @@
 // The tab, the run and the comparison are in the address (?tab=costing&run=31), so a link opens the same view.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { FileUp, LayoutDashboard, Calculator, GitCompareArrows, FolderOpen } from 'lucide-react';
+import { FileUp, LayoutDashboard, Calculator, GitCompareArrows, FolderOpen, Factory } from 'lucide-react';
 import { api, type Me } from '../api';
 import { uploadFile } from '../files';
 import { cn } from '@/lib/utils';
@@ -20,6 +20,7 @@ import { STATUS_TEXT } from './Run';
 import { Studio } from './Studio';
 import { Compare } from './Compare';
 import { Product } from './Product';
+import { WorkCenters } from './WorkCenters';
 
 interface R {
   id: number; kind: 'cost' | 'compare'; status: string; created_at: string; use_llm: boolean; source_run_id: number | null; blocked_reason: string | null; started_by: string | null;
@@ -29,7 +30,7 @@ interface R {
 interface O { product: { id: number; code: string; name: string }; runs: R[] }
 
 const TABS = [
-  ['dashboard', 'Dashboard', LayoutDashboard], ['costing', 'Costing', Calculator], ['compare', 'Compare with R&D', GitCompareArrows], ['runs', 'Runs & files', FolderOpen],
+  ['dashboard', 'Dashboard', LayoutDashboard], ['costing', 'Costing', Calculator], ['compare', 'Compare with R&D', GitCompareArrows], ['workcenter', 'Work centers', Factory], ['runs', 'Runs & files', FolderOpen],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 const money = (v: number | null | undefined) => (v == null ? '-' : `$${Number(v).toFixed(2)}`);
@@ -70,6 +71,7 @@ export function ProductHub({ me }: { me: Me }) {
       {tab === 'dashboard' && <Dashboard costs={costs} compares={compares} latest={latest} open={(r) => go('costing', { run: String(r) })} openCmp={(c) => go('compare', { cmp: String(c) })} />}
       {tab === 'costing' && (runId ? <Studio key={runId} me={me} runId={runId} /> : <Card className="p-6 text-sm text-muted-foreground">No costing yet: drop the drawing on the Costing studio page.</Card>)}
       {tab === 'compare' && <CompareTab me={me} pid={pid} costs={costs} compares={compares} cmpId={cmpId} open={(c) => go('compare', { cmp: String(c) })} reload={load} />}
+      {tab === 'workcenter' && <WorkCenters runId={runId} />}
       {tab === 'runs' && <Product me={me} pid={pid} embedded />}
     </div>
   );

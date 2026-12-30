@@ -73,3 +73,15 @@ The last line and `out/run_summary.md` say why.
 - `python -m ladder.run_product products/<name>/product.json --llm` asks Claude through the gateway (needs the key; drawing content only with `llm.send_drawing_content`). Command-line answers are cached in `engine/.llm_cache/` (not committed); each call is listed in `out/llm_calls.json`.
 - A product folder may give `"key_numbers": "key_numbers.json"` instead of `"bom"`: the parts are generated from `standards/templates/<product_type>.json` (see `engine/ladder/generate.py` for the format).
 - Holdout gate (needs `DATABASE_URL` of the platform): `python -m ladder.holdout run --set development`, `python -m ladder.holdout run --set sealed --milestone "why now"`, `python -m ladder.holdout compare --variant llm.effort=low`, `python -m ladder.holdout list`.
+
+## Routing knowledge base (Work centers tab, D-80)
+
+Build it from the SAP routing exports (ST_UDROUTE, ';' separated; the files themselves stay off the repository and the platform):
+
+```bash
+cd engine && python -m ladder.routing_kb build routing_kb.json /path/to/2024 /path/to/2025
+```
+
+It prints the accuracy measured with each product left out, and writes routing_kb.json (about 0.6 MB). Upload it on the Standards page as
+"Routing knowledge base"; the next costing of each product shows its Work centers tab. Rebuild and upload again when new routings are exported.
+Do not commit routing_kb.json (it is gitignored): it is the factory's process data.

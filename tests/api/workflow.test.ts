@@ -153,6 +153,12 @@ describe('standards and master data', () => {
     expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'buyer_table', file_name: 'buyer_XYZ.json', content_base64: b64('not json') } })).status).toBe(400);
     expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'buyer_table', file_name: 'xyz.json', content_base64: b64({}) } })).status).toBe(400);
     expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'known_product', file_name: 'K1.json', content_base64: b64({ parts: [] }) } })).status).toBe(400);
+    // D-80: the routing knowledge base goes to routing_kb.json; it must have the built shape
+    expect((await call('POST', '/api/standards', { cookie: c, body: { kind: 'routing_kb', file_name: 'routing_kb.json', content_base64: b64({ types: [] }) } })).status).toBe(400);
+    const rk = await call('POST', '/api/standards', { cookie: c, body: { kind: 'routing_kb', file_name: 'routing_kb.json',
+      content_base64: b64({ types: ['PANEL'], steps: [['F-PRS57', 'Multi Bor 1']], families: [{ label: 'x', parts: [[0, 1, [0]]] }], built_from: { families: 1, parts: 1 }, accuracy: { high: { precision: 0.9 } } }) } });
+    expect(rk.status).toBe(201);
+    expect(rk.data.file).toMatchObject({ target_path: 'routing_kb.json' });
     const a = await call('POST', '/api/standards', { cookie: c, body: { kind: 'buyer_table', file_name: 'buyer_XYZ.json', content_base64: b64({ buyer: 'XYZ' }) } });
     expect(a.data.file).toMatchObject({ target_path: 'buyer_XYZ.json' });
     await call('POST', '/api/standards', { cookie: c, body: { kind: 'buyer_table', file_name: 'buyer_XYZ.json', content_base64: b64({ buyer: 'XYZ', v: 2 }) } });

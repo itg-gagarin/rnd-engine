@@ -123,6 +123,11 @@ def empty_drawing_reason(json_path, n_segs):
             '(paper space) or in an external reference, bind or copy them into model space, save as AutoCAD 2018 DWG and drop it again.')
 
 
+def PA_needs(p):
+    from .pdf_ai import needs_check
+    return needs_check(p)
+
+
 def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gateway=None, progress=None):
     t0 = time.time()
     from .llm import load_env
@@ -267,6 +272,22 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         from . import draft_check as DC                  # only values the MBF can cost (stocked boards, known materials); no size rule
         bom, dc = DC.check(bom, pb_path, apply_rules=False)
         bom['draft_checked'] = True
+        # D-77: the sheets code could not complete go to Claude (only when the costing asked for AI): proposals a person accepts
+        if use_llm and ST.get('pdf', 'ai_check') and any(PA_needs(p) for p in bom['parts']):
+            from . import pdf_ai as PA
+            from .gateway import FileStore, Gateway
+            g = gateway or Gateway(store=FileStore(os.path.join(ROOT, '.llm_cache', 'answers.json'), os.path.join(out, 'llm_calls.json')))
+            mark('0p AI check of incomplete sheets')
+            try:
+                ai = PA.propose(bom, pr, os.path.join(out, 'pdf_pages'), g, open(_rel(base, pdfs[0]), 'rb').read(), log)
+            except Exception as e:                       # the AI check never stops the costing
+                ai = dict(error=f'{type(e).__name__}: {str(e)[:300]}')
+            S['pdf_ai'] = ai
+            S['llm_usage'] = g.summary()
+            done('0p AI check of incomplete sheets', **{k: v for k, v in ai.items() if isinstance(v, (int, str))})
+            if ai.get('proposals') and not ai.get('applied'):
+                S['questions'] = (S.get('questions') or []) + [f"AI proposals for {ai['proposals']} incomplete sheet{'s' if ai['proposals'] != 1 else ''}: "
+                                                               'check and accept them on the Costing page (name, quantity, material, with where they were seen).']
         json.dump(bom, open(os.path.join(out, 'parts_from_pdf.json'), 'w'), indent=1, default=str)
         unclear = [f"{f['part']} (PDF page {f['page']}): {f['msg']}" for f in pr['flags'] if 'material' not in f['msg']]
         S['questions'] = (S.get('questions') or []) + pr['questions'] + unclear + dc['questions']

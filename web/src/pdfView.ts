@@ -2,6 +2,12 @@
 export interface PartPdf {
   page: number; sheet?: string | null; drawn?: Record<string, string> | null; premilling?: number[] | null; size_from?: string;
   flags?: string[] | null; yield?: { sheets: number; pieces: number } | null; material?: string | null; qty?: string | null;
+  mark?: string | null; colour_options?: Record<string, string> | null; ai_note?: string | null;
+}
+/** Claude's proposal for a sheet code could not complete (D-77): a person accepts it */
+export interface PartAi {
+  name: string | null; qty: number | null; mat: string | null; qty_evidence: string; material_evidence: string;
+  confidence: 'high' | 'medium' | 'low'; applied?: boolean; dropped?: string[];
 }
 export interface PdfSummary {
   pages: number; component_sheets: number; assembly_sheets: number; pieces: number; unclear: number;

@@ -107,7 +107,9 @@ def breakdown(bom, support_rows, flags, log, checked):
                           changes=changes.get(p['name'], []) + changes.get(p['id'], []), note=(p.get('note') or '')[:600],
                           **({'proof': p['proof']} if p.get('proof') else {}),
                           **({'edited': True} if any('edited on screen' in str(v) for v in (p.get('locked') or {}).values()) else {}),
-                          **({'pdf': {k: p['pdf'].get(k) for k in ('page', 'sheet', 'drawn', 'premilling', 'size_from', 'flags', 'yield', 'material', 'qty')}}
+                          **({'ai': p['ai']} if p.get('ai') else {}),
+                          **({'pdf': {k: p['pdf'].get(k) for k in ('page', 'sheet', 'drawn', 'premilling', 'size_from', 'flags', 'yield', 'material', 'qty',
+                                                                   'mark', 'colour_options', 'ai_note')}}
                              if isinstance(p.get('pdf'), dict) else {})))
     general = [_msg(f)[:240] for f in flags or [] if isinstance(f, dict) and f.get('sev') in ('FLAG', 'BLOCK') and not f.get('part')]
     return dict(parts=parts, counts=count, open_general=general[:30], checked=checked,

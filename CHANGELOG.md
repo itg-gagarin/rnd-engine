@@ -1,6 +1,13 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.49, 30 Dec 2026: PDF sheets - code rules from Haven, and an AI check for what code cannot complete
+- **Another view is not another part:** a sheet with an empty title block that carries a named sheet's corner number and its width and length is recognised as another drawing of that part (Haven 14a and 15a: the partition panels with the drawer rails fitted) and is not costed twice. Both checks are needed: Serena carries one corner number on two different parts.
+- **Colour of the order:** notes like "WARNA WARM WALNUT MENGGUNAKAN MAHONI / WARNA SIERRA OAK MENGGUNAKAN PINUS" are read; the PDF card asks the colour once and sets the material on every part it applies to (Haven: 4 parts).
+- **"BAHAN KELIPATAN 4"** is shown as a cutting yield (one strip makes 4 pieces), never used as a quantity.
+- **AI check (when the costing asks for AI, the default from the home page):** only the sheets code could not complete go to Claude, each with its own picture and its assembly sheet's. It proposes name, quantity (counted in the drawings) and material, and says where it saw them. Parts show an "AI" badge; open one to see the proposal and **Accept**, or **Accept all** on the PDF card, then Save edits / Cost again. Sizes are never changed by the AI. Serena sends nothing; Haven sends 14 sheets (estimate about $0.25-0.30 per costing).
+- **A part's name can be saved** with the other edits (used when accepting an AI name for an empty title block).
+
 ## 1.48, 24 Dec 2026: edits survive a refresh; Haven's parts in their assemblies; loose parts show their cost
 - **"Save edits" button:** part, hardware, % and finishing edits are kept on the costing (a refresh or another computer shows them); the browser warns before leaving with unsaved edits. "Cost again" makes the new costing and Excel from them.
 - **Material is chosen from a list** (MDF, particle board, LVL, plywood and the costing's woods) instead of typed.

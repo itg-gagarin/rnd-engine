@@ -381,6 +381,35 @@ def _fill_empty(s, current_sheet, named):
     return None
 
 
+MARK = re.compile(r'^(?:[A-Z]\d?|\d+[a-z]?)$')
+
+
+def _mark(ws, page):
+    """the part number R&D circles in the top-right corner of a sheet ('B' an assembly, '6' a part, '12a' one added later); None
+    when there is none. Not unique on its own: Serena carries 54 on two different parts (30 Dec 2026)."""
+    c = [w for w in ws if not w['vertical'] and w['top'] < 0.12 * page.height and w['x0'] > 0.8 * page.width and MARK.match(w['text'])]
+    return min(c, key=lambda w: w['top'])['text'] if c else None
+
+
+COLOUR = re.compile(r'WARNA\s+(.+?)\s+(?:MENGGUNAKAN|PAKAI)\s+(.+)$', re.I)
+
+
+def _colour_notes(notes, mats):
+    """'WARNA WARM WALNUT MENGGUNAKAN MAHONI' / 'WARNA SIERRA OAK MENGGUNAKAN PINUS' (Haven sheets 16, 27): the material depends on
+    the colour of the order. Returns ({colour: material code}, {colour: veneer text})."""
+    mat, ven = {}, {}
+    for n in notes or []:
+        for part in re.split(r'[·•]', n):
+            m = COLOUR.search(part.strip())
+            if not m: continue
+            colour, rest = re.sub(r'\s+', ' ', m.group(1).upper()).strip(), m.group(2).strip()
+            if re.match(r'VE+NE*R|VEN\b', rest, re.I): ven[colour] = rest      # veneer, also misspelt 'VEENER' (Haven sheet 19b)
+            else:
+                code = material_code(rest, mats)
+                if code: mat[colour] = code
+    return mat, ven
+
+
 def read(pdf_path, pictures_dir=None):
     """the whole set: dict(product, sheets, parts (engine parts file), flags, summary). Raises PdfUnreadable or PdfNotASheetSet."""
     import pdfplumber
@@ -407,14 +436,14 @@ def read(pdf_path, pictures_dir=None):
                 if below: sheet_no = min(below, key=lambda w: w['top'])['text']
             area_top = _title_top(ws, page.height)
             s = dict(page=i + 1, sheet=sheet_no, name=name, qty_text=qty_t, material_text=mat_t if mat_t and mat_t.strip('. ') else None,
-                     kind='other', flags=[])
+                     kind='other', flags=[], mark=_mark(ws, page))
             blank = False
             if not name and any(not w['vertical'] and w['text'].upper() == 'COMP.' for w in ws):
                 # the form's title block with nothing written in it (Haven sheet 19b, 23 Dec 2026: the right shelf panel was drawn but
                 # its name, quantity and material were left out, and the part disappeared): a drawing with sizes is still a part
                 nrows, nleft = _note_rows(ws, area_top)
                 if len({_f(w['text']) for w in ws if w['bold'] and w['top'] < area_top and NUM.match(w['text']) and _f(w['text']) and not _in_notes(w, nrows, nleft)}) >= 2:
-                    name = s['name'] = f"SHEET {sheet_no or i + 1} (TITLE BLOCK EMPTY)"; blank = True
+                    name = s['name'] = f"SHEET {sheet_no or i + 1} (TITLE BLOCK EMPTY)"; blank = True; s['blank'] = True
             if name:
                 up = name.upper()
                 m = re.match(r'^\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z]*)', qty_t or '')
@@ -432,6 +461,11 @@ def read(pdf_path, pictures_dir=None):
                 s['notes'] = _notes(ws, area_top)
                 y = next((re.search(r'(\d+)\s*LEMBAR\s*JADI\s*(\d+)\s*PCS', n, re.I) for n in s['notes'] if re.search(r'LEMBAR\s*JADI', n, re.I)), None)
                 if y: s['yield'] = dict(sheets=int(y.group(1)), pieces=int(y.group(2)))
+                k = next((re.search(r'BAHAN\s+KELIPATAN\s*(\d+)', n, re.I) for n in s['notes'] if re.search(r'KELIPATAN', n, re.I)), None)
+                if k: s['strip_yield'] = int(k.group(1))         # 'one strip makes n pieces': a cutting yield, not the quantity
+                cm, cv = _colour_notes(s['notes'], mats)
+                if cm: s['colour_mat'] = cm
+                if cv: s['colour_veneer'] = cv
                 if s['qty'] is None: s['flags'].append(f'quantity not readable ({qty_t!r})')
                 if s['kind'] == 'component':
                     s['mat'] = material_code(s['material_text'], mats)
@@ -453,6 +487,7 @@ def read(pdf_path, pictures_dir=None):
                     im.save(os.path.join(pictures_dir, f'page_{i + 1:02d}.png'), optimize=True)
                 except Exception:                  # a picture is for the screen only: a page that will not render is skipped
                     pass
+    _other_views(sheets)
     comps = [s for s in sheets if s['kind'] == 'component']
     if not comps:
         raise PdfNotASheetSet('No component sheet found: no page has a title block with COMP. NAME, QTY / UNIT and MATERIAL filled in. '
@@ -461,6 +496,32 @@ def read(pdf_path, pictures_dir=None):
                               '(plan F6). Upload its DWG for the AI flow.')
     product = _product(all_words)
     return dict(product=product, sheets=sheets, **_parts(sheets, product, asm_words))
+
+
+def _two_woods(text, colours):
+    """a material written as alternatives ('PINUS/MAHONI') whose woods are the colour choices' materials"""
+    if not text or not colours or not re.search(r'[/,]|\bATAU\b|\bOR\b', str(text), re.I): return False
+    mats = _mat_map()
+    found = {material_code(x, mats) for x in re.split(r'[/,]|\bATAU\b|\bOR\b', str(text), flags=re.I) if x.strip()}
+    return len(found & set(colours.values())) >= 2
+
+
+def _other_views(sheets):
+    """an empty-title sheet that carries a named sheet's corner number and its width and length is another view of that part (Haven
+    14a and 15a: the partition panels drawn again with the drawer rails fitted, 67 = 16 + the rail): not a second part. Both checks
+    are needed - Serena has one corner number on two different parts."""
+    named = {}
+    for s in sheets:
+        if s['kind'] == 'component' and not s.get('blank') and s.get('mark') and s.get('sizes'):
+            named.setdefault(s['mark'], []).append(s)
+    for s in sheets:
+        if s['kind'] != 'component' or not s.get('blank') or not s.get('mark') or not s.get('sizes'): continue
+        hit = next((n for n in named.get(s['mark'], []) if sorted(n['sizes'])[1:] == sorted(s['sizes'])[1:]), None)
+        if hit:
+            w, l = sorted(hit['sizes'])[1:]
+            s['kind'], s['view_of'] = 'view', hit['name']
+            s['flags'] = [f"another view of {hit['name']} (sheet {hit.get('sheet')}): the same part number {s['mark']} in the corner and the "
+                          f"same {w:g} x {l:g}; not a separate part"]
 
 
 def _parts(sheets, product, asm_words):
@@ -472,6 +533,10 @@ def _parts(sheets, product, asm_words):
     for s in sheets:
         names[s['name']] += 1 if s.get('name') else 0
     named = [s for s in sheets if s['kind'] == 'component' and s.get('name') and not _empty_title(s)]
+    colours = {}                                  # the product's colour -> material notes, all sheets together
+    for s in sheets:
+        for c, m in (s.get('colour_mat') or {}).items(): colours.setdefault(c, m)
+    colour_parts = []
     current_sheet, chain = None, False         # chain: every component sheet since the assembly sheet belonged to it
     for s in sheets:
         if s['kind'] == 'assembly':
@@ -506,13 +571,14 @@ def _parts(sheets, product, asm_words):
         why = list(s['flags'])
         note = f"PDF sheet {s.get('sheet') or '?'} (page {s['page']}): {s['name']}, {s.get('qty_text') or '?'}, {s.get('material_text') or 'no material'}"
         if s.get('premilling'): note += f"; premilling {', '.join(f'{v:g}' for v in s['premilling'])}"
+        if s.get('strip_yield'): note += f"; one strip makes {s['strip_yield']} pieces (BAHAN KELIPATAN)"
         if s.get('notes'): note += '; ' + ' | '.join(s['notes'])[:200]
         p = dict(id=f"S{s['page']:02d}", asm=asm, name=s['name'], role='part', T=t[0] if t else None, W=t[1] if t else None,
                  L=t[2] if t else None, qty=int(q) if q is not None and float(q).is_integer() else q,
                  mat=s.get('mat') or s.get('material_text') or '?', visible=True, note=note[:480],
                  pdf=dict(page=s['page'], sheet=s.get('sheet'), name=s['name'], qty=s.get('qty_text'), material=s.get('material_text'),
                           bold=s.get('bold'), premilling=s.get('premilling'), size_from=size_from, notes=s.get('notes'),
-                          drawn=s.get('drawn'), flags=why, **({'yield': s['yield']} if s.get('yield') else {})),
+                          drawn=s.get('drawn'), flags=why, mark=s.get('mark'), **({'yield': s['yield']} if s.get('yield') else {})),
                  locked={k: f"R&D working drawing, sheet {s.get('sheet') or s['page']}" for k in ('T', 'W', 'L')})
         # veneer written with the material ('MDF + VENEER', 'PINUS + VEN'; owner, 23 Dec 2026: 'where is the veneer?'): a board is
         # costed with face and back (as R&D costs a veneered core), solid wood with one face; the sides are not on the sheet, so asked
@@ -520,6 +586,12 @@ def _parts(sheets, product, asm_words):
             p['veneer'] = [1, 1] if p['mat'] in ('m', 'p', 'l', 'y') else [1, 0]
             p['note'] = (p['note'] + f"; veneer: {'face and back' if p['veneer'] == [1, 1] else 'one face'} (the sheet says {s['material_text']})")[:480]
             veneered.append(p['name'])
+        # the material follows the colour of the order: the sheet's own colour note, or a material written as two woods the product's
+        # colour notes name ('PINUS/MAHONI' on Haven's back frame). The screen offers the colour once and fills these materials in.
+        opts = s.get('colour_mat') or (dict(colours) if _two_woods(s.get('material_text'), colours) else None)
+        if opts:
+            p['pdf']['colour_options'] = opts
+            colour_parts.append(p['name'])
         parts.append(p)
         for f in why: flags.append(dict(page=s['page'], part=s['name'], msg=f))
     for n, c in names.items():
@@ -531,6 +603,13 @@ def _parts(sheets, product, asm_words):
     questions = []
     if loose: questions.append(f"{len(loose)} parts have no assembly sheet of their own ({', '.join(loose[:10])}): they are costed without "
                                'assembly finishing. R&D: which assembly do they finish with?')
+    if colour_parts:
+        questions.append('The material depends on the colour of the order (' + ', '.join(f'{c} = {m}' for c, m in colours.items()) + f') on {len(colour_parts)} part'
+                         f"{'s' if len(colour_parts) != 1 else ''} ({', '.join(colour_parts[:8])}{' ...' if len(colour_parts) > 8 else ''}): choose the colour on the Costing page.")
+    views = [s for s in sheets if s['kind'] == 'view']
+    if views:
+        questions.append(f"{len(views)} sheet{'s are' if len(views) != 1 else ' is'} another view of a part already listed (" +
+                         ', '.join(f"sheet {v.get('sheet')} = {v['view_of']}" for v in views) + '): not costed again. R&D: confirm.')
     if veneered: questions.append(f"Veneer is written with the material on {', '.join(veneered[:10])}{' ...' if len(veneered) > 10 else ''}: costed on face and back "
                                   'for boards, one face for solid wood (the sheet does not say which sides). R&D: confirm the sides.')
     if edge: questions.append(f"Edge veneer is written on {', '.join(edge)}: the PDF reader does not cost edge veneer yet. R&D: add it.")
@@ -545,7 +624,7 @@ def _parts(sheets, product, asm_words):
                veneer_codes={'face': 9, 'back': 31, 'edge': 9}, hardware=[], packing={}, hw_block='hardware', price_factors={},
                from_pdf=dict(code=product.get('code'), sheets=len(sheets), components=len(comps), pieces=pieces))
     summary = dict(pages=len(sheets), component_sheets=len(comps), assembly_sheets=sum(1 for p in parts if p['role'] == 'assembly'),
-                   pieces=pieces, unclear=sum(1 for p in comps if p['pdf']['flags']),
+                   pieces=pieces, unclear=sum(1 for p in comps if p['pdf']['flags']), other_views=len(views), colours=colours or None,
                    sizes=sum(3 for p in comps if p.get('T') is not None),
                    sizes_drawn=sum(1 for p in comps for v in (p['pdf'].get('drawn') or {}).values() if v == 'drawn'),
                    sizes_not_checked=sum(1 for p in comps for v in (p['pdf'].get('drawn') or {}).values() if v != 'drawn'))

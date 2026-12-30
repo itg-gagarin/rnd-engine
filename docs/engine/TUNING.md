@@ -163,6 +163,9 @@ drawing does not settle: answer it, do not tune it away.
 | `pdf.assembly_words` | RAKITAN, ASSY, ASSEMBLY | Sheet names that are assembly sheets. |
 | `pdf.check_drawn`, `pdf.drawn_tol_mm` | true, 1 | Check every bold size against its own dimension line. |
 | `pdf.page_pictures` | true | Keep a grey picture of every page (about 1 MB for 43 pages; kept for the newest 3 costings of a product) for the Costing page. |
+| `pdf.ai_check` | true | D-77: when the costing asks for AI, the sheets code could not complete (empty title block, no quantity, no material written) go to Claude with the sheet's picture and its assembly sheet's; it proposes name, quantity and material with where it saw them. A person accepts each on the Costing page (unless `llm.auto_apply`). Sheets read in full are never sent. |
+| `pdf.ai_max_sheets` | 20 | At most this many sheets per costing go to the AI check (Haven: 14, about $0.25-0.30 on Sonnet, an estimate; the run's USD cap still applies). |
+| `llm.model_pdf_sheet` | claude-sonnet-5-5 | Model for the AI check of PDF sheets. |
 
 ## House rules (`house_rules.json`)
 

@@ -19,12 +19,12 @@ import { STATUS_TEXT } from './Run';
 import { lineFinishingUsd, lineMaterialUsd, previewSummary, volumeM3, type PriceLine, type Sizes } from '../costPreview';
 import { partMatches, partText } from '../partSearch';
 import { proofLine, toCheck, type PartProof } from '../proofView';
-import { pagePicture, pdfLines, pdfSummaryLine, type PartPdf, type PdfSummary } from '../pdfView';
+import { pagePicture, pdfLines, pdfSummaryLine, type PartAi, type PartPdf, type PdfSummary } from '../pdfView';
 
 type Level = 'high' | 'medium' | 'low' | 'not checked';
 interface BPart { id: string; asm: string | null; name: string; role: string; T: number; W: number; L: number; qty: number; mat: string; evidence?: string; visible?: boolean | null;
   drawn: number[][]; support: number | null; edited?: boolean; confidence: Level | null; reasons: string[]; changes: { rule: string; field: string; old: unknown; new: unknown }[]; note: string;
-  open?: string[]; dimensioned?: Record<string, string[]>; proof?: PartProof; pdf?: PartPdf }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
+  open?: string[]; dimensioned?: Record<string, string[]>; proof?: PartProof; pdf?: PartPdf; ai?: PartAi }   // open: questions for R&D on this part, apart from the confidence (10 Dec 2026)
 interface Breakdown { parts: BPart[]; counts: Record<string, number>; open_general: string[]; checked: boolean; rule: Record<string, string>; error?: string }
 interface CLine extends PriceLine { kind: string; name: string; asm?: string | null; volume_m3?: number | null; wood?: string; board?: string; fin_code?: string }
 // material codes as words (owner, 17 Dec 2026: 'just write the material: mixwood, mahony, sengon or PB'); a solid wood code
@@ -102,7 +102,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const [filter, setFilter] = useState<Level | 'all'>('all');
   const [find, setFind] = useState('');
   const [error, setError] = useState('');
-  const [edits, setEdits] = useState<Record<string, Partial<Record<'T' | 'W' | 'L' | 'qty' | 'mat', string>>>>({});
+  const [edits, setEdits] = useState<Record<string, Partial<Record<'T' | 'W' | 'L' | 'qty' | 'mat' | 'name', string>>>>({});
   const [finEdit, setFinEdit] = useState<string | undefined>(undefined);   // finishing system chosen in the cost summary ('none' = no finishing)
   const [factorEdits, setFactorEdits] = useState<Partial<Record<'DLC' | 'FOH' | 'MARGIN' | 'DEFECT', string>>>({});   // % typed in the cost summary
   const [hwEdits, setHwEdits] = useState<Record<string, { qty?: string; price?: string }>>({});                       // hardware lines by name
@@ -206,6 +206,22 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
     return { T: n('T'), W: n('W'), L: n('L'), qty: n('qty'), mat: e.mat !== undefined && e.mat !== '' ? String(e.mat) : p.mat };
   };
   const isEdited = (p: BPart) => Object.values(edits[p.id] || {}).some((v) => v !== undefined && v !== '');
+  const nameOf = (p: BPart) => edits[p.id]?.name || p.name;
+  // D-77: Claude's proposal for a sheet code could not complete, taken into the edits (a name only replaces a placeholder name)
+  const aiEdit = (p: BPart) => {
+    const a = p.ai; if (!a) return {};
+    return { ...(a.name && /TITLE BLOCK EMPTY|NO TITLE/.test(p.name) ? { name: a.name } : {}), ...(a.qty && !p.qty ? { qty: String(a.qty) } : {}),
+             ...(a.mat && (!p.mat || p.mat === '?') ? { mat: a.mat } : {}) };
+  };
+  const aiOpen = (bd?.parts || []).filter((p) => p.ai && !p.ai.applied && Object.entries(aiEdit(p)).some(([k, v]) => (edits[p.id] as any)?.[k] !== v));
+  const acceptAi = (ps: BPart[]) => setEdits((cur) => { const n = { ...cur }; for (const p of ps) n[p.id] = { ...n[p.id], ...aiEdit(p) }; return n; });
+  // the material follows the colour of the order on some sheets (Haven: Warm Walnut = mahogany, Sierra Oak = pine)
+  const colourParts = (bd?.parts || []).filter((p) => p.pdf?.colour_options && Object.keys(p.pdf.colour_options).length);
+  const colours = [...new Set(colourParts.flatMap((p) => Object.keys(p.pdf!.colour_options!)))];
+  const pickColour = (c: string) => setEdits((cur) => { const n = { ...cur };
+    for (const p of colourParts) { const m = p.pdf!.colour_options![c]; if (m) n[p.id] = { ...n[p.id], mat: m === p.mat ? undefined : m }; }
+    return n; });
+  const colourNow = colours.find((c) => colourParts.every((p) => !p.pdf!.colour_options![c] || (edits[p.id]?.mat || p.mat) === p.pdf!.colour_options![c]));
   const livePart = (p: BPart): { usd: number | null; delta: number; known: boolean } => {
     const l = partCost[p.id];
     const old = l ? (l.material_usd || 0) + (l.finishing_usd || 0) : 0;
@@ -323,6 +339,19 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
               <div className="text-[13px] text-muted-foreground">vs drawing · PDF sheets read in full (code, no AI)</div>
               <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
               <div className="text-xs text-muted-foreground">{pdfSummaryLine(pdfS)}</div>
+              {canEdit && !!colours.length && (
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">Colour of the order (sets the material on {colourParts.length} part{colourParts.length === 1 ? '' : 's'}):</span>
+                  <select className="h-7 rounded-md border border-input bg-background px-1 text-xs" value={colourNow || ''} onChange={(e) => e.target.value && pickColour(e.target.value)}>
+                    <option value="">choose…</option>
+                    {colours.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>)}
+              {canEdit && !!aiOpen.length && (
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-[#5a4a8a]">AI proposals waiting on {aiOpen.length} sheet{aiOpen.length === 1 ? '' : 's'} the code could not complete (open a part to see where it counted).</span>
+                  <Button size="sm" variant="outline" className="h-7" onClick={() => acceptAi(aiOpen)}>Accept all</Button>
+                </div>)}
               {!!(vsD as any)?.title_blocks_empty && (() => { const e = (vsD as any).title_blocks_empty as number, f = ((vsD as any).title_blocks_filled_from_twin || 0) as number; return (
                 <div className="text-xs text-amber-700">{e} of {(vsD as any).sheets} sheets have an empty title block in the PDF itself (no name, quantity or material printed), so they cannot count as read in full: that is the {(vsD as any).score}%.
                   {f ? ` ${f} of them have the exact sizes of a named sheet (its mirror part): costed with that sheet's material and quantity, marked to confirm.` : ''}
@@ -440,7 +469,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                       return (
                         <button key={p.id} id={`prow-${p.id}`} className={`prow ${sel === p.id ? 'sel' : ''}`} onClick={() => setSel(sel === p.id ? null : p.id)}>
                           <span className={`dot ${lvKey(p.confidence)}`} title={p.confidence || ''} />
-                          <span className="nm">{p.name}{p.qty > 1 ? ` ×${p.qty}` : ''}{toCheck(p.proof).length ? <span className="ml-1.5 rounded bg-[#eef0f6] px-1 text-[10px] font-semibold text-[#4a5a8a]" title={'Not proven by the drawing:\n' + toCheck(p.proof).join('\n')}>check {toCheck(p.proof).map((x) => x.split(' ')[0]).join(' ')}</span> : null}{p.open?.length ? <span className="ml-1.5 rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length}</span> : null}{isEdited(p) || p.edited ? <span className="ml-1.5 rounded bg-[#e3efe7] px-1 text-[10px] font-semibold text-[#2f6b45]" title={isEdited(p) ? 'Edited on screen: save and cost again to keep it' : 'Edited on screen in an earlier costing'}>edited</span> : null}</span>
+                          <span className="nm">{nameOf(p)}{p.ai && !p.ai.applied && aiOpen.includes(p) ? <span className="mr-1 ml-1.5 rounded bg-[#eae6f5] px-1 text-[10px] font-semibold text-[#5a4a8a]" title="AI proposal waiting: open the part">AI</span> : null}{p.qty > 1 ? ` ×${p.qty}` : ''}{toCheck(p.proof).length ? <span className="ml-1.5 rounded bg-[#eef0f6] px-1 text-[10px] font-semibold text-[#4a5a8a]" title={'Not proven by the drawing:\n' + toCheck(p.proof).join('\n')}>check {toCheck(p.proof).map((x) => x.split(' ')[0]).join(' ')}</span> : null}{p.open?.length ? <span className="ml-1.5 rounded bg-[#f6ecd6] px-1 text-[10px] font-semibold text-[#8a6417]" title={p.open.join('\n')}>? {p.open.length}</span> : null}{isEdited(p) || p.edited ? <span className="ml-1.5 rounded bg-[#e3efe7] px-1 text-[10px] font-semibold text-[#2f6b45]" title={isEdited(p) ? 'Edited on screen: save and cost again to keep it' : 'Edited on screen in an earlier costing'}>edited</span> : null}</span>
                           <span className={cn('c', isEdited(p) && 'font-semibold text-[#5d8169]')}>{c != null ? usd(c) : isEdited(p) ? '?' : ''}</span>
                           <span className="sub">{(() => { const z = sizesOf(p); return `${z.T} × ${z.W} × ${z.L} · ${matName(z.mat, cost?.species)}`; })()}</span>
                         </button>
@@ -591,8 +620,20 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
               <>
                 <div>
                   <h5><span>{sp.id} · {sp.asm || 'loose'}</span><span className={`pill ${lvKey(sp.confidence)}`}>{sp.confidence}</span></h5>
-                  <h2 style={{ margin: 0 }}>{sp.name}</h2>
+                  <h2 style={{ margin: 0 }}>{nameOf(sp)}</h2>
                 </div>
+                  {sp.ai && (
+                    <div>
+                      <h5><span>AI proposal</span><span>{sp.ai.applied ? 'used (auto-apply on)' : `${sp.ai.confidence} confidence`}</span></h5>
+                      <div className="kv">
+                        {sp.ai.name && <><span>Name</span><span>{sp.ai.name}</span></>}
+                        <span>Quantity</span><span>{sp.ai.qty ?? 'not counted'}{sp.ai.qty_evidence ? <span className="muted"> · {sp.ai.qty_evidence}</span> : null}</span>
+                        <span>Material</span><span>{sp.ai.mat ? matName(sp.ai.mat, cost?.species) : 'not given'}{sp.ai.material_evidence ? <span className="muted"> · {sp.ai.material_evidence}</span> : null}</span>
+                      </div>
+                      {canEdit && !sp.ai.applied && Object.keys(aiEdit(sp)).length > 0 && (
+                        <Button size="sm" variant="outline" className="mt-1 h-7" onClick={() => acceptAi([sp])}>Accept</Button>)}
+                      <p className="!mt-1 !mb-0 text-[11px] text-muted-foreground">A proposal from the drawing pictures, not written on the sheet: check where it counted before accepting. Sizes are never changed by the AI.</p>
+                    </div>)}
                 {canEdit && (
                   <div>
                     <h5><span>Edit this part</span><span><Pencil className="inline size-3" /> priced at once; save and cost again to keep it</span></h5>

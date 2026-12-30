@@ -133,6 +133,38 @@ class ReadTheSheets(unittest.TestCase):
         self.assertIn('NO TITLE', twin['name'])
         self.assertTrue(any('confirm' in f for f in twin['pdf']['flags']))
 
+    def test_another_view_colour_notes_and_strip_yield(self):
+        # D-77 code rules on made-up sheets: an empty-title sheet with a named sheet's corner number AND its width and length is
+        # another view of it (not a part); the same number with another size stays a part; colour notes set material choices
+        def words(sh, x, top, text, bold=False):
+            for w in text.split():
+                sh.text(x, top, w, bold=bold); x += len(w) * 8 + 12
+            return sh
+        named = SP.component('SEKAT', '1', 'MDF', 16, 519, 716, 2).text(540, 60, '6')
+        view = SP.Sheet().title(None, None, None, 3).text(540, 60, '6')
+        view.dim_h(120, 480, 67, 0.5, bold=True).dim_h(260, 480, 519, 0.5, bold=True).dim_v(460, 150, 716, 0.5, bold=True)
+        other = SP.Sheet().title(None, None, None, 4).text(540, 60, '6')
+        other.dim_h(120, 480, 67, 0.5, bold=True).dim_h(260, 480, 400, 0.5, bold=True).dim_v(460, 150, 716, 0.5, bold=True)
+        klos = SP.component('KLOS', '4', 'PINUS/MAHONI', 18, 18, 100, 5)
+        noted = SP.Sheet().title(None, None, None, 6)
+        noted.dim_h(120, 480, 18, 0.5, bold=True).dim_h(260, 480, 80, 0.5, bold=True).dim_v(460, 150, 500, 0.5, bold=True)
+        noted.text(120, 640, 'NOTE :')
+        words(noted, 130, 653, 'WARNA WALNUT MENGGUNAKAN MAHONI'); words(noted, 130, 666, 'WARNA OAK MENGGUNAKAN PINUS'); words(noted, 130, 679, 'BAHAN KELIPATAN 4')
+        r = P.read(_set(self.tmp, [named, view, other, klos, noted]))
+        kinds = {s['sheet']: s['kind'] for s in r['sheets']}
+        self.assertEqual((kinds['3'], kinds['4']), ('view', 'component'))
+        self.assertEqual(r['summary']['other_views'], 1)
+        self.assertNotIn('SHEET 3 (TITLE BLOCK EMPTY)', [p['name'] for p in r['bom']['parts']])     # not costed twice
+        self.assertEqual(r['summary']['colours'], {'WALNUT': 'M', 'OAK': 'P'})
+        parts = {p['name']: p for p in r['bom']['parts']}
+        self.assertEqual(parts['KLOS']['pdf']['colour_options'], {'WALNUT': 'M', 'OAK': 'P'})        # 'PINUS/MAHONI': both woods
+        six = next(p for p in r['bom']['parts'] if p['pdf']['page'] == 5)
+        self.assertEqual(six['pdf']['colour_options'], {'WALNUT': 'M', 'OAK': 'P'})
+        self.assertIn('one strip makes 4 pieces', six['note'])
+        self.assertIsNone(six['qty'])                                                                # a yield is not a quantity
+        self.assertTrue(any('depends on the colour' in q for q in r['questions']))
+        self.assertTrue(any('another view' in q for q in r['questions']))
+
     def test_veneer_written_with_the_material(self):
         r = P.read(_set(self.tmp, [SP.component('PANEL SHELF', '1', 'MDF + VENEER', 16, 452, 576, 1), SP.component('RAIL', '1', 'PINUS + VENEER', 25, 40, 700, 2),
                                    SP.component('KLOS', '4', 'MAHONI', 18, 18, 100, 3)]))
@@ -168,11 +200,13 @@ class CostFromThePdf(unittest.TestCase):
         json.dump(dict(name='synthetic pdf set', pdf='set.pdf', out='out'), open(os.path.join(tmp, 'product.json'), 'w'))
         was = copy.deepcopy(ST.S)
         try:
-            S = RP.run(os.path.join(tmp, 'product.json'), use_llm=True)      # asked for the AI: a PDF costing still calls none
+            # asked for the AI: every sheet here is complete (BATU's stone is written, only unpriced), so no sheet goes to it (D-77)
+            S = RP.run(os.path.join(tmp, 'product.json'), use_llm=True)
         finally:
             ST.S.clear(); ST.S.update(was)
         self.assertIsNone(S['blocked'])
         self.assertNotIn('llm_usage', S)
+        self.assertNotIn('pdf_ai', S)
         self.assertEqual(S['stages']['0p read the PDF sheets (code)']['pieces'], 7)
         final = json.load(open(os.path.join(tmp, 'out', 'bom_final.json')))
         costed = {p['name']: (p['T'], p['W'], p['L'], p['qty'], p['mat']) for p in final['parts'] if p['role'] != 'assembly' and p['qty']}

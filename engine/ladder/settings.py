@@ -135,6 +135,7 @@ SPEC = {
         'model_drafter': ('same', None, None, 'Drafter agent (old flows only, not used by the crew flow). "same" = the default model.'),
         'model_revision': ('same', None, None, 'Revision pass (old flow "revise" only, not used by the crew flow). "same" = the default model.'),
         'model_resolver': ('same', None, None, 'Resolver (old flow "resolve" only, not used by the crew flow). "same" = the default model.'),
+        'model_pdf_sheet': ('claude-sonnet-5-5', None, None, 'AI check of incomplete PDF sheets (D-77): counts a part in its assembly drawing and proposes name and material. "same" = the default model.'),
         'resolve_rounds': (2, 0, 5, 'Rounds of the resolve loop (D-20 step 5): each drawn item no part explains gets a proposal, kept only when the geometry check improves.'),
     },
     'proof': {
@@ -157,6 +158,8 @@ SPEC = {
         'check_drawn': (True, None, None, 'Check every bold size against its own dimension line on the sheet: the line\'s length at the sheet\'s scale must give the same number (a number typed over a dimension is flagged).'),
         'drawn_tol_mm': (1.0, 0.1, 10, 'A bold size agrees with its dimension line when they differ by at most this.'),
         'page_pictures': (True, None, None, 'Save a picture of every PDF page with the costing, shown on the Costing page.'),
+        'ai_check': (True, None, None, 'When the costing asks for AI: the sheets code could not complete (empty title block, quantity or material missing) go to Claude with their page and assembly pictures; it proposes name, quantity and material with where it saw them, for a person to accept (D-77). Sheets read in full are never sent.'),
+        'ai_max_sheets': (20, 0, 200, 'At most this many sheets per costing go to the AI check (cost: roughly 1-3 US cents each on Sonnet; the run\'s USD cap still applies).'),
     },
     'confidence': {
         'high_support': (0.95, 0.5, 1, 'Confidence "high" needs at least this share of the part\'s outline on drawn lines, in each counted view (strict since 17 Dec 2026).'),

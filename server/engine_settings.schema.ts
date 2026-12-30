@@ -667,6 +667,13 @@ const schema = {
       "max": null,
       "meaning": "Resolver (old flow \"resolve\" only, not used by the crew flow). \"same\" = the default model."
     },
+    "model_pdf_sheet": {
+      "type": "text",
+      "default": "claude-sonnet-5-5",
+      "min": null,
+      "max": null,
+      "meaning": "AI check of incomplete PDF sheets (D-77): counts a part in its assembly drawing and proposes name and material. \"same\" = the default model."
+    },
     "resolve_rounds": {
       "type": "number",
       "default": 2,
@@ -796,6 +803,20 @@ const schema = {
       "min": null,
       "max": null,
       "meaning": "Save a picture of every PDF page with the costing, shown on the Costing page."
+    },
+    "ai_check": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "When the costing asks for AI: the sheets code could not complete (empty title block, quantity or material missing) go to Claude with their page and assembly pictures; it proposes name, quantity and material with where it saw them, for a person to accept (D-77). Sheets read in full are never sent."
+    },
+    "ai_max_sheets": {
+      "type": "number",
+      "default": 20,
+      "min": 0,
+      "max": 200,
+      "meaning": "At most this many sheets per costing go to the AI check (cost: roughly 1-3 US cents each on Sonnet; the run's USD cap still applies)."
     }
   },
   "confidence": {

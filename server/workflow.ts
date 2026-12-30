@@ -38,7 +38,7 @@ export async function rerun(actor: User, runId: number) {
   return startRun(actor, r.product_id, { until: r.until_stage, use_llm: r.use_llm });
 }
 
-const EDITABLE = ['T', 'W', 'L', 'qty', 'mat'] as const;
+const EDITABLE = ['T', 'W', 'L', 'qty', 'mat', 'name'] as const;     // name: a sheet with an empty title block, named on screen (D-77)
 // boards (m MDF, p PB, l LVL, y ply) and every solid wood the MBF form prices (engine/ladder/woods.py, D-69)
 // the finishing systems the MBF form prices (engine/ladder/finish.py SYSTEMS), or 'none'
 const FINISHING = ['none', 'ME', 'NC Solid High', 'NC Solid Low', 'NC Stn 3-Stp High', 'NC Stn 3-Stp Low', 'NC Stn 4-Stp High', 'NC Stn 4-Stp Low', 'Solid lead content'];
@@ -82,6 +82,11 @@ export async function recost(actor: User, runId: number, body: Record<string, un
       for (const k of EDITABLE) {
         if (e[k] === undefined || e[k] === null || e[k] === '') continue;
         if (k === 'mat') { if (!MATS.includes(String(e[k]))) throw new HttpError(400, `Material must be one of ${MATS.join(', ')}.`); p.mat = String(e[k]); }
+        else if (k === 'name') {
+          const nm = String(e[k]).trim().replace(/\s+/g, ' ');
+          if (!/^[\p{L}\p{N} .,()/'"+#&-]{1,80}$/u.test(nm)) throw new HttpError(400, `The name of ${p.name} must be 1 to 80 letters, digits, spaces or . , ( ) / ' " + # & -`);
+          p.name = nm;
+        }
         else {
           const n = Number(e[k]);
           if (!Number.isFinite(n) || n < 0 || n > 10000) throw new HttpError(400, `${k} of ${p.name} must be a number from 0 to 10000.`);
@@ -208,8 +213,8 @@ export async function saveDraft(actor: User, runId: number, body: Record<string,
   const parts = body.parts ?? {}, hardware = body.hardware ?? {}, factors = body.factors ?? {};
   if (!obj(parts) || !obj(hardware) || !obj(factors)) throw new HttpError(400, 'Send the draft as {parts: {id: {T, W, L, qty, mat}}, hardware: {...}, factors: {...}}.');
   const P = parts as Record<string, unknown>;
-  if (Object.keys(P).length > 300 || Object.values(P).some((e) => !obj(e) || Object.entries(e as object).some(([k, v]) => !['T', 'W', 'L', 'qty', 'mat'].includes(k) || (v != null && String(v).length > 20))))
-    throw new HttpError(400, 'Each part edit holds only T, W, L, qty and mat, each at most 20 characters.');
+  if (Object.keys(P).length > 300 || Object.values(P).some((e) => !obj(e) || Object.entries(e as object).some(([k, v]) => !['T', 'W', 'L', 'qty', 'mat', 'name'].includes(k) || (v != null && String(v).length > (k === 'name' ? 80 : 20)))))
+    throw new HttpError(400, 'Each part edit holds only T, W, L, qty, mat (each at most 20 characters) and name (at most 80).');
   if (JSON.stringify(body).length > 100_000) throw new HttpError(400, 'The draft is too large.');
   if (body.finishing !== undefined && body.finishing !== null && typeof body.finishing !== 'string') throw new HttpError(400, 'finishing must be text.');
   const empty = !Object.keys(P).length && !Object.keys(hardware as object).length && !Object.keys(factors as object).length && body.finishing == null;

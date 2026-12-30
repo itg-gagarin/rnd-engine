@@ -56,6 +56,16 @@ describe('run again and edit', () => {
     expect(top).toMatchObject({ L: 520, qty: 2 });
     expect(Object.keys(top.locked)).toEqual(['L', 'qty']);
   });
+
+  it('a part can be named on screen (an AI proposal for an empty title block, D-77); a bad name is refused', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const { p, run } = await finishedRun(c, { draft: true });
+    expect((await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { edits: [{ id: 'P1', name: '<script>' }] } })).status).toBe(400);
+    expect((await call('POST', `/api/runs/${run.id}/recost`, { cookie: c, body: { edits: [{ id: 'P1', name: '  SUPPORT  KLOS ENGSEL ', qty: 2 }] } })).status).toBe(201);
+    const f = (await db().query("SELECT id::int FROM product_file WHERE product_id = $1 AND kind = 'parts' AND run_id IS NULL ORDER BY id DESC LIMIT 1", [p.id])).rows[0];
+    const bytes = Buffer.concat((await db().query('SELECT content FROM file_part WHERE file_id = $1 ORDER BY idx', [f.id])).rows.map((x) => x.content));
+    expect(JSON.parse(bytes.toString()).parts[0]).toMatchObject({ name: 'SUPPORT KLOS ENGSEL', qty: 2 });
+  });
 });
 
 describe('cost summary and hardware edits (owner, 16 Dec 2026)', () => {

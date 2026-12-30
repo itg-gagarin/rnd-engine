@@ -50,14 +50,14 @@ class ReadTheSheets(unittest.TestCase):
         self.assertTrue(all(p['locked'] for p in r['bom']['parts'] if p['role'] != 'assembly'))
 
     def test_unclear_sizes_and_unknown_material_are_flagged_never_guessed(self):
-        four = SP.component('RAK', '1', 'PLYWOOD', 12, 300, 600, 1, extra=[lambda s: s.dim_h(400, 480, 250, 0.5, bold=True)])
+        four = SP.component('RAK', '1', 'BAMBU', 12, 300, 600, 1, extra=[lambda s: s.dim_h(400, 480, 250, 0.5, bold=True)])
         r = P.read(_set(self.tmp, [four]))
         p = r['bom']['parts'][0]
         self.assertIsNone(p['T'])
-        self.assertEqual(p['mat'], 'PLYWOOD')                            # the written text stays: the draft check holds the part
+        self.assertEqual(p['mat'], 'BAMBU')                            # the written text stays: the draft check holds the part
         msgs = ' '.join(f['msg'] for f in r['flags'])
         self.assertIn('4 different bold sizes', msgs)
-        self.assertIn("'PLYWOOD' has no MBF code", msgs)
+        self.assertIn("'BAMBU' has no MBF code", msgs)
 
     def test_premilling_is_read_and_costed_only_when_the_setting_says_so(self):
         pre = SP.component('PANEL A', '2', 'MDF', 15, 280, 540, 1,
@@ -165,6 +165,24 @@ class ReadTheSheets(unittest.TestCase):
         self.assertTrue(any('depends on the colour' in q for q in r['questions']))
         self.assertTrue(any('another view' in q for q in r['questions']))
 
+    def test_angled_sizes_bought_in_items_and_plywood(self):
+        # D-79 on made-up sheets: bold sizes written at 45 degrees read as whole numbers (Bellawyn: 141 and 42 were read as 1, 4, 1 and 4, 2);
+        # a sink is a bought-in item (with the hardware, not a wood part); 'PLY SENGON' is the form's plywood code y
+        klos = SP.component('KLOS', '1', 'MAHONI', 50, 50, 50, 2)
+        klos.ops = [o for o in klos.ops if '(50) Tj' not in o or 'F2' not in o]          # keep its lines, drop its three bold 50s
+        klos.dim_h(120, 480, 50, 0.5, bold=True)
+        for x, y, txt, a in ((200, 500, '141', 0.7071), (150, 420, '42', -0.7071)):
+            klos.ops.append(f'BT /F2 12 Tf 0.7071 {a} {-a} 0.7071 {x} {y} Tm ({txt}) Tj ET')
+        sink = SP.component('SINK', '1', 'KERAMIK', 190, 460, 460, 3)
+        ply = SP.component('PROTECT', '2', 'PLY SENGON', 12, 100, 1900, 4)
+        r = P.read(_set(self.tmp, [klos, sink, ply]))
+        parts = {p['name']: p for p in r['bom']['parts']}
+        self.assertEqual((parts['KLOS']['T'], parts['KLOS']['W'], parts['KLOS']['L']), (42, 50, 141))
+        self.assertNotIn('SINK', parts)
+        self.assertEqual([h[0] for h in r['bom']['hardware']], ['SINK'])
+        self.assertEqual(parts['PROTECT']['mat'], 'y')
+        self.assertEqual(r['summary']['bought_in'], 1)
+
     def test_veneer_written_with_the_material(self):
         r = P.read(_set(self.tmp, [SP.component('PANEL SHELF', '1', 'MDF + VENEER', 16, 452, 576, 1), SP.component('RAIL', '1', 'PINUS + VENEER', 25, 40, 700, 2),
                                    SP.component('KLOS', '4', 'MAHONI', 18, 18, 100, 3)]))
@@ -207,11 +225,11 @@ class CostFromThePdf(unittest.TestCase):
         self.assertIsNone(S['blocked'])
         self.assertNotIn('llm_usage', S)
         self.assertNotIn('pdf_ai', S)
-        self.assertEqual(S['stages']['0p read the PDF sheets (code)']['pieces'], 7)
+        self.assertEqual(S['stages']['0p read the PDF sheets (code)']['pieces'], 6)        # BATU (stone) is a bought-in item (D-79)
         final = json.load(open(os.path.join(tmp, 'out', 'bom_final.json')))
         costed = {p['name']: (p['T'], p['W'], p['L'], p['qty'], p['mat']) for p in final['parts'] if p['role'] != 'assembly' and p['qty']}
         self.assertEqual(costed, {'PANEL LACI': (15, 300, 640, 2, 'm'), 'KAKI LACI': (40, 40, 700, 4, 'M')})
-        self.assertTrue(any('BATU' in q and 'not costed' in q for q in S['questions']))     # stone: asked, not guessed
+        self.assertTrue(any('BATU' in q and 'give each a price' in q for q in S['questions']))   # stone: a bought-in item, its price asked
         self.assertTrue(os.path.exists(os.path.join(tmp, 'out', 'pdf_read.xlsx')))
         if shutil.which('soffice') or shutil.which('libreoffice'):
             self.assertEqual(S['stages']['5 cost']['formula_errors'], 0)
@@ -219,8 +237,8 @@ class CostFromThePdf(unittest.TestCase):
         # F5: the costing compared part by part with the PDF as R&D's answer key (no price on a PDF)
         from ladder import compare as CMP
         c = CMP.compare_pdf(final, os.path.join(tmp, 'out', 'MBF_costing.xlsx'), os.path.join(tmp, 'set.pdf'))
-        self.assertEqual((c['score']['n_rd'], c['score']['n_mine']), (3, 2))       # the stone is R&D's line the engine does not cost
-        self.assertEqual([x['manual'] for x in c['missing']], ['BATU'])
+        self.assertEqual((c['score']['n_rd'], c['score']['n_mine']), (2, 2))       # the stone is a bought-in item, not a wood line (D-79)
+        self.assertEqual([x['manual'] for x in c['missing']], [])                  # nothing missing: the stone is with the hardware
         self.assertIn('no prices', c['warning'])
 
 

@@ -1,6 +1,11 @@
 # What's new: Integra MBF costing engine
 Each entry says what users will notice.
 
+## 1.50, 30 Dec 2026: R&D DWGs read sheet by sheet; more PDF sheets read; a newer DWG reader
+- **R&D DWGs now work.** A drawing from AutoCAD Mechanical / Mechanical Desktop (Haven 30) failed: the old DWG reader rejected the file, and the engine looked only at model space, which holds a 3D model. The worker now uses LibreDWG 0.15.9679, and each layout of the DWG is read as one R&D sheet, like the PDF: title block, the parts list (name, quantity, material), the bold dimensions (style "KD bsr"), notes, sheet number and corner mark. Haven 30: 24 part sheets, 8 assemblies, 42 pieces, priced (0 formula errors, 77.94 USD); 2 empty title blocks filled from their mirror sheets; stone top and sink listed as bought-in.
+- **PDF sheets (Bellawyn 72):** sizes written at 45 degrees are read whole (141 and 42 were read as single digits); stone tops, sinks and metal handles are bought-in items listed with the hardware for a price; PLY SENGON / PLYWOOD map to the form's plywood. Bellawyn: unclear sheets 13 -> 7.
+- **Sheets whose sizes R&D wrote in plain text (not bold):** the AI check now proposes thickness, width and length too - only numbers written on that sheet are accepted (checked in code); a person accepts them like the other proposals.
+
 ## 1.49, 30 Dec 2026: PDF sheets - code rules from Haven, and an AI check for what code cannot complete
 - **Another view is not another part:** a sheet with an empty title block that carries a named sheet's corner number and its width and length is recognised as another drawing of that part (Haven 14a and 15a: the partition panels with the drawer rails fitted) and is not costed twice. Both checks are needed: Serena carries one corner number on two different parts.
 - **Colour of the order:** notes like "WARNA WARM WALNUT MENGGUNAKAN MAHONI / WARNA SIERRA OAK MENGGUNAKAN PINUS" are read; the PDF card asks the colour once and sets the material on every part it applies to (Haven: 4 parts).

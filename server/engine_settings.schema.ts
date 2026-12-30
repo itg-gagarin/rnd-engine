@@ -771,7 +771,7 @@ const schema = {
     },
     "materials": {
       "type": "text",
-      "default": "MDF=m, MAHONI=M, MAHOGANY=M, MIXWOOD=MX, MIX WOOD=MX, LVL=l, PB=p, PARTICLE BOARD=p, PARTIKEL=p",
+      "default": "MDF=m, MAHONI=M, MAHOGANY=M, MIXWOOD=MX, MIX WOOD=MX, LVL=l, PB=p, PARTICLE BOARD=p, PARTIKEL=p, PLYWOOD=y, PLY SENGON=y, PLY=y, MULTIPLEK=y",
       "min": null,
       "max": null,
       "meaning": "Material written on a sheet = the MBF code (M solid, MX mixwood, m MDF, p particle board, l LVL), separated by commas. A material not listed is not costed and becomes a question."
@@ -803,6 +803,27 @@ const schema = {
       "min": null,
       "max": null,
       "meaning": "Save a picture of every PDF page with the costing, shown on the Costing page."
+    },
+    "dwg_sheets": {
+      "type": "boolean",
+      "default": true,
+      "min": null,
+      "max": null,
+      "meaning": "Read an R&D working-drawing DWG (AutoCAD Mechanical: one paper-space layout per sheet, D-78) sheet by sheet by code, as the PDF: title block, parts list, bold dimensions, notes. Off: a DWG always goes to the AI drawing flow."
+    },
+    "dwg_size_style": {
+      "type": "text",
+      "default": "bsr",
+      "min": null,
+      "max": null,
+      "meaning": "In an R&D DWG, dimensions whose style name contains this are the sizes (the bold style \"KD bsr\", as the bold numbers of the PDF)."
+    },
+    "bought_words": {
+      "type": "text",
+      "default": "SINK, WASTAFEL, TOP STONE, STONE, BATU, MARMER, MARBLE, KACA, GLASS, CERMIN, MIRROR, HANDLE, KNOB, ALUMUNIUM, ALUMINIUM, STAINLESS, BESI, STEEL, KERAMIK, CERAMIC",
+      "min": null,
+      "max": null,
+      "meaning": "A component sheet whose name or material contains one of these words is a bought-in item (stone top, sink, glass, metal handle): read in full, listed with the hardware for a price, not costed as wood (Bellawyn, 30 Dec 2026)."
     },
     "ai_check": {
       "type": "boolean",

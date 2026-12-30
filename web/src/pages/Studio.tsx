@@ -211,7 +211,8 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
   const aiEdit = (p: BPart) => {
     const a = p.ai; if (!a) return {};
     return { ...(a.name && /TITLE BLOCK EMPTY|NO TITLE/.test(p.name) ? { name: a.name } : {}), ...(a.qty && !p.qty ? { qty: String(a.qty) } : {}),
-             ...(a.mat && (!p.mat || p.mat === '?') ? { mat: a.mat } : {}) };
+             ...(a.mat && (!p.mat || p.mat === '?') ? { mat: a.mat } : {}),
+             ...(a.sizes && a.sizes.length === 3 && (p.T == null || p.W == null || p.L == null) ? { T: String(a.sizes[0]), W: String(a.sizes[1]), L: String(a.sizes[2]) } : {}) };
   };
   const aiOpen = (bd?.parts || []).filter((p) => p.ai && !p.ai.applied && Object.entries(aiEdit(p)).some(([k, v]) => (edits[p.id] as any)?.[k] !== v));
   const acceptAi = (ps: BPart[]) => setEdits((cur) => { const n = { ...cur }; for (const p of ps) n[p.id] = { ...n[p.id], ...aiEdit(p) }; return n; });
@@ -336,7 +337,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
         <div className="grid gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))_minmax(0,1.2fr)]">
           <Card className="p-5">
             {pdfS ? (<>
-              <div className="text-[13px] text-muted-foreground">vs drawing · PDF sheets read in full (code, no AI)</div>
+              <div className="text-[13px] text-muted-foreground">vs drawing · {(pdfS as any).source === 'dwg' ? 'DWG layouts' : 'PDF sheets'} read in full (code)</div>
               <div className="text-[26px] font-bold tracking-tight">{typeof vsD?.score === 'number' ? `${vsD.score} %` : '-'}</div>
               <div className="text-xs text-muted-foreground">{pdfSummaryLine(pdfS)}</div>
               {canEdit && !!colours.length && (
@@ -627,6 +628,7 @@ export function Studio({ me, runId }: { me: Me; runId?: number }) {
                       <h5><span>AI proposal</span><span>{sp.ai.applied ? 'used (auto-apply on)' : `${sp.ai.confidence} confidence`}</span></h5>
                       <div className="kv">
                         {sp.ai.name && <><span>Name</span><span>{sp.ai.name}</span></>}
+                        {sp.ai.sizes && <><span>T × W × L</span><span>{sp.ai.sizes.join(' × ')}{sp.ai.size_evidence ? <span className="muted"> · {sp.ai.size_evidence}</span> : null}</span></>}
                         <span>Quantity</span><span>{sp.ai.qty ?? 'not counted'}{sp.ai.qty_evidence ? <span className="muted"> · {sp.ai.qty_evidence}</span> : null}</span>
                         <span>Material</span><span>{sp.ai.mat ? matName(sp.ai.mat, cost?.species) : 'not given'}{sp.ai.material_evidence ? <span className="muted"> · {sp.ai.material_evidence}</span> : null}</span>
                       </div>

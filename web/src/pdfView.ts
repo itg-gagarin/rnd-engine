@@ -8,6 +8,7 @@ export interface PartPdf {
 export interface PartAi {
   name: string | null; qty: number | null; mat: string | null; qty_evidence: string; material_evidence: string;
   confidence: 'high' | 'medium' | 'low'; applied?: boolean; dropped?: string[];
+  sizes?: number[] | null; size_evidence?: string;          // D-79: T, W, L picked from the numbers written on the sheet
 }
 export interface PdfSummary {
   pages: number; component_sheets: number; assembly_sheets: number; pieces: number; unclear: number;

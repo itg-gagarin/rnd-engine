@@ -82,13 +82,47 @@ def _vertical_words(chars):
     return out
 
 
+def _angled(c):
+    """a character written at an angle (neither horizontal nor vertical): both a and b of its matrix count"""
+    m = c.get('matrix') or (1, 0, 0, 1, 0, 0)
+    return abs(m[0]) > 0.15 * (abs(m[0]) + abs(m[1])) and abs(m[1]) > 0.15 * (abs(m[0]) + abs(m[1]))
+
+
+def _angled_words(chars):
+    """words written at an angle (Bellawyn sheet 46, 30 Dec 2026: the bold sizes 141 and 42 run at 45 degrees and were read as 1, 4, 1
+    and 4, 2): characters of one font and direction on one baseline, in their own reading order, split at gaps and spaces"""
+    import math
+    groups = {}
+    for c in chars:
+        m = c['matrix']
+        ang = round(math.degrees(math.atan2(m[1], m[0])))
+        cos, sin = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        along, across = m[4] * cos + m[5] * sin, -m[4] * sin + m[5] * cos
+        groups.setdefault((ang, c['fontname'], round(across / max(0.4 * (c.get('size') or 10), 1))), []).append((along, c))
+    out = []
+    for (ang, font, _), cs in groups.items():
+        cs.sort(key=lambda t: t[0])
+        run = []
+        for i, (along, c) in enumerate(cs + [(None, None)]):
+            gap = along - cs[i - 1][0] if (along is not None and i) else 0
+            if c is not None and c['text'].strip() and (not run or gap <= 0.9 * max(c.get('size') or 10, 1)):
+                run.append(c); continue
+            if run:
+                out.append(dict(text=''.join(x['text'] for x in run), x0=min(x['x0'] for x in run), x1=max(x['x1'] for x in run),
+                                top=min(x['top'] for x in run), bottom=max(x['bottom'] for x in run),
+                                size=max(x.get('size') or 0 for x in run), bold=_bold(font), vertical=True, angled=ang))
+            run = [c] if c is not None and c['text'].strip() else []
+    return out
+
+
 def words(page):
-    """every word on the page: dict(text, x0, x1, top, bottom, size, bold, vertical)"""
-    up = page.filter(lambda o: o.get('object_type') != 'char' or o.get('upright', True))
+    """every word on the page: dict(text, x0, x1, top, bottom, size, bold, vertical); angled text comes as one word (angled=degrees)"""
+    up = page.filter(lambda o: o.get('object_type') != 'char' or (o.get('upright', True) and not _angled(o)))
     ws = [dict(text=w['text'], x0=w['x0'], x1=w['x1'], top=w['top'], bottom=w['bottom'], size=w.get('size') or 0,
                bold=_bold(w.get('fontname')), vertical=False)
           for w in up.extract_words(extra_attrs=['fontname', 'size'])]
-    return ws + _vertical_words([c for c in page.chars if not c.get('upright', True)])
+    return (ws + _vertical_words([c for c in page.chars if not c.get('upright', True) and not _angled(c)])
+            + _angled_words([c for c in page.chars if _angled(c)]))
 
 
 def _rows(ws, tol=3):
@@ -456,7 +490,12 @@ def read(pdf_path, pictures_dir=None):
                 mat0 = material_code(s['material_text'], mats) if s['kind'] == 'component' else None
                 twl, why = _sizes(s['bold'], mat0)
                 s['sizes'] = twl
-                if why: s['flags'].append(f'sizes unclear: {why}')
+                if why:
+                    s['flags'].append(f'sizes unclear: {why}')
+                    # every number written in the drawing area (any font or angle), outside the notes: the AI check may only pick sizes
+                    # from these (D-79: Bellawyn writes the sizes of 7 sheets in plain text)
+                    s['numbers'] = sorted({_f(w['text']) for w in ws if w['top'] < area_top and NUM.match(w['text']) and _f(w['text'])
+                                           and not _in_notes(w, nrows, nleft)})
                 s['premilling'] = _premilling(ws, area_top)
                 s['notes'] = _notes(ws, area_top)
                 y = next((re.search(r'(\d+)\s*LEMBAR\s*JADI\s*(\d+)\s*PCS', n, re.I) for n in s['notes'] if re.search(r'LEMBAR\s*JADI', n, re.I)), None)
@@ -537,6 +576,8 @@ def _parts(sheets, product, asm_words):
     for s in sheets:
         for c, m in (s.get('colour_mat') or {}).items(): colours.setdefault(c, m)
     colour_parts = []
+    bought_words = [w.strip().upper() for w in str(ST.get('pdf', 'bought_words') or '').split(',') if w.strip()]
+    bought = []                                   # bought-in items: [name, qty, price, source] like the engine's hardware lines
     current_sheet, chain = None, False         # chain: every component sheet since the assembly sheet belonged to it
     for s in sheets:
         if s['kind'] == 'assembly':
@@ -548,6 +589,15 @@ def _parts(sheets, product, asm_words):
             parts.append(current)
             continue
         if s['kind'] != 'component': continue
+        txt = f"{s.get('name') or ''} {s.get('material_text') or ''}".upper()
+        # bought-in only when the material is not a wood or board the form prices (PANEL SUPPORT SINK is MDF: a part, Serena/Haven)
+        if not _empty_title(s) and not s.get('mat') and any(re.search(rf'\b{re.escape(w)}\b', txt) for w in bought_words):
+            # a stone top, a sink, a metal handle: the sheet is read in full, the item is bought, not cut from wood (Bellawyn sheets 7, 8, 77)
+            t = s.get('sizes') or []
+            bought.append([s['name'], s.get('qty') or 1, None, f"PDF sheet {s.get('sheet') or '?'} (page {s['page']}): bought-in, "
+                           f"{s.get('material_text') or 'material not written'}" + (f", {' x '.join(f'{v:g}' for v in t)} mm" if t else '')])
+            s['kind'], s['flags'] = 'bought', ['bought-in item: listed with the hardware for a price, not costed as wood']
+            continue
         if _empty_title(s):
             # no name to match: it belongs to the assembly when it is drawn among that assembly's own sheets
             asm = current['asm'] if current and chain else None
@@ -578,7 +628,7 @@ def _parts(sheets, product, asm_words):
                  mat=s.get('mat') or s.get('material_text') or '?', visible=True, note=note[:480],
                  pdf=dict(page=s['page'], sheet=s.get('sheet'), name=s['name'], qty=s.get('qty_text'), material=s.get('material_text'),
                           bold=s.get('bold'), premilling=s.get('premilling'), size_from=size_from, notes=s.get('notes'),
-                          drawn=s.get('drawn'), flags=why, mark=s.get('mark'), **({'yield': s['yield']} if s.get('yield') else {})),
+                          drawn=s.get('drawn'), flags=why, mark=s.get('mark'), numbers=s.get('numbers'), **({'yield': s['yield']} if s.get('yield') else {})),
                  locked={k: f"R&D working drawing, sheet {s.get('sheet') or s['page']}" for k in ('T', 'W', 'L')})
         # veneer written with the material ('MDF + VENEER', 'PINUS + VEN'; owner, 23 Dec 2026: 'where is the veneer?'): a board is
         # costed with face and back (as R&D costs a veneered core), solid wood with one face; the sides are not on the sheet, so asked
@@ -603,6 +653,9 @@ def _parts(sheets, product, asm_words):
     questions = []
     if loose: questions.append(f"{len(loose)} parts have no assembly sheet of their own ({', '.join(loose[:10])}): they are costed without "
                                'assembly finishing. R&D: which assembly do they finish with?')
+    if bought:
+        questions.append(f"{len(bought)} bought-in item{'s' if len(bought) != 1 else ''} read from their sheets ({', '.join(b[0] for b in bought[:6])}): "
+                         'listed with the hardware; give each a price (master data price list or the Costing page).')
     if colour_parts:
         questions.append('The material depends on the colour of the order (' + ', '.join(f'{c} = {m}' for c, m in colours.items()) + f') on {len(colour_parts)} part'
                          f"{'s' if len(colour_parts) != 1 else ''} ({', '.join(colour_parts[:8])}{' ...' if len(colour_parts) > 8 else ''}): choose the colour on the Costing page.")
@@ -621,10 +674,11 @@ def _parts(sheets, product, asm_words):
     bom = dict(product=product.get('name') or product.get('code') or 'PDF drawing set', source_pass='R&D working drawing (PDF)',
                size=dict(W=sz.get('W'), D=sz.get('D'), H=sz.get('H')), parts=parts, veneer=[],
                layout=dict(top_T=0, feet_H=0, drawers=[], source='R&D working drawing (PDF): the layout numbers of a buyer drawing do not apply'),
-               veneer_codes={'face': 9, 'back': 31, 'edge': 9}, hardware=[], packing={}, hw_block='hardware', price_factors={},
+               veneer_codes={'face': 9, 'back': 31, 'edge': 9}, hardware=bought, packing={}, hw_block='hardware', price_factors={},
                from_pdf=dict(code=product.get('code'), sheets=len(sheets), components=len(comps), pieces=pieces))
     summary = dict(pages=len(sheets), component_sheets=len(comps), assembly_sheets=sum(1 for p in parts if p['role'] == 'assembly'),
                    pieces=pieces, unclear=sum(1 for p in comps if p['pdf']['flags']), other_views=len(views), colours=colours or None,
+                   bought_in=len(bought),
                    sizes=sum(3 for p in comps if p.get('T') is not None),
                    sizes_drawn=sum(1 for p in comps for v in (p['pdf'].get('drawn') or {}).values() if v == 'drawn'),
                    sizes_not_checked=sum(1 for p in comps for v in (p['pdf'].get('drawn') or {}).values() if v != 'drawn'))

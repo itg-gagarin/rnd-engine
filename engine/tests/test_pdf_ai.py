@@ -55,6 +55,23 @@ class AiCheck(unittest.TestCase):
         self.assertEqual((out['asked'], out['answered'], out['proposals'], out['not_sent']), (3, 2, 2, 1))
         self.assertEqual((p['S20']['qty'], 'ai' in p['S20']), (2, False))
 
+    def test_sizes_only_from_numbers_written_on_the_sheet(self):
+        # D-79: a sheet with plain (not bold) sizes; the AI may only pick sizes the sheet writes
+        b = dict(parts=[part('S11', 11, qty=2, mat='M', flags=('sizes unclear: no bold size on the sheet',), material='MAHONI', name='STOPER'),
+                        part('S12', 12, qty=2, mat='M', flags=('sizes unclear: no bold size on the sheet',), material='MAHONI', name='KLOS')])
+        for x in b['parts']: x['T'] = x['W'] = x['L'] = None
+        b['parts'][0]['pdf']['numbers'] = [4, 5, 9, 18, 32, 60, 222]
+        b['parts'][1]['pdf']['numbers'] = [18, 60]
+        ok = dict(name='STOPER', qty=None, qty_evidence='', material=None, material_evidence='', confidence='high', T=18, W=18, L=60, size_evidence='front and side view')
+        bad = dict(ok, T=18, W=20, L=60)                                                  # 20 is not written on the sheet
+        gw = FakeGateway({11: Answer('answered', ok), 12: Answer('answered', bad)})
+        PA.propose(b, dict(sheets=[]), self.tmp, gw)
+        self.assertIn('Numbers written on this sheet: 4, 5, 9, 18, 32, 60, 222', next(a['question'] for a in gw.asked if a['page'] == 11))
+        self.assertEqual(b['parts'][0]['ai']['sizes'], [18, 18, 60])
+        self.assertIsNone(b['parts'][1]['ai']['sizes'])
+        self.assertIn('sizes', b['parts'][1]['ai']['dropped'])
+        self.assertIsNone(b['parts'][0]['T'])                                             # a proposal: a person accepts it
+
     def test_auto_apply_uses_the_answer_and_says_so(self):
         ST.S['llm']['auto_apply'] = True
         gw = FakeGateway({11: Answer('answered', dict(name='PAPAN', qty=5, qty_evidence='seen', material='M', material_evidence='note', confidence='high'))})

@@ -28,7 +28,7 @@ def needs_check(p):
     written but has no price in the MBF form (stone) is not sent: the AI cannot change that, R&D or the price list can."""
     if p.get('role') == 'assembly' or not isinstance(p.get('pdf'), dict): return False
     flags = [str(f) for f in p['pdf'].get('flags') or []]
-    if any(f.startswith('title block empty') for f in flags): return True
+    if any(f.startswith(('title block empty', 'sizes unclear')) for f in flags): return True
     # judged on what the sheet says, not on the costing's quantity (a part the MBF cannot price is set to 0 there)
     return any(f.startswith('quantity not readable') for f in flags) or not p['pdf'].get('material')
 
@@ -52,21 +52,32 @@ def question(p, asm_part, overview_page, mats):
         f"What code could not settle: {'; '.join(pdf.get('flags') or []) or 'quantity or material missing'}.",
     ]
     if pdf.get('notes'): lines.append('Notes on the sheet: ' + ' | '.join(pdf['notes'])[:600])
+    if pdf.get('numbers'):
+        lines.append('Code could not tell which numbers are the part\'s sizes. Numbers written on this sheet: ' + ', '.join(f'{v:g}' for v in pdf['numbers'])
+                     + '. Give T, W and L (finished sizes, mm) only from these; null when the drawing does not show which they are.')
+    else:
+        lines.append('The sizes are already read by code: give T, W and L as null.')
     if pdf.get('colour_options'): lines.append('Colour notes: ' + ', '.join(f'{c} -> {m}' for c, m in pdf['colour_options'].items()) + ' (the material follows the colour of the order).')
     lines.append('Allowed material codes: ' + ', '.join(f'{c} = {n}' for c, n in mats.items()) + '.')
     return '\n'.join(lines)
 
 
-def checked(ans, mats):
-    """the answer as code accepts it: a whole quantity from 1 to 500, a known material code, a short name; anything else dropped"""
+def checked(ans, mats, numbers=None):
+    """the answer as code accepts it: a whole quantity from 1 to 500, a known material code, a short name, and sizes only when each
+    is a number written on the sheet; anything else dropped"""
     d = dict(ans or {})
+    nums = [float(v) for v in numbers or []]
+    sz = [d.get(k) for k in ('T', 'W', 'L')]
+    ok_sz = bool(nums) and all(isinstance(v, (int, float)) and not isinstance(v, bool) and any(abs(v - n) < 0.051 for n in nums) for v in sz)
     q = d.get('qty')
     qty = int(q) if isinstance(q, (int, float)) and not isinstance(q, bool) and float(q).is_integer() and 1 <= q <= 500 else None
     m = d.get('material')
     mat = m if isinstance(m, str) and m in mats else (m.lower() if isinstance(m, str) and m.lower() in BOARDS else None)
     name = ' '.join(str(d.get('name') or '').upper().split())[:60] or None
     dropped = [k for k, v, ok in (('qty', q, qty is not None), ('material', m, mat is not None)) if v not in (None, '') and not ok]
-    return dict(name=name, qty=qty, mat=mat, qty_evidence=str(d.get('qty_evidence') or '')[:300],
+    if any(v is not None for v in sz) and not ok_sz: dropped.append('sizes')
+    sizes = sorted(float(v) for v in sz) if ok_sz else None
+    return dict(name=name, qty=qty, mat=mat, sizes=sizes, size_evidence=str(d.get('size_evidence') or '')[:300], qty_evidence=str(d.get('qty_evidence') or '')[:300],
                 material_evidence=str(d.get('material_evidence') or '')[:300], confidence=d.get('confidence') if d.get('confidence') in ('high', 'medium', 'low') else 'low',
                 **({'dropped': dropped} if dropped else {}))
 
@@ -104,13 +115,14 @@ def propose(bom, read_result, pictures_dir, gateway, pdf_bytes=None, log=print):
                 out['not_sent'] += 1
                 p['pdf']['ai_note'] = why or (ans.note if ans is not None else 'not asked'); continue
             out['answered'] += 1
-            c = checked(ans.data, mats)
-            if c['qty'] is None and c['mat'] is None and not c['name']: continue
+            c = checked(ans.data, mats, p['pdf'].get('numbers'))
+            if c['qty'] is None and c['mat'] is None and not c['name'] and not c['sizes']: continue
             p['ai'] = dict(c, model=None)
             out['proposals'] += 1
             if auto:                                   # llm.auto_apply: used at once, and said so on the part
                 if c['qty'] is not None and not p.get('qty'): p['qty'] = c['qty']
                 if c['mat'] and p.get('mat') in (None, '?', ''): p['mat'] = c['mat']
+                if c['sizes'] and p.get('T') is None: p['T'], p['W'], p['L'] = c['sizes']
                 p['ai']['applied'] = True
                 p['pdf'].setdefault('flags', []).append('quantity / material proposed by AI and used (llm.auto_apply): check')
                 out['applied'] += 1

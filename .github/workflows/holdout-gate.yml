@@ -28,20 +28,20 @@ jobs:
         run: echo "No ENGINE_DATABASE_URL secret (fork, or not set up yet) - the holdout gate is skipped." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
         if: env.HAS_DB == 'true'
-      - name: DWG reader (LibreDWG 0.13.3, cached)
+      - name: DWG reader (LibreDWG 0.15.9679, cached)
         if: env.HAS_DB == 'true'
         id: ldwg
         uses: actions/cache@v4
         with:
           path: ~/libredwg
-          key: libredwg-0.13.3-ubuntu-24.04
+          key: libredwg-0.15.9679-ubuntu-24.04
       - name: Build LibreDWG (only when not cached)
         if: env.HAS_DB == 'true' && steps.ldwg.outputs.cache-hit != 'true'
         run: |
           t=$(mktemp -d)
-          git clone -q --depth 1 --branch 0.13.3 https://github.com/LibreDWG/libredwg.git "$t/src"
+          git clone -q --depth 1 --branch 0.15.9679 https://github.com/LibreDWG/libredwg.git "$t/src"
           cd "$t/src" && git submodule update --init --depth 1 jsmn && mkdir -p b && cd b
-          cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/libredwg" >/dev/null
+          cmake .. -DCMAKE_BUILD_TYPE=Release -DDISABLE_WERROR=ON -DCMAKE_INSTALL_PREFIX="$HOME/libredwg" >/dev/null
           make -j"$(nproc)" >/dev/null && make install >/dev/null
       - name: LibreOffice
         if: env.HAS_DB == 'true'

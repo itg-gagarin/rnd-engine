@@ -50,6 +50,14 @@ describe('runs', () => {
     expect(r.status).toBe(201);
   });
 
+  it('parts read from an R&D DWG sheet set and edited (DWG + parts file marked from_pdf) are costed without a views file (D-78)', async () => {
+    const c = cookieFor(await addUser('admin'));
+    const id = await product(c);
+    await upload(c, id, 'dwg', 'set.dwg', Buffer.alloc(10, 1));
+    await upload(c, id, 'parts', 'p.json', Buffer.from(JSON.stringify({ from_pdf: { sheets: 3 }, parts: [{ id: 'S04', name: 'PANEL', role: 'part', T: 16, W: 532, L: 782, qty: 1, mat: 'm' }] })));
+    expect((await call('POST', `/api/products/${id}/runs`, { cookie: c, body: { until: 5 } })).status).toBe(201);
+  });
+
   it('records the exact files used; a later upload does not change an earlier run', async () => {
     const c = cookieFor(await addUser('admin'));
     const id = await product(c);

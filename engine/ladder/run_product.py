@@ -228,7 +228,14 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                  numbers_on_a_line=sum(x['numbers_with_line'] for x in info['pages']), hatched_sections=sum(x['hatched_sections'] for x in info['pages']))
     if J.get('dwg') or pdf_drawing:
         mark('0 read')
-        inv, segs, dwg_json = convert(None if pdf_drawing else _rel(base, J['dwg']), work, log)
+        try:
+            inv, segs, dwg_json = convert(None if pdf_drawing else _rel(base, J['dwg']), work, log)
+        except RuntimeError:
+            # model space empty: an R&D working-drawing DWG keeps every sheet in a paper-space layout (D-78), read below by code
+            pk = os.path.join(work, 'drawing.json.pkl')
+            from . import dwg_sheets as DWS
+            if pdf_drawing or not ST.get('pdf', 'dwg_sheets') or not os.path.exists(pk) or not DWS.is_sheet_set(pk): raise
+            inv, segs, dwg_json = dict(summary=dict(n_notes=0, n_must_read=0, n_pictures=0)), [], os.path.join(work, 'drawing.json')
         h = hashlib.sha256()
         for x in ([_rel(base, y) for y in pdfs] if pdf_drawing else [_rel(base, J['dwg'])]): h.update(open(x, 'rb').read())
         dwg_sha = h.hexdigest()
@@ -245,11 +252,21 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
 
     # ---------------- an R&D working-drawing set as a vector PDF (D-67): the parts come from its component sheets, by code. No AI is
     # called for this costing: the title blocks state the name, quantity and material, the bold numbers the finished sizes.
+    sheet_set = None
     if pdfs and not pdf_drawing and bom is None and until > 0 and ST.get('pdf', 'on'):
+        sheet_set = 'pdf'
+    elif J.get('dwg') and bom is None and until > 0 and ST.get('pdf', 'dwg_sheets') and os.path.exists(os.path.join(work, 'drawing.json.pkl')):
+        from . import dwg_sheets as DWS                  # D-78: an R&D DWG (AutoCAD Mechanical layouts) is read sheet by sheet like the PDF
+        if DWS.is_sheet_set(os.path.join(work, 'drawing.json.pkl')): sheet_set = 'dwg'
+    if sheet_set:
         from . import pdf_sheets as PDF
         mark('0p read the PDF sheets (code)')
         try:
-            pr = PDF.read(_rel(base, pdfs[0]), pictures_dir=os.path.join(out, 'pdf_pages'))
+            if sheet_set == 'pdf':
+                pr = PDF.read(_rel(base, pdfs[0]), pictures_dir=os.path.join(out, 'pdf_pages'))
+            else:
+                from . import dwg_sheets as DWS
+                pr = DWS.read(os.path.join(work, 'drawing.json.pkl'))
         except (PDF.PdfUnreadable, PDF.PdfNotASheetSet) as e:
             S['blocked'] = str(e); return finish()
         PDF.to_xlsx(pr, os.path.join(out, 'pdf_read.xlsx'))
@@ -257,7 +274,8 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
                   open(os.path.join(out, 'pdf_read.json'), 'w'), indent=1, default=str)
         bom = pr['bom']
         S['product'] = S.get('product') or bom['product']
-        S['pdf'] = dict(pr['summary'], product=pr['product'], file=os.path.basename(pdfs[0]))
+        src_file = _rel(base, pdfs[0]) if sheet_set == 'pdf' else _rel(base, J['dwg'])
+        S['pdf'] = dict(pr['summary'], product=pr['product'], file=os.path.basename(src_file), source=sheet_set)
         # "vs drawing" for a sheet set (owner, 18 Dec 2026: 'need accuracy score too'): the share of component sheets read in full -
         # name, quantity, material and three sizes, exactly as written. A material the MBF cannot cost is still read; a sheet whose
         # sizes or quantity are unclear is not counted.
@@ -266,7 +284,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         tb = [f for p in comps for f in p['pdf']['flags'] if f.startswith('title block empty')]
         empty = len(tb)
         filled = sum(1 for f in tb if 'taken from sheet' in f)          # D-72: material and quantity from a twin sheet, to confirm
-        S['vs_drawing'] = dict(score=round(100 * len(full) / len(comps)) if comps else 0, by='pdf sheets', sheets_read=len(full), sheets=len(comps),
+        S['vs_drawing'] = dict(score=round(100 * len(full) / len(comps)) if comps else 0, by=f'{sheet_set} sheets', sheets_read=len(full), sheets=len(comps),
                                title_blocks_empty=empty, title_blocks_filled_from_twin=filled,
                                sizes_confirmed_by_line=pr['summary']['sizes_drawn'], sizes_checked=pr['summary']['sizes_drawn'] + pr['summary']['sizes_not_checked'])
         from . import draft_check as DC                  # only values the MBF can cost (stocked boards, known materials); no size rule
@@ -279,7 +297,7 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
             g = gateway or Gateway(store=FileStore(os.path.join(ROOT, '.llm_cache', 'answers.json'), os.path.join(out, 'llm_calls.json')))
             mark('0p AI check of incomplete sheets')
             try:
-                ai = PA.propose(bom, pr, os.path.join(out, 'pdf_pages'), g, open(_rel(base, pdfs[0]), 'rb').read(), log)
+                ai = PA.propose(bom, pr, os.path.join(out, 'pdf_pages'), g, open(src_file, 'rb').read(), log)
             except Exception as e:                       # the AI check never stops the costing
                 ai = dict(error=f'{type(e).__name__}: {str(e)[:300]}')
             S['pdf_ai'] = ai
@@ -411,7 +429,8 @@ def run(job_path, until=5, settings=None, use_llm=False, allow_no_dwg=False, gat
         locked = GS.lock_drawn(bom)                       # sizes cited from the drawing: rules may only flag them from here
         done('5e R&D general sizes (code)', changes=len(glog), locked_from_drawing=locked)
     rungs = [0, 1, 2]
-    if not inv and (S.get('pdf') or S.get('pdf_parts')): rungs = [1, 2]          # a PDF set alone: no DWG notes to read
+    if (S.get('pdf') or S.get('pdf_parts')) and (not inv or bom.get('from_pdf')):
+        rungs = [1, 2]       # a sheet set (PDF, or an R&D DWG read layout by layout, D-78): each sheet's notes are read with its sheet
     elif not inv and allow_no_dwg:
         rungs = [1, 2]
         done('0 read', skipped='NO DWG: notes, lists and pictures were NOT read (allowed only for regression checks)')

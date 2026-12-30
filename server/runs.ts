@@ -64,7 +64,13 @@ export async function startRun(actor: User, productId: number, body: Record<stri
     const fromPdf = !!files.pdf && !files.parts && !files.key_numbers;
     // a PDF costing has no views file: parts edited on screen and costed again (a parts file now) still need none (owner, 23 Dec 2026:
     // 'when I revise the part sizing it is not saved' - the run was refused for a missing views file)
-    const pdfParts = !!files.pdf && !!files.parts;
+    let pdfParts = !!files.pdf && !!files.parts;
+    if (!pdfParts && files.parts && files.dwg) {
+      // D-78: parts read from an R&D DWG sheet set (its layouts, by code) and edited on screen: no views file either. The parts file
+      // says so itself ('from_pdf': the sheet-set marker the reader writes for PDF and DWG sheets alike)
+      const raw = await c.query('SELECT content FROM file_part WHERE file_id = $1 ORDER BY idx', [files.parts]);
+      try { pdfParts = !!JSON.parse(Buffer.concat(raw.rows.map((x) => x.content as Buffer)).toString('utf8')).from_pdf; } catch { /* not JSON: the usual checks */ }
+    }
     const missing = [!files.dwg && !files.pdf && 'the drawing (DWG or PDF)',
                      until > 0 && !files.parts && !files.key_numbers && !drafted && !fromPdf && 'the parts file (or key numbers)',
                      until >= 4 && !files.views && !drafted && !fromPdf && !pdfParts && 'the views file'].filter(Boolean);

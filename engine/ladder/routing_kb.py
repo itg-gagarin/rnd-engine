@@ -321,16 +321,26 @@ def groups(rows):
     return [(g or 'Loose parts', by[g][0], by[g][1]) for g in order]
 
 
-def _wrap(t, n):
-    ws, lines, cur = str(t or '').split(), [], ''
+def _wrap(t, n, most=3):
+    ws, lines, cur = str(t or '').replace('/', '/ ').split(), [], ''
     for w in ws:
         if len(cur) + len(w) + (1 if cur else 0) > n and cur: lines.append(cur); cur = w
         else: cur = f'{cur} {w}'.strip()
     if cur: lines.append(cur)
-    return lines[:2] if len(lines) <= 2 else [lines[0], (lines[1][:n - 1] + '…')]
+    lines = [ln.replace('/ ', '/') for ln in lines]
+    return lines if len(lines) <= most else lines[:most - 1] + [lines[most - 1][:n - 1] + '…']
 
 
-def write_pdf(rows, knowledge, product, path, per_line=10):
+def _fit(ax, txt, width_in, size):
+    """shrink a label until it fits its slot (a step name never runs into the next one: owner, 30 Dec 2026)"""
+    r = ax.figure.canvas.get_renderer()
+    while size > 3.6:
+        w = txt.get_window_extent(renderer=r).width / ax.figure.dpi
+        if w <= width_in: break
+        size -= 0.3; txt.set_fontsize(size)
+
+
+def write_pdf(rows, knowledge, product, path, per_line=7):
     """the routes as a landscape PDF a person can print: per assembly, one row per part with its workcenters as milestones"""
     import matplotlib
     matplotlib.use('Agg')
@@ -366,7 +376,7 @@ def write_pdf(rows, knowledge, product, path, per_line=10):
         nonlocal y
         steps = r.get('steps') or []
         lines = max(1, math.ceil(len(steps) / per_line))
-        h = 0.62 * lines + 0.08
+        h = 0.78 * lines + 0.08
         need(h)
         ax = fig._ax
         top = y
@@ -381,14 +391,18 @@ def write_pdf(rows, knowledge, product, path, per_line=10):
             ax.text(left, top - 0.2, r.get('basis') or 'no route', fontsize=6.5, va='top', color='#777777')
         for i, s in enumerate(steps):
             row, col = divmod(i, per_line)
-            cx, cy = left + (col + 0.5) * step_w, top - 0.13 - 0.62 * row
+            cx, cy = left + (col + 0.5) * step_w, top - 0.13 - 0.78 * row
             if col > 0: ax.plot([cx - step_w, cx], [cy, cy], color='#d0d0d0', lw=1.2, zorder=1)
-            ax.add_patch(plt.Circle((cx, cy), 0.06, color=DEPT_COLOR.get(s.get('dept'), '#999999'), alpha=0.45 + 0.55 * float(s.get('share') or 0), zorder=2))
-            for j, ln in enumerate(_wrap(s.get('desc') or s.get('code'), 20)):
-                ax.text(cx, cy - 0.12 - 0.1 * j, ln, fontsize=5.6, ha='center', va='top', fontweight='bold' if j == 0 else 'normal')
+            ax.add_patch(plt.Circle((cx, cy), 0.075, color=DEPT_COLOR.get(s.get('dept'), '#999999'), alpha=0.45 + 0.55 * float(s.get('share') or 0), zorder=2))
+            ax.text(cx, cy, str(i + 1), fontsize=5, ha='center', va='center', color='white', fontweight='bold', zorder=3)
+            slot = step_w * 0.9
+            name = _wrap(s.get('desc') or s.get('code'), 18)
+            for j, ln in enumerate(name):
+                _fit(ax, ax.text(cx, cy - 0.12 - 0.105 * j, ln, fontsize=6.2, ha='center', va='top', fontweight='bold'), slot, 6.2)
+            yy = cy - 0.12 - 0.105 * len(name) - 0.02
             m = s.get('machine') if s.get('machine') not in (None, '', '?') else s.get('dept')
-            ax.text(cx, cy - 0.33, str(m)[:24], fontsize=5, ha='center', va='top', color='#666666')
-            ax.text(cx, cy - 0.43, pct(s.get('share')), fontsize=5, ha='center', va='top', color='#888888')
+            _fit(ax, ax.text(cx, yy, str(m), fontsize=5.4, ha='center', va='top', color='#555555'), slot, 5.4)
+            ax.text(cx, yy - 0.1, f"{pct(s.get('share'))} of alike products", fontsize=4.8, ha='center', va='top', color='#888888')
         ax.plot([M, W - M], [top - h + 0.04, top - h + 0.04], color='#eeeeee', lw=0.6)
         y = top - h
 
